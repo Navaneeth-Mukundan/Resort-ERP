@@ -366,3 +366,62 @@ export interface AffectedBooking {
   departure: DateString;
   unitName: string;
 }
+
+// ---------------------------------------------------------------------------
+// Reservations calendar (tape chart)
+// ---------------------------------------------------------------------------
+
+export const MAX_CALENDAR_DAYS = 62;
+
+export interface CalendarUnit {
+  id: string;
+  name: string;
+  floor: string;
+  active: boolean;
+}
+
+export interface CalendarType {
+  id: string;
+  name: string;
+  category: string;
+  units: CalendarUnit[];
+}
+
+/** One unit's stay inside a booking: a booking with three units is three bars. */
+export interface CalendarBar {
+  bookingId: string;
+  confirmationNo: string;
+  status: BookingStatus;
+  source: BookingSource;
+  guestName: string;
+  unitId: string;
+  /** The unit's own stay (the booking's dates for a single unit). */
+  arrival: DateString;
+  departure: DateString;
+  nights: number;
+  groupName: string;
+  /** Units in the whole booking. */
+  unitCount: number;
+  adults: number;
+  children: number;
+  total: number;
+  balance: number;
+}
+
+export interface CalendarBlock {
+  id: string;
+  unitId: string;
+  /** First and last blocked night (both included). */
+  from: DateString;
+  to: DateString;
+  reason: string;
+}
+
+export interface CalendarData {
+  from: DateString;
+  days: number;
+  today: DateString;
+  types: CalendarType[];
+  bars: CalendarBar[];
+  blocks: CalendarBlock[];
+}

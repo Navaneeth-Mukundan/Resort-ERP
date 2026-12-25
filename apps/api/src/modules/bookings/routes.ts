@@ -4,6 +4,9 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   BOOKING_VIEWS,
+  ACTIVE_BOOKING_STATUSES,
+  MAX_CALENDAR_DAYS,
+  addDays,
   cancelBookingSchema,
   cancellationCharge,
   createBookingSchema,
@@ -22,6 +25,7 @@ import type {
   CancellationTerms,
   BookingView,
   BookingViewCounts,
+  CalendarData,
   CancellationPreview,
   ModifyPreview,
   PlanSnapshot,
@@ -32,12 +36,12 @@ import { ok } from '../../core/envelope';
 import { parseListQuery } from '../../core/list';
 import type { ListConfig } from '../../core/list';
 import { requireOrgContext } from '../../tenancy/context';
-import { softDeleteDoc } from '../../tenancy/plugin';
+import { softDeleteDoc, withDeleted } from '../../tenancy/plugin';
 import { AuditLog } from '../audit/model';
 import { diffChanges, writeAudit } from '../audit/service';
 import { Guest } from '../guests/models';
 import { Property, User } from '../identity/models';
-import { Unit } from '../properties/models';
+import { Unit, UnitBlock, UnitType } from '../properties/models';
 import { Booking, TaxConfig } from './models';
 import type { TaxConfigDoc } from './models';
 import {
@@ -183,6 +187,72 @@ export function bookingRoutes(app: FastifyInstance): void {
     await softDeleteDoc(doc);
     await writeAudit({ action: 'tax_config.delete', entity: 'tax_config', entityId: String(doc._id), propertyId: String(scope.propertyId) });
     return reply.status(204).send();
+  });
+
+  // ---- Reservations calendar ----------------------------------------------------------------------------------
+
+  app.get<P>(`${base}/calendar`, { config: { permission: 'bookings.view' } }, async (request) => {
+    const { scope, property } = await scopeOf(request.params.propertyId);
+    const q = z
+      .object({ from: dateParam.optional(), days: z.coerce.number().int().min(1).max(MAX_CALENDAR_DAYS).default(14) })
+      .safeParse(request.query);
+    if (!q.success) throw invalid({ days: `Ask for 1 to ${MAX_CALENDAR_DAYS} days and give the start as YYYY-MM-DD` });
+    const today = todayInZone(property.timezone);
+    const from = q.data.from ?? today;
+    const lastNight = addDays(from, q.data.days - 1);
+
+    const [types, units, bookings, blocks] = await Promise.all([
+      UnitType.find({ propertyId: scope.propertyId }).sort({ name: 1 }).select('name category').lean<Row<{ name: string; category: string }>[]>(),
+      Unit.find({ propertyId: scope.propertyId }).select('name floor active unitTypeId').lean<Row<{ name: string; floor?: string; active?: boolean; unitTypeId: Types.ObjectId }>[]>(),
+      Booking.find({ propertyId: scope.propertyId, status: { $in: ACTIVE_BOOKING_STATUSES }, arrival: { $lte: lastNight }, departure: { $gt: from } }).lean<BookingRow[]>(),
+      UnitBlock.find({ propertyId: scope.propertyId, from: { $lte: lastNight }, to: { $gte: from } }).lean<Row<{ unitId: Types.ObjectId; from: string; to: string; reason: string }>[]>(),
+    ]);
+    const guests = await withDeleted(Guest.find({ _id: { $in: [...new Set(bookings.map((b) => String(b.guestId)))].map((id) => new Types.ObjectId(id)) } }))
+      .select('firstName lastName')
+      .lean<{ _id: Types.ObjectId; firstName: string; lastName: string }[]>();
+    const names = new Map(guests.map((g) => [String(g._id), `${g.firstName} ${g.lastName}`.trim()]));
+    const booked = new Set(bookings.flatMap((b) => b.units.map((l) => String(l.unitId))));
+    const collator = new Intl.Collator('en', { numeric: true });
+    const data: CalendarData = {
+      from,
+      days: q.data.days,
+      today,
+      types: types
+        .map((t) => ({
+          id: String(t._id),
+          name: t.name,
+          category: t.category,
+          units: units
+            .filter((u) => String(u.unitTypeId) === String(t._id) && (u.active !== false || booked.has(String(u._id))))
+            .sort((a, b) => collator.compare(a.name, b.name))
+            .map((u) => ({ id: String(u._id), name: u.name, floor: u.floor ?? '', active: u.active !== false })),
+        }))
+        .filter((t) => t.units.length > 0),
+      bars: bookings.flatMap((b) =>
+        b.units
+          .map((l) => ({ l, arrival: l.arrival ?? b.arrival, departure: l.departure ?? b.departure }))
+          .filter((x) => x.arrival <= lastNight && x.departure > from)
+          .map(({ l, arrival, departure }) => ({
+            bookingId: String(b._id),
+            confirmationNo: b.confirmationNo,
+            status: b.status,
+            source: b.source,
+            guestName: names.get(String(b.guestId)) ?? '',
+            unitId: String(l.unitId),
+            arrival,
+            departure,
+            nights: Math.round((Date.parse(departure) - Date.parse(arrival)) / 86_400_000),
+            groupName: b.groupName ?? '',
+            unitCount: b.units.length,
+            adults: l.adults,
+            children: l.children,
+            total: b.total,
+            balance: b.balance,
+          })),
+      ),
+      blocks: blocks.map((k) => ({ id: String(k._id), unitId: String(k.unitId), from: k.from, to: k.to, reason: k.reason })),
+    };
+    return ok(data);
   });
 
   // ---- Availability and quotes ---------------------------------------------------------------------------------
