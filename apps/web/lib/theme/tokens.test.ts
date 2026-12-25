@@ -37,7 +37,7 @@ const textPairs: [string, string][] = [
   ['primary-fg', 'primary'], ['accent-fg', 'accent'],
   ['accent-text', 'bg'], ['accent-text', 'surface'], ['accent-text', 'accent-soft'],
   ['lavender', 'lavender-soft'], ['lavender', 'surface'], ['lavender', 'bg'],
-  // `coral` (light #C0563F) is ~3.9:1: fine for charts/dots/fills (non-text), so never use it as text.
+  ['coral', 'coral-soft'], ['coral', 'surface'], ['coral', 'bg'],
   ['success', 'success-soft'], ['warning', 'warning-soft'],
   ['danger', 'danger-soft'], ['info', 'info-soft'],
   ['success', 'surface'], ['warning', 'surface'], ['danger', 'surface'], ['info', 'surface'],
