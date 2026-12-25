@@ -56,5 +56,20 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | `PATCH/DELETE /properties/:propertyId/rate-plans/:planId` | `rates.manage` | Partial update, soft delete |
 | `GET /properties/:propertyId/rate-calendar?from&days` | `rates.view` | Price per unit type and night (up to 120 days) with the source of each price: manual, season, weekend, base or type |
 | `PUT /properties/:propertyId/rate-calendar` | `rates.manage` | `{ unitTypeId, from, to, rate }` sets a manual price for up to 366 days; `rate: null` removes manual prices again |
+| `GET /guests` | `guests.view` | List contract. Search matches every word against name, email, company, tags, phone digits and (with `guests.idDocuments.view`) ID number. Filters: `filter[nationality]`, `filter[vip]`, `filter[blacklisted]`, `filter[tags]`, `filter[idType]`, `filter[company]`, `filter[repeat]` (two or more stays). Sort: lastName, firstName, createdAt, stayCount, totalSpend, nationality. ID numbers are masked (`•••• 1234`) without `guests.idDocuments.view` |
+| `GET /guests/tags` | `guests.view` | Distinct tags in use |
+| `GET /guests/duplicate-check?idNumber&phone&email&excludeId` | `guests.view` | Existing guests that share an ID number, phone or email (used while typing a new guest) |
+| `GET /guests/duplicates` | `guests.view` | Groups of possible duplicates by ID number, phone or email |
+| `GET /guests/:id/duplicates` | `guests.view` | Possible duplicates of one guest |
+| `GET/POST /guests`, `GET/PATCH/DELETE /guests/:id` | `guests.view` / `guests.manage` | Guest profile. Phones are stored as E.164 (local numbers get +971). Delete is a soft delete |
+| `POST /guests/:id/blacklist`, `DELETE /guests/:id/blacklist` | `guests.manage` | `{ reason }` (3 to 500 characters) blacklists; DELETE lifts it. Both are audited |
+| `POST /guests/:id/documents` | `guests.manage` | `multipart/form-data`, the `side` field (front or back) first, then `file` (JPG, PNG, WebP, PDF, content checked). The file is encrypted with AES-256-GCM before it is stored; a new upload replaces the same side |
+| `DELETE /guests/:id/documents/:docId` | `guests.manage` | Removes an ID image |
+| `GET /guests/:id/documents/:docId/url` | `guests.idDocuments.view` | Returns `{ url, mimeType }`, a link valid for 60 seconds. Every call writes a `guest.id_view` audit entry |
+| `GET /guest-documents/:docId/download?expires&signature` | signed link | Decrypts and streams the image (`cache-control: private, no-store`) |
+| `POST /guests/merge` | `guests.manage` | `{ primaryId, duplicateIds[], choices }`. Per-field choices, tags are united, VIP and consent are ORed, a blacklist carries over, notes and preferences are joined, stays and spend are summed, ID images move over (one per side). Merged-away guests are soft deleted. Audited as `guest.merge` and `guest.merged_away` |
 | `GET /organization` | `properties.view` | Legal name, TRN, address, currency, timezone |
 | `PATCH /organization` | `org.manage` | Owner only |
+
+Guest audit actions: `guest.create`, `guest.update`, `guest.delete`, `guest.blacklist`, `guest.unblacklist`, `guest.id_upload`, `guest.id_delete`, `guest.id_view`, `guest.merge`, `guest.merged_away`. `ID_ENCRYPTION_KEY` (base64, 32 bytes) encrypts ID images; when unset, a key is derived from `JWT_SECRET`.
+
