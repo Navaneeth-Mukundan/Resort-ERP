@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Types } from 'mongoose';
+import type { Types } from 'mongoose';
 import { connectDb, disconnectDb } from '../core/db';
 import { loadEnv } from '../core/env';
 import { hashPassword } from '../modules/auth/password';

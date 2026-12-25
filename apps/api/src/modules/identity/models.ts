@@ -69,6 +69,7 @@ membershipSchema.index({ orgId: 1, userId: 1, propertyId: 1, role: 1 }, { unique
 export const Membership = mongoose.model<MembershipDoc>('Membership', membershipSchema);
 
 export interface PropertyDoc {
+  orgId?: mongoose.Types.ObjectId;
   name: string;
   slug: string;
   location: string;
