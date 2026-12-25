@@ -16,6 +16,7 @@ import type {
   SortingState,
   ColumnVisibilityState,
 } from '@tanstack/react-table';
+import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Download, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -117,10 +118,11 @@ export function DataTable<TData extends RowData>({
   columnVisibility = {},
   onColumnVisibilityChange,
   onRowClick,
-  emptyTitle = 'Nothing here yet',
+  emptyTitle,
   emptyAction,
   className,
 }: DataTableProps<TData>) {
+  const t = useTranslations('kit.dataTable');
   const selectable = Boolean(onSelectionChange);
   const table = useTable({
     features,
@@ -154,7 +156,7 @@ export function DataTable<TData extends RowData>({
       {views && onViewChange && activeView ? (
         <div className="overflow-x-auto">
           <SegmentedControl
-            aria-label="Saved views"
+            aria-label={t('savedViews')}
             value={activeView}
             onValueChange={onViewChange}
             options={viewOptions}
@@ -172,11 +174,11 @@ export function DataTable<TData extends RowData>({
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" size="sm">
                   <Columns3 className="size-4" aria-hidden />
-                  Columns
+                  {t('columns')}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('showColumns')}</DropdownMenuLabel>
                 {leafColumns
                   .filter((c) => c.getCanHide())
                   .map((c) => (
@@ -194,7 +196,7 @@ export function DataTable<TData extends RowData>({
             {onExport ? (
               <Button variant="secondary" size="sm" onClick={onExport}>
                 <Download className="size-4" aria-hidden />
-                Export
+                {t('export')}
               </Button>
             ) : null}
           </>
@@ -205,7 +207,7 @@ export function DataTable<TData extends RowData>({
 
       {selectable && selectedIds.length > 0 && bulkActions ? (
         <div className="flex items-center gap-3 rounded-panel bg-surface-2 px-4 py-2 text-small animate-fade-in">
-          <span className="text-body-strong text-ink">{selectedIds.length} selected</span>
+          <span className="text-body-strong text-ink">{t('selected', { count: selectedIds.length })}</span>
           {bulkActions(selectedIds)}
         </div>
       ) : null}
@@ -220,7 +222,7 @@ export function DataTable<TData extends RowData>({
                   {selectable ? (
                     <th className="w-12 ps-cell-x">
                       <Checkbox
-                        aria-label="Select all rows"
+                        aria-label={t('selectAll')}
                         checked={
                           table.getIsAllRowsSelected()
                             ? true
@@ -294,7 +296,7 @@ export function DataTable<TData extends RowData>({
                       {selectable ? (
                         <td className="w-12 ps-cell-x" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
-                            aria-label="Select row"
+                            aria-label={t('selectRow')}
                             checked={row.getIsSelected()}
                             onCheckedChange={(v) => row.toggleSelected(Boolean(v))}
                           />
@@ -354,32 +356,32 @@ export function DataTable<TData extends RowData>({
         </ul>
 
         {!loading && rows.length === 0 ? (
-          <EmptyState icon={Inbox} title={emptyTitle} action={emptyAction} />
+          <EmptyState icon={Inbox} title={emptyTitle ?? t('empty')} action={emptyAction} />
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-default px-cell-x py-3">
           <p className="text-small text-muted tabular-nums">
-            {from}–{to} of {pagination.total}
+            {t('range', { from, to, total: pagination.total })}
           </p>
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
               size="icon"
               className="size-8"
-              aria-label="Previous page"
+              aria-label={t('previous')}
               disabled={pagination.page <= 1}
               onClick={() => pagination.onPageChange(pagination.page - 1)}
             >
               <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />
             </Button>
             <span className="text-small text-muted tabular-nums">
-              {pagination.page} / {pageCount}
+              {t('page', { page: pagination.page, pages: pageCount })}
             </span>
             <Button
               variant="secondary"
               size="icon"
               className="size-8"
-              aria-label="Next page"
+              aria-label={t('next')}
               disabled={pagination.page >= pageCount}
               onClick={() => pagination.onPageChange(pagination.page + 1)}
             >

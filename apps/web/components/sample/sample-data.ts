@@ -28,14 +28,14 @@ export const sampleBookings: SampleBooking[] = [
   { id: '10', ref: 'ABC-2026-00051', guest: 'Chen Wei', unit: 'Deluxe 104', arrival: '2026-12-29', nights: 2, source: 'booking-com', status: 'confirmed', total: 112000 },
 ];
 
-/** AED thousands per month. */
+/** AED thousands per month (`month` is 0-based, 2026). */
 export const revenueBars = [
-  { label: 'Jul', value: 412 },
-  { label: 'Aug', value: 388 },
-  { label: 'Sep', value: 455 },
-  { label: 'Oct', value: 561 },
-  { label: 'Nov', value: 648 },
-  { label: 'Dec', value: 702 },
+  { month: 6, value: 412 },
+  { month: 7, value: 388 },
+  { month: 8, value: 455 },
+  { month: 9, value: 561 },
+  { month: 10, value: 648 },
+  { month: 11, value: 702 },
 ];
 
 const mix: [BookingSource, number][] = [
@@ -47,40 +47,42 @@ const mix: [BookingSource, number][] = [
   ['phone', 4],
 ];
 
-/** Booking-source mix; names and colors come from the shared source map. */
+/** Booking-source mix; colors come from the shared source map. */
 export const sourceMix = mix.map(([source, value]) => ({
-  name: sourceMeta[source].label,
+  source,
   value,
   color: sourceMeta[source].color,
 }));
 
 export interface SamplePayment {
   id: string;
-  title: string;
-  subtitle: string;
+  /** A person or company name (data), or a refund of one (translated sentence). */
+  title: { name: string; refund?: boolean };
+  /** Message key under sample.payments.subtitles, with the data it needs. */
+  subtitle: { key: 'deposit' | 'vendor' | 'settlement' | 'extras' | 'cancellation'; unit?: string; time?: string };
   /** Integer fils; positive = incoming. */
   amount: number;
   kind: 'card' | 'cash' | 'transfer';
 }
 
 export const samplePayments: SamplePayment[] = [
-  { id: 'p1', title: 'Layla Al Mansoori', subtitle: 'Deposit · Pool Villa 7 · 14:10', amount: 500000, kind: 'card' },
-  { id: 'p2', title: 'Gulf Foods Trading', subtitle: 'Vendor payment · Kitchen supplies', amount: -184500, kind: 'transfer' },
-  { id: 'p3', title: 'James Whitfield', subtitle: 'Check-out settlement · Deluxe 101', amount: 128000, kind: 'card' },
-  { id: 'p4', title: 'Priya Nair', subtitle: 'Extra charges · Suite 204', amount: 36500, kind: 'cash' },
-  { id: 'p5', title: 'Refund · Anna Petrova', subtitle: 'Cancellation · Deluxe 103', amount: -42000, kind: 'card' },
+  { id: 'p1', title: { name: 'Layla Al Mansoori' }, subtitle: { key: 'deposit', unit: 'Pool Villa 7', time: '14:10' }, amount: 500000, kind: 'card' },
+  { id: 'p2', title: { name: 'Gulf Foods Trading' }, subtitle: { key: 'vendor' }, amount: -184500, kind: 'transfer' },
+  { id: 'p3', title: { name: 'James Whitfield' }, subtitle: { key: 'settlement', unit: 'Deluxe 101' }, amount: 128000, kind: 'card' },
+  { id: 'p4', title: { name: 'Priya Nair' }, subtitle: { key: 'extras', unit: 'Suite 204' }, amount: 36500, kind: 'cash' },
+  { id: 'p5', title: { name: 'Anna Petrova', refund: true }, subtitle: { key: 'cancellation', unit: 'Deluxe 103' }, amount: -42000, kind: 'card' },
 ];
 
 export const occupancyByType = [
-  { id: 'o1', name: 'Pool villas', detail: '5 of 6 units', value: 94, tone: 'accent' },
-  { id: 'o2', name: 'Deluxe rooms', detail: '10 of 12 units', value: 86, tone: 'lavender' },
-  { id: 'o3', name: 'Suites', detail: '4 of 6 units', value: 72, tone: 'coral' },
-  { id: 'o4', name: 'Apartments', detail: '2 of 4 units', value: 58, tone: 'mint' },
+  { id: 'villas', used: 5, total: 6, value: 94, tone: 'accent' },
+  { id: 'deluxe', used: 10, total: 12, value: 86, tone: 'lavender' },
+  { id: 'suites', used: 4, total: 6, value: 72, tone: 'coral' },
+  { id: 'apartments', used: 2, total: 4, value: 58, tone: 'mint' },
 ] as const;
 
 export const unitsNow = [
-  { status: 'occupied', label: 'Occupied', count: 23 },
-  { status: 'vacant-clean', label: 'Vacant clean', count: 3 },
-  { status: 'vacant-dirty', label: 'Vacant dirty', count: 1 },
-  { status: 'out-of-order', label: 'Out of order', count: 1 },
+  { status: 'occupied', count: 23 },
+  { status: 'vacant-clean', count: 3 },
+  { status: 'vacant-dirty', count: 1 },
+  { status: 'out-of-order', count: 1 },
 ] as const;

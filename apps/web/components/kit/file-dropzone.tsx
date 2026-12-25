@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { FileUp } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 export interface FileDropzoneProps {
@@ -18,10 +19,11 @@ export function FileDropzone({
   onFiles,
   accept,
   multiple = false,
-  label = 'Drop files here or browse',
+  label,
   hint,
   className,
 }: FileDropzoneProps) {
+  const t = useTranslations('kit.fileDropzone');
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -49,7 +51,7 @@ export function FileDropzone({
       )}
     >
       <FileUp className="size-6 text-ink" aria-hidden />
-      <span className="text-body-strong text-ink">{label}</span>
+      <span className="text-body-strong text-ink">{label ?? t('label')}</span>
       {hint ? <span className="text-caption text-faint">{hint}</span> : null}
       <input
         ref={inputRef}

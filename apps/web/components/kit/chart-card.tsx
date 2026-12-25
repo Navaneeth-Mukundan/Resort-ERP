@@ -14,8 +14,8 @@ import { cn } from '@/lib/utils';
 
 export interface ChartCardProps {
   title: string;
-  /** Period choices; shows a dropdown pill on the end side. */
-  periods?: string[];
+  /** Period choices (stable value + translated label); shows a dropdown pill on the end side. */
+  periods?: { value: string; label: string }[];
   period?: string;
   onPeriodChange?: (period: string) => void;
   /** Extra end-side controls (used when there is no period pill). */
@@ -45,14 +45,14 @@ export function ChartCard({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="secondary" size="sm">
-                {period}
+                {periods.find((p) => p.value === period)?.label ?? period}
                 <ChevronDown className="size-4" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {periods.map((p) => (
-                <DropdownMenuItem key={p} onSelect={() => onPeriodChange(p)}>
-                  {p}
+                <DropdownMenuItem key={p.value} onSelect={() => onPeriodChange(p.value)}>
+                  {p.label}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

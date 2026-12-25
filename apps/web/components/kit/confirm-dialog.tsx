@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,13 +31,14 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   danger = false,
   confirmText,
   loading,
   onConfirm,
 }: ConfirmDialogProps) {
+  const t = useTranslations('kit.confirm');
   const [typed, setTyped] = useState('');
   const needsTyping = danger && Boolean(confirmText);
   const ready = !needsTyping || typed === confirmText;
@@ -54,7 +56,10 @@ export function ConfirmDialog({
         {needsTyping ? (
           <div className="mt-4 space-y-2">
             <label htmlFor="confirm-typed" className="text-small text-muted">
-              Type <span className="text-body-strong text-ink">{confirmText}</span> to confirm
+              {t.rich('typeToConfirm', {
+                text: confirmText ?? '',
+                strong: (chunks) => <span className="text-body-strong text-ink">{chunks}</span>,
+              })}
             </label>
             <Input
               id="confirm-typed"
@@ -66,7 +71,7 @@ export function ConfirmDialog({
         ) : null}
         <DialogFooter>
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {cancelLabel}
+            {cancelLabel ?? t('cancel')}
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
@@ -74,7 +79,7 @@ export function ConfirmDialog({
             loading={loading}
             onClick={onConfirm}
           >
-            {confirmLabel}
+            {confirmLabel ?? t('confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>

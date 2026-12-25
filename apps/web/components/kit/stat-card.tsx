@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'next-intl';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { Card, CardEyebrow } from '@/components/ui/card';
@@ -32,7 +33,7 @@ export function StatCard({
   label,
   value,
   delta,
-  deltaLabel = 'vs last period',
+  deltaLabel,
   goodWhen = 'up',
   progress,
   subStats,
@@ -40,6 +41,8 @@ export function StatCard({
   action,
   className,
 }: StatCardProps) {
+  const t = useTranslations('kit.statCard');
+  const format = useFormatter();
   const reduce = useReducedMotion();
   const up = (delta ?? 0) >= 0;
   const good = up === (goodWhen === 'up');
@@ -77,11 +80,15 @@ export function StatCard({
           >
             <DeltaIcon className="size-3.5" aria-hidden />
             <bdi>
-              {up ? '+' : '−'}
-              {Math.abs(delta).toFixed(1)}%
+              {format.number(delta / 100, {
+                style: 'percent',
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+                signDisplay: 'exceptZero',
+              })}
             </bdi>
           </span>
-          <span className="text-faint">{deltaLabel}</span>
+          <span className="text-faint">{deltaLabel ?? t('vsLastPeriod')}</span>
         </p>
       ) : null}
       {progress ? <ProgressBar value={progress.value} label={progress.label} /> : null}

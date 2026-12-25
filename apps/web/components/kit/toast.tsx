@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { useTranslations } from 'next-intl';
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -56,6 +57,7 @@ const tones: Record<ToastTone, { icon: typeof Info; className: string }> = {
 };
 
 export function Toaster() {
+  const tr = useTranslations('kit');
   const list = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   return (
     <div
@@ -91,7 +93,7 @@ export function Toaster() {
             </div>
             <button
               type="button"
-              aria-label="Dismiss"
+              aria-label={tr('dismiss')}
               onClick={() => dismissToast(t.id)}
               className="rounded-full p-1.5 text-faint transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
             >

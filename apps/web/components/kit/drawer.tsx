@@ -2,6 +2,7 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +18,7 @@ export interface DrawerProps {
 
 /** Side panel on the end edge for quick view / edit. */
 export function Drawer({ open, onOpenChange, title, description, children, footer, className }: DrawerProps) {
+  const t = useTranslations('kit');
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -39,7 +41,7 @@ export function Drawer({ open, onOpenChange, title, description, children, foote
               )}
             </div>
             <DialogPrimitive.Close
-              aria-label="Close"
+              aria-label={t('close')}
               className="rounded-full p-2 text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
             >
               <X className="size-4" aria-hidden />

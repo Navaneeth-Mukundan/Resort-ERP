@@ -132,5 +132,166 @@
     "propertiesDescription": "Pick a property to work in, or see all of them together.",
     "orgTitle": "Organization",
     "orgDescription": "Organization settings, users and properties."
+  },
+  "kit": {
+    "close": "Close",
+    "dismiss": "Dismiss",
+    "moreInfo": "More information",
+    "filterBar": {
+      "searchPlaceholder": "Search…",
+      "clearSearch": "Clear search"
+    },
+    "dataTable": {
+      "savedViews": "Saved views",
+      "columns": "Columns",
+      "showColumns": "Show columns",
+      "export": "Export",
+      "selected": "{count, plural, one {# row selected} other {# rows selected}}",
+      "selectAll": "Select all rows",
+      "selectRow": "Select row",
+      "empty": "Nothing here yet",
+      "range": "{from, number}–{to, number} of {total, number}",
+      "page": "Page {page, number} of {pages, number}",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "dateRange": {
+      "presets": {
+        "today": "Today",
+        "this-week": "This week",
+        "this-month": "This month",
+        "last-month": "Last month"
+      },
+      "custom": "Custom range",
+      "from": "From",
+      "to": "To",
+      "range": "{from} → {to}"
+    },
+    "confirm": {
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "typeToConfirm": "Type <strong>{text}</strong> to confirm"
+    },
+    "errorState": {
+      "title": "Something went wrong",
+      "forbidden": "You do not have access to this"
+    },
+    "statCard": {
+      "vsLastPeriod": "vs last period"
+    },
+    "progressRing": {
+      "label": "{label}: {pct, number, percent}"
+    },
+    "timeline": {
+      "byline": "{actor} · {at}"
+    },
+    "fileDropzone": {
+      "label": "Drop files here or browse"
+    },
+    "idScan": {
+      "front": "Front side",
+      "back": "Back side",
+      "removeFront": "Remove front side",
+      "removeBack": "Remove back side",
+      "upload": "Upload or scan",
+      "hint": "Emirates ID or passport"
+    },
+    "status": {
+      "confirmed": "Confirmed",
+      "tentative": "Tentative",
+      "checked-in": "Checked in",
+      "checked-out": "Checked out",
+      "no-show": "No-show",
+      "cancelled": "Cancelled",
+      "blocked": "Out of order"
+    },
+    "source": {
+      "direct": "Direct",
+      "walk-in": "Walk-in",
+      "website": "Website",
+      "phone": "Phone",
+      "booking-com": "Booking.com",
+      "makemytrip": "MakeMyTrip",
+      "other": "Other"
+    },
+    "unitStatus": {
+      "occupied": "Occupied",
+      "vacant-clean": "Vacant clean",
+      "vacant-dirty": "Vacant dirty",
+      "out-of-order": "Out of order"
+    },
+    "donut": {
+      "share": "{share, number, percent}"
+    }
+  },
+  "sample": {
+    "title": "Dashboard",
+    "description": "Saadiyat Beach Villas · today at a glance",
+    "add": "Add",
+    "revenue": {
+      "label": "Revenue this month",
+      "target": "{pct, number}% of monthly target",
+      "adr": "ADR",
+      "revpar": "RevPAR",
+      "periodSix": "Last 6 months",
+      "periodTwelve": "Last 12 months",
+      "title": "Revenue",
+      "pill": "AED {value}K"
+    },
+    "occupancy": {
+      "label": "Occupancy today",
+      "units": "{used, number} of {total, number} units occupied",
+      "arrivals": "Arrivals",
+      "departures": "Departures"
+    },
+    "outstanding": {
+      "label": "Outstanding balances",
+      "vsLastMonth": "vs last month",
+      "unpaid": "Unpaid at departure",
+      "overdue": "Overdue"
+    },
+    "sources": {
+      "title": "Booking sources",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "bookings": "bookings"
+    },
+    "payments": {
+      "title": "Recent payments",
+      "viewAll": "View all",
+      "titles": {
+        "refund": "Refund · {name}"
+      },
+      "subtitles": {
+        "deposit": "Deposit · {unit} · {time}",
+        "vendor": "Vendor payment · Kitchen supplies",
+        "settlement": "Check-out settlement · {unit}",
+        "extras": "Extra charges · {unit}",
+        "cancellation": "Cancellation · {unit}"
+      }
+    },
+    "byType": {
+      "title": "Occupancy by unit type",
+      "details": "Details",
+      "units": "{used, number} of {total, number} units",
+      "types": {
+        "villas": "Pool villas",
+        "deluxe": "Deluxe rooms",
+        "suites": "Suites",
+        "apartments": "Apartments"
+      }
+    },
+    "unitsNow": "Units now",
+    "arrivals": {
+      "title": "Arrivals",
+      "search": "Search guest",
+      "guest": "Guest",
+      "unit": "Unit",
+      "arrival": "Arrival",
+      "nights": "Nights",
+      "source": "Source",
+      "status": "Status",
+      "total": "Total"
+    }
   }
 }

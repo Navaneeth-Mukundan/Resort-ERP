@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
@@ -19,11 +20,13 @@ export interface FilterBarProps {
 export function FilterBar({
   search,
   onSearchChange,
-  searchPlaceholder = 'Search…',
+  searchPlaceholder,
   children,
   end,
   className,
 }: FilterBarProps) {
+  const t = useTranslations('kit.filterBar');
+  const placeholder = searchPlaceholder ?? t('searchPlaceholder');
   return (
     <div className={cn('flex flex-wrap items-center gap-3', className)}>
       <div className="relative min-w-56 flex-1 sm:max-w-xs">
@@ -32,14 +35,14 @@ export function FilterBar({
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
+          placeholder={placeholder}
+          aria-label={placeholder}
           className="rounded-full ps-10 pe-10"
         />
         {search ? (
           <button
             type="button"
-            aria-label="Clear search"
+            aria-label={t('clearSearch')}
             onClick={() => onSearchChange('')}
             className="absolute end-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-faint hover:text-ink"
           >

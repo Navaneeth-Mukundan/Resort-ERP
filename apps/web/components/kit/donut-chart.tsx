@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useFormatter } from 'next-intl';
 import { useReducedMotion } from 'motion/react';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { chartColors } from '@/lib/theme/tokens';
@@ -20,6 +21,7 @@ export interface DonutChartProps {
 
 /** Thick ring with rounded segment ends and gaps; legend with colored dots below. */
 export function DonutChart({ data, center }: DonutChartProps) {
+  const format = useFormatter();
   const reduce = useReducedMotion();
   const total = data.reduce((sum, d) => sum + d.value, 0) || 1;
   return (
@@ -62,7 +64,7 @@ export function DonutChart({ data, center }: DonutChartProps) {
               style={{ backgroundColor: d.color ?? chartColors[i % chartColors.length] }}
             />
             <span className="truncate">{d.name}</span>
-            <span className="ms-auto tabular-nums text-ink">{Math.round((d.value / total) * 100)}%</span>
+            <span className="ms-auto tabular-nums text-ink">{format.number(Math.round((d.value / total) * 100) / 100, { style: 'percent' })}</span>
           </li>
         ))}
       </ul>

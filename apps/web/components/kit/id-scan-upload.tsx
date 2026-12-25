@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { FileDropzone } from './file-dropzone';
 
@@ -17,14 +18,16 @@ export interface IdScanUploadProps {
 }
 
 function Slot({
-  label,
+  side,
   file,
   onFile,
 }: {
-  label: string;
+  side: 'front' | 'back';
   file?: File;
   onFile: (file?: File) => void;
 }) {
+  const t = useTranslations('kit.idScan');
+  const label = t(side);
   const [preview, setPreview] = useState<string>();
   useEffect(() => {
     if (!file) {
@@ -44,7 +47,7 @@ function Slot({
           <img src={preview} alt={label} className="h-40 w-full object-cover" />
           <button
             type="button"
-            aria-label={`Remove ${label}`}
+            aria-label={t(side === 'front' ? 'removeFront' : 'removeBack')}
             onClick={() => onFile(undefined)}
             className="absolute end-2 top-2 rounded-full bg-surface p-1 text-muted shadow-card hover:text-ink"
           >
@@ -54,8 +57,8 @@ function Slot({
       ) : (
         <FileDropzone
           accept="image/*,application/pdf"
-          label="Upload or scan"
-          hint="Emirates ID or passport"
+          label={t('upload')}
+          hint={t('hint')}
           onFiles={([f]) => onFile(f)}
           className="h-40"
         />
@@ -68,8 +71,8 @@ function Slot({
 export function IdScanUpload({ value, onChange, className }: IdScanUploadProps) {
   return (
     <div className={cn('grid gap-4 sm:grid-cols-2', className)}>
-      <Slot label="Front side" file={value.front} onFile={(front) => onChange({ ...value, front })} />
-      <Slot label="Back side" file={value.back} onFile={(back) => onChange({ ...value, back })} />
+      <Slot side="front" file={value.front} onFile={(front) => onChange({ ...value, front })} />
+      <Slot side="back" file={value.back} onFile={(back) => onChange({ ...value, back })} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 const strokes = {
@@ -18,13 +19,14 @@ export interface ProgressRingProps {
 
 /** 44px ring with the percentage inside (e.g. occupancy per unit type). */
 export function ProgressRing({ value, tone = 'accent', label, className }: ProgressRingProps) {
+  const t = useTranslations('kit.progressRing');
   const pct = Math.max(0, Math.min(100, value));
   const r = 18;
   const c = 2 * Math.PI * r;
   return (
     <div
       role="img"
-      aria-label={`${label}: ${Math.round(pct)}%`}
+      aria-label={t('label', { label, pct: Math.round(pct) / 100 })}
       className={cn('relative size-11 shrink-0', className)}
     >
       <svg viewBox="0 0 44 44" className="size-full -rotate-90">

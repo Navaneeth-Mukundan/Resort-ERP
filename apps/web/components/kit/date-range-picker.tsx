@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CalendarDays } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   endOfMonth,
   endOfWeek,
@@ -43,12 +44,7 @@ export function presetRange(preset: RangePreset, now: Date = new Date()): DateRa
   }
 }
 
-const presets: { id: RangePreset; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'this-week', label: 'This week' },
-  { id: 'this-month', label: 'This month' },
-  { id: 'last-month', label: 'Last month' },
-];
+const presets: RangePreset[] = ['today', 'this-week', 'this-month', 'last-month'];
 
 export interface DateRangePickerProps {
   value: DateRange;
@@ -57,9 +53,10 @@ export interface DateRangePickerProps {
 }
 
 export function DateRangePicker({ value, onChange, className }: DateRangePickerProps) {
+  const t = useTranslations('kit.dateRange');
   const [open, setOpen] = useState(false);
   const active = presets.find((p) => {
-    const r = presetRange(p.id);
+    const r = presetRange(p);
     return r.from === value.from && r.to === value.to;
   });
   return (
@@ -67,38 +64,38 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
       <PopoverTrigger asChild>
         <Button variant={open ? 'accent' : 'secondary'} className={cn('tabular-nums', className)}>
           <CalendarDays className="size-4" aria-hidden />
-          {active ? active.label : `${value.from} → ${value.to}`}
+          {active ? t(`presets.${active}`) : t('range', { from: value.from, to: value.to })}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-72 space-y-4">
         <div className="grid grid-cols-2 gap-2">
           {presets.map((p) => (
             <Button
-              key={p.id}
+              key={p}
               size="sm"
-              variant={active?.id === p.id ? 'accent' : 'secondary'}
+              variant={active === p ? 'accent' : 'secondary'}
               onClick={() => {
-                onChange(presetRange(p.id));
+                onChange(presetRange(p));
                 setOpen(false);
               }}
             >
-              {p.label}
+              {t(`presets.${p}`)}
             </Button>
           ))}
         </div>
         <div className="space-y-2 border-t border-default pt-4">
-          <p className="text-caption text-faint">Custom range</p>
+          <p className="text-caption text-faint">{t('custom')}</p>
           <div className="grid grid-cols-2 gap-2">
             <Input
               type="date"
-              aria-label="From"
+              aria-label={t('from')}
               value={value.from}
               max={value.to}
               onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })}
             />
             <Input
               type="date"
-              aria-label="To"
+              aria-label={t('to')}
               value={value.to}
               min={value.from}
               onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })}

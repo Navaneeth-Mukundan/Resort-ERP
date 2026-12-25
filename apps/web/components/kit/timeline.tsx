@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 export interface TimelineEntry {
@@ -12,6 +13,7 @@ export interface TimelineEntry {
 
 /** Activity / audit feed. */
 export function Timeline({ entries, className }: { entries: TimelineEntry[]; className?: string }) {
+  const t = useTranslations('kit.timeline');
   return (
     <ol className={cn('relative space-y-5', className)}>
       {entries.map((e, i) => (
@@ -26,8 +28,7 @@ export function Timeline({ entries, className }: { entries: TimelineEntry[]; cla
           <p className="text-small text-ink">{e.title}</p>
           {e.detail ? <p className="text-small text-muted">{e.detail}</p> : null}
           <p className="mt-0.5 text-caption text-faint">
-            {e.actor ? `${e.actor} · ` : ''}
-            {e.at}
+            {e.actor ? t('byline', { actor: e.actor, at: e.at }) : e.at}
           </p>
         </li>
       ))}
