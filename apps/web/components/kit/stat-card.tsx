@@ -76,8 +76,10 @@ export function StatCard({
             )}
           >
             <DeltaIcon className="size-3.5" aria-hidden />
-            {up ? '+' : '−'}
-            {Math.abs(delta).toFixed(1)}%
+            <bdi>
+              {up ? '+' : '−'}
+              {Math.abs(delta).toFixed(1)}%
+            </bdi>
           </span>
           <span className="text-faint">{deltaLabel}</span>
         </p>
