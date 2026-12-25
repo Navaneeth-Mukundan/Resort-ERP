@@ -7,6 +7,21 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | Method and path | Permission | Notes |
 | --- | --- | --- |
 | `GET /health` | public | API status plus a MongoDB ping; 503 when the database is unreachable |
+| `POST /auth/login` | public | `{ email, password, remember }`. Returns the session and sets the `resort_rt` refresh cookie. 5 failures lock the account for 15 minutes (423). Rate limited |
+| `POST /auth/refresh` | public (cookie) | Rotates the refresh cookie and returns a new access token. Origin must match `APP_URL`. Reusing an old token revokes the whole chain |
+| `POST /auth/logout` | public (cookie) | Ends this device's session and clears the cookie |
+| `POST /auth/logout-all` | session | Ends every session of the caller |
+| `POST /auth/forgot-password` | public | `{ email }`. Always answers the same, whether or not the account exists |
+| `POST /auth/reset-password` | public | `{ token, password }`. Signs every device out |
+| `GET /auth/invites/:token` | public | Preview of an invitation (organization, role, whether the person already has an account) |
+| `POST /auth/accept-invite` | public | `{ token, name?, password? }`. A new user gets a session straight away |
+| `GET /me` | session | Profile, organization, role, permissions and the properties the user can open |
+| `PATCH /me` | session | Name, phone, theme, density, locale |
+| `POST /me/password` | session | `{ currentPassword, newPassword }`. Signs out other devices and returns a fresh session. Rate limited |
+| `POST /me/avatar` | session | `multipart/form-data` with `file` (JPG, PNG, WebP) |
+| `POST /invites` | `users.manage` | `{ email, role, propertyId? }`. Callers can only grant roles no stronger than their own |
+| `GET /invites` | `users.view` | Filters: status, role, email |
+| `DELETE /invites/:id` | `users.manage` | Revokes a pending invitation |
 | `GET /audit-logs` | `audit.view` | Append-only log. Filters: action, entity, entityId, actorId, propertyId, createdAt |
 | `POST /files` | `files.upload` | `multipart/form-data`: optional `propertyId` field, then `file` (PDF, JPG, PNG, WebP; content type is checked against the bytes) |
 | `GET /files` | `files.view` | Filters: mimeType, propertyId, createdAt |
