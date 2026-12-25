@@ -25,6 +25,14 @@ export const queryKeys = {
     ratePlans: (id: string) => ['properties', id, 'rate-plans'] as const,
     calendar: (id: string, from: string, days: number) => ['properties', id, 'calendar', from, days] as const,
   },
+  guests: {
+    all: ['guests'] as const,
+    list: (params: ListParams) => ['guests', 'list', params] as const,
+    one: (id: string) => ['guests', 'one', id] as const,
+    tags: ['guests', 'tags'] as const,
+    duplicateGroups: ['guests', 'duplicates'] as const,
+    duplicatesOf: (id: string) => ['guests', 'duplicates-of', id] as const,
+  },
   organization: ['organization'] as const,
   files: {
     all: ['files'] as const,
