@@ -2,8 +2,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
 const typeScale = [
-  'display-xl', 'display', 'display-num', 'h1', 'h2', 'h3', 'body', 'body-strong',
-  'small', 'caption', 'overline',
+  'display-xl', 'display', 'kpi', 'kpi-sm', 'h1', 'h2', 'body', 'body-strong', 'small', 'caption',
 ];
 
 // Teach tailwind-merge our custom type scale so `text-small` is a size, not a color.

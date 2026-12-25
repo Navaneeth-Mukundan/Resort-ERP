@@ -12,6 +12,10 @@ export const chartColors = [
 ] as const;
 
 export const chartTokens = {
+  accent: 'var(--accent)',
+  accentFg: 'var(--accent-fg)',
+  track: 'var(--surface-3)',
+  stripe: 'var(--border-strong)',
   grid: 'var(--border)',
   axis: 'var(--text-faint)',
   surface: 'var(--surface)',
@@ -22,7 +26,7 @@ export const chartTokens = {
 export const chartTooltipStyle = {
   background: 'var(--surface)',
   border: '1px solid var(--border)',
-  borderRadius: 'var(--r-md)',
+  borderRadius: 'var(--r-panel)',
   color: 'var(--text)',
 } as const;
 

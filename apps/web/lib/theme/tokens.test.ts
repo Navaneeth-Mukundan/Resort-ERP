@@ -34,18 +34,19 @@ const textPairs: [string, string][] = [
   ['text', 'bg'], ['text', 'surface'], ['text', 'surface-2'], ['text', 'surface-3'],
   ['text-muted', 'bg'], ['text-muted', 'surface'], ['text-muted', 'surface-2'],
   ['text-faint', 'bg'], ['text-faint', 'surface'],
-  ['primary', 'surface'], ['primary', 'bg'], ['primary-fg', 'primary'],
-  ['primary', 'primary-soft'],
-  ['accent', 'surface'], ['accent', 'accent-soft'],
+  ['primary-fg', 'primary'], ['accent-fg', 'accent'],
+  ['accent-text', 'bg'], ['accent-text', 'surface'], ['accent-text', 'accent-soft'],
+  ['lavender', 'lavender-soft'], ['lavender', 'surface'], ['lavender', 'bg'],
+  // `coral` (light #C0563F) is ~3.9:1: fine for charts/dots/fills (non-text), so never use it as text.
   ['success', 'success-soft'], ['warning', 'warning-soft'],
   ['danger', 'danger-soft'], ['info', 'info-soft'],
   ['success', 'surface'], ['warning', 'surface'], ['danger', 'surface'], ['info', 'surface'],
-  ['sidebar-text', 'sidebar-bg'], ['sidebar-muted', 'sidebar-bg'], ['sidebar-active', 'sidebar-bg'],
+  ['success', 'bg'], ['warning', 'bg'], ['danger', 'bg'], ['info', 'bg'],
 ];
 
 describe.each([
-  ['light (Sand)', light],
-  ['dark (Night)', dark],
+  ['light (Mist)', light],
+  ['dark (Graphite)', dark],
 ])('%s theme contrast', (_name, theme) => {
   it.each(textPairs)('%s on %s meets WCAG AA', (fg, bg) => {
     const ratio = contrast(theme[fg]!, theme[bg]!);
@@ -56,7 +57,7 @@ describe.each([
 describe('token completeness', () => {
   it('dark theme overrides every themed color', () => {
     const darkOnly = parseBlock(css, "[data-theme='dark']");
-    for (const name of ['bg', 'surface', 'text', 'primary', 'accent', 'success', 'danger', 'chart-1', 'chart-6']) {
+    for (const name of ['bg', 'surface', 'text', 'primary', 'accent', 'lavender', 'coral', 'success', 'danger', 'chart-1', 'chart-6']) {
       expect(darkOnly[name], name).toBeDefined();
     }
   });

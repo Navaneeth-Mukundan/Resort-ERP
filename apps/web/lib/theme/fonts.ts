@@ -1,11 +1,10 @@
-import { Fraunces, Inter, IBM_Plex_Sans_Arabic } from 'next/font/google';
+import { IBM_Plex_Sans_Arabic, Inter, Manrope } from 'next/font/google';
 
-/** Display serif: page titles, hero numbers, login. Optical size on. */
-export const fraunces = Fraunces({
+/** Display and numbers: page titles, KPI figures. */
+export const manrope = Manrope({
   subsets: ['latin'],
-  variable: '--font-fraunces',
+  variable: '--font-manrope',
   display: 'swap',
-  axes: ['opsz'],
 });
 
 /** UI + body. */
@@ -23,4 +22,4 @@ export const plexArabic = IBM_Plex_Sans_Arabic({
   display: 'swap',
 });
 
-export const fontVariables = [fraunces.variable, inter.variable, plexArabic.variable].join(' ');
+export const fontVariables = [manrope.variable, inter.variable, plexArabic.variable].join(' ');

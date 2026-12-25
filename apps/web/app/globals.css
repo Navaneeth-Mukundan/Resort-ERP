@@ -3,7 +3,7 @@
 
 /*
  * Tailwind mapping. The default palette, radii and shadows are wiped so only
- * Desert Luxe tokens exist: bg-teal-700 or rounded-3xl simply do not compile.
+ * Graphite & Citrus tokens exist: bg-teal-700 or rounded-3xl simply do not compile.
  */
 @theme inline {
   --color-*: initial;
@@ -16,11 +16,16 @@
   --color-ink: var(--text);
   --color-muted: var(--text-muted);
   --color-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
   --color-primary: var(--primary);
   --color-primary-fg: var(--primary-fg);
-  --color-primary-soft: var(--primary-soft);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
+  --color-lavender: var(--lavender);
+  --color-lavender-soft: var(--lavender-soft);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -29,10 +34,6 @@
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --color-sidebar: var(--sidebar-bg);
-  --color-sidebar-fg: var(--sidebar-text);
-  --color-sidebar-muted: var(--sidebar-muted);
-  --color-sidebar-active: var(--sidebar-active);
   --color-focus: var(--focus-ring);
   --color-scrim: var(--overlay-scrim);
   --color-chart-1: var(--chart-1);
@@ -59,18 +60,18 @@
   --text-display: var(--fs-display);
   --text-display--line-height: var(--lh-display);
   --text-display--font-weight: var(--fw-display);
-  --text-display-num: var(--fs-display-num);
-  --text-display-num--line-height: var(--lh-display-num);
-  --text-display-num--font-weight: var(--fw-display-num);
+  --text-kpi: var(--fs-kpi);
+  --text-kpi--line-height: var(--lh-kpi);
+  --text-kpi--font-weight: var(--fw-kpi);
+  --text-kpi-sm: var(--fs-kpi-sm);
+  --text-kpi-sm--line-height: var(--lh-kpi-sm);
+  --text-kpi-sm--font-weight: var(--fw-kpi-sm);
   --text-h1: var(--fs-h1);
   --text-h1--line-height: var(--lh-h1);
   --text-h1--font-weight: var(--fw-h1);
   --text-h2: var(--fs-h2);
   --text-h2--line-height: var(--lh-h2);
   --text-h2--font-weight: var(--fw-h2);
-  --text-h3: var(--fs-h3);
-  --text-h3--line-height: var(--lh-h3);
-  --text-h3--font-weight: var(--fw-h3);
   --text-body: var(--fs-body);
   --text-body--line-height: var(--lh-body);
   --text-body--font-weight: var(--fw-body);
@@ -83,22 +84,17 @@
   --text-caption: var(--fs-caption);
   --text-caption--line-height: var(--lh-caption);
   --text-caption--font-weight: var(--fw-caption);
-  --text-overline: var(--fs-overline);
-  --text-overline--line-height: var(--lh-overline);
-  --text-overline--font-weight: var(--fw-overline);
-  --text-overline--letter-spacing: var(--tracking-overline);
 
   --radius-*: initial;
   --radius-xs: var(--r-xs);
-  --radius-sm: var(--r-sm);
-  --radius-md: var(--r-md);
-  --radius-lg: var(--r-lg);
-  --radius-xl: var(--r-xl);
+  --radius-input: var(--r-input);
+  --radius-panel: var(--r-panel);
+  --radius-card: var(--r-card);
+  --radius-shell: var(--r-shell);
   --radius-full: var(--r-full);
 
   --shadow-*: initial;
   --shadow-card: var(--elev-card);
-  --shadow-raised: var(--elev-raised);
   --shadow-overlay: var(--elev-overlay);
 
   --ease-*: initial;
@@ -116,8 +112,8 @@
   --spacing-card: var(--card-padding);
   --spacing-gutter: var(--card-gap);
   --spacing-topbar: var(--topbar-height);
-  --spacing-sidebar: var(--sidebar-width);
-  --spacing-sidebar-collapsed: var(--sidebar-width-collapsed);
+  --spacing-rail: var(--rail-width);
+  --spacing-rail-expanded: var(--rail-width-expanded);
   --container-content: var(--page-max-width);
 }
 
@@ -138,16 +134,10 @@
 @utility bg-hatched {
   background-color: var(--surface-3);
   background-image: repeating-linear-gradient(
-    135deg,
-    transparent 0 6px,
-    var(--border-strong) 6px 7px
+    45deg,
+    transparent 0 5px,
+    var(--border-strong) 5px 7px
   );
-}
-
-/* Composite typography roles (font family + features that utilities can't carry) */
-@utility font-display-role {
-  font-family: var(--family-display);
-  font-optical-sizing: auto;
 }
 
 @keyframes fade-up {
@@ -199,9 +189,8 @@
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px var(--focus-ring);
+    outline: none;
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring);
   }
   ::placeholder {
     color: var(--text-faint);

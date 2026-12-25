@@ -1,106 +1,104 @@
 /*
- * Desert Luxe design tokens: the ONLY place raw colors, sizes, radii, shadows,
- * z-indexes and motion values are defined. Components use semantic Tailwind
- * utilities (bg-surface, text-muted, rounded-lg…) mapped from these in globals.css.
- * Light = "Sand" (default), dark = "Night" via [data-theme='dark'].
+ * "Graphite & Citrus" design tokens (docs/DESIGN.md): the ONLY place raw colors,
+ * sizes, radii, shadows, z-indexes and motion values are defined. Components use
+ * semantic Tailwind utilities (bg-surface, text-muted, rounded-card…) mapped from
+ * these in globals.css. Light = "Mist" (default), dark = "Graphite" via [data-theme='dark'].
  */
 
 :root {
-  /* ---- Color: Sand (light) ---- */
-  --bg: #f5f2ec;
+  /* ---- Color: Mist (light) ---- */
+  --bg: #edeef1;
   --surface: #ffffff;
-  --surface-2: #efeae1;
-  --surface-3: #e7e0d4;
-  --border: #e3dcd0;
-  --border-strong: #cfc6b7;
-  --text: #16201f;
-  --text-muted: #5b6766;
-  --text-faint: #616c6b;
-  --primary: #0f6b65;
+  --surface-2: #f4f5f7;
+  --surface-3: #e7e8ec;
+  --border: #e3e4e8;
+  --border-strong: #cfd1d6;
+  --text: #141517;
+  --text-muted: #5b5e66;
+  --text-faint: #686b73;
+  --accent: #f2e25c;
+  --accent-fg: #141517;
+  --accent-text: #6e6000;
+  --accent-soft: #f8f2c4;
+  --primary: #141517;
   --primary-fg: #ffffff;
-  --primary-soft: #e2f0ee;
-  --accent: #85621f;
-  --accent-soft: #f3ead6;
-  --success: #1e7a52;
-  --success-soft: #e1f2e9;
-  --warning: #a15c00;
-  --warning-soft: #fbeedb;
-  --danger: #b93a34;
-  --danger-soft: #f9e3e1;
-  --info: #2d6aa8;
-  --info-soft: #e3edf8;
-  --sidebar-bg: #0c1a1c;
-  --sidebar-text: #e6eeed;
-  --sidebar-muted: #8fa3a5;
-  --sidebar-active: #d8ae5e;
-  --focus-ring: color-mix(in srgb, #0f6b65 40%, transparent);
-  --overlay-scrim: color-mix(in srgb, #0a1214 45%, transparent);
+  --lavender: #5b50c8;
+  --lavender-soft: #eceafb;
+  --coral: #c0563f;
+  --coral-soft: #fbe9e4;
+  --success: #157a3c;
+  --success-soft: #e3f4e9;
+  --warning: #9a5800;
+  --warning-soft: #fbf0dc;
+  --danger: #c0362c;
+  --danger-soft: #fbe6e4;
+  --info: #2f64b5;
+  --info-soft: #e5eefa;
+  --focus-ring: color-mix(in srgb, #141517 35%, transparent);
+  --overlay-scrim: color-mix(in srgb, #000000 50%, transparent);
 
-  /* Chart palette */
-  --chart-1: #0f6b65;
-  --chart-2: #b08a3e;
-  --chart-3: #4a6fa5;
-  --chart-4: #b5654a;
-  --chart-5: #6e8b6b;
-  --chart-6: #7a5c8e;
+  /* Chart palette: yellow, lavender, coral, mint, sky, neutral */
+  --chart-1: #f2e25c;
+  --chart-2: #5b50c8;
+  --chart-3: #c0563f;
+  --chart-4: #2e8f6e;
+  --chart-5: #2f64b5;
+  --chart-6: #3a3c42;
 
-  /* Booking source markers (reuse the chart palette) */
-  --source-direct: var(--chart-1);
-  --source-walk-in: var(--chart-2);
-  --source-website: var(--chart-3);
-  --source-phone: var(--chart-4);
-  --source-booking-com: var(--chart-5);
-  --source-makemytrip: var(--chart-6);
+  /* Booking source dots */
+  --source-direct: var(--accent);
+  --source-walk-in: var(--coral);
+  --source-website: var(--lavender);
+  --source-phone: var(--chart-5);
+  --source-booking-com: var(--info);
+  --source-makemytrip: var(--chart-4);
   --source-other: var(--text-faint);
 
-  /* ---- Elevation ---- */
-  --elev-card: 0 1px 2px rgb(22 32 31 / 0.04), 0 4px 12px rgb(22 32 31 / 0.05);
-  --elev-raised: 0 2px 4px rgb(22 32 31 / 0.05), 0 12px 32px rgb(22 32 31 / 0.08);
-  --elev-overlay: 0 24px 64px rgb(10 18 20 / 0.18);
+  /* ---- Elevation: one soft card shadow in light, none in dark ---- */
+  --elev-card: 0 1px 2px rgb(20 21 23 / 0.04), 0 8px 24px rgb(20 21 23 / 0.06);
+  --elev-overlay: 0 24px 64px rgb(20 21 23 / 0.16);
 
-  /* ---- Typography ---- */
-  --family-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  /* ---- Typography families ---- */
+  --family-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --family-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* ---- Type scale (size / line-height / weight) ---- */
-  --fs-display-xl: 40px; --lh-display-xl: 48px; --fw-display-xl: 500;
-  --fs-display: 32px; --lh-display: 40px; --fw-display: 500;
-  --fs-display-num: 28px; --lh-display-num: 34px; --fw-display-num: 500;
-  --fs-h1: 22px; --lh-h1: 30px; --fw-h1: 600;
-  --fs-h2: 18px; --lh-h2: 26px; --fw-h2: 600;
-  --fs-h3: 15px; --lh-h3: 22px; --fw-h3: 600;
+  --fs-display-xl: 40px; --lh-display-xl: 48px; --fw-display-xl: 700;
+  --fs-display: 28px; --lh-display: 36px; --fw-display: 600;
+  --fs-kpi: 32px; --lh-kpi: 38px; --fw-kpi: 700;
+  --fs-kpi-sm: 22px; --lh-kpi-sm: 28px; --fw-kpi-sm: 600;
+  --fs-h1: 20px; --lh-h1: 28px; --fw-h1: 600;
+  --fs-h2: 16px; --lh-h2: 24px; --fw-h2: 600;
   --fs-body: 14px; --lh-body: 22px; --fw-body: 400;
   --fs-body-strong: 14px; --lh-body-strong: 22px; --fw-body-strong: 500;
   --fs-small: 13px; --lh-small: 20px; --fw-small: 400;
   --fs-caption: 12px; --lh-caption: 16px; --fw-caption: 500;
-  --fs-overline: 11px; --lh-overline: 16px; --fw-overline: 600;
-  --tracking-overline: 0.06em;
 
-  /* ---- Radius ---- */
+  /* ---- Radius: chip/button full, input 14, panel 18, card 24, shell 28 ---- */
   --r-xs: 6px;
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-xl: 20px;
+  --r-input: 14px;
+  --r-panel: 18px;
+  --r-card: 24px;
+  --r-shell: 28px;
   --r-full: 9999px;
 
   /* ---- Layout ---- */
-  --page-padding: 32px;
+  --page-padding: 24px;
   --page-max-width: 1440px;
-  --sidebar-width: 272px;
-  --sidebar-width-collapsed: 72px;
+  --rail-width: 72px;
+  --rail-width-expanded: 240px;
   --topbar-height: 64px;
   --card-padding: 24px;
   --card-gap: 20px;
 
   /* ---- Density (comfortable default) ---- */
-  --row-height: 52px;
-  --cell-padding-x: 16px;
+  --row-height: 56px;
+  --cell-padding-x: 20px;
 
   /* ---- Motion ---- */
-  --duration-fast: 120ms;
-  --duration-base: 200ms;
-  --duration-slow: 320ms;
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-slow: 300ms;
   --easing-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* ---- Z-index ---- */
@@ -115,56 +113,60 @@
 }
 
 [data-theme='dark'] {
-  /* ---- Color: Night (dark) ---- */
-  --bg: #0a1214;
-  --surface: #111b1e;
-  --surface-2: #172427;
-  --surface-3: #1e2e32;
-  --border: #22343a;
-  --border-strong: #2e444b;
-  --text: #edf2f1;
-  --text-muted: #9aabad;
-  --text-faint: #7e8f91;
-  --primary: #2fb5a9;
-  --primary-fg: #06201e;
-  --primary-soft: #123532;
-  --accent: #d8ae5e;
-  --accent-soft: #2e2615;
-  --success: #3fcb8b;
-  --success-soft: #123124;
-  --warning: #f0b24a;
-  --warning-soft: #33260f;
-  --danger: #f2706a;
-  --danger-soft: #3a1a19;
-  --info: #6ea9ee;
-  --info-soft: #152a40;
-  --sidebar-bg: #081113;
-  --focus-ring: color-mix(in srgb, #2fb5a9 50%, transparent);
-  --overlay-scrim: color-mix(in srgb, #000000 60%, transparent);
+  /* ---- Color: Graphite (dark) ---- */
+  --bg: #161719;
+  --surface: #222326;
+  --surface-2: #2c2d31;
+  --surface-3: #37383d;
+  --border: #303136;
+  --border-strong: #44464c;
+  --text: #f5f5f7;
+  --text-muted: #a6a8ae;
+  --text-faint: #92949b;
+  --accent: #f5e76a;
+  --accent-fg: #161719;
+  --accent-text: #f5e76a;
+  --accent-soft: #37341a;
+  --primary: #f5e76a;
+  --primary-fg: #161719;
+  --lavender: #a79ff0;
+  --lavender-soft: #2e2b45;
+  --coral: #f28b78;
+  --coral-soft: #3d2520;
+  --success: #4ade80;
+  --success-soft: #1b3326;
+  --warning: #f5b84a;
+  --warning-soft: #3a2e17;
+  --danger: #ff7466;
+  --danger-soft: #3d2120;
+  --info: #7cb4ff;
+  --info-soft: #1e2b3f;
+  --focus-ring: color-mix(in srgb, #f5e76a 55%, transparent);
 
-  --chart-1: #2fb5a9;
-  --chart-2: #d8ae5e;
-  --chart-3: #6e9bd6;
-  --chart-4: #d98b70;
-  --chart-5: #8fb08b;
-  --chart-6: #a98bc0;
+  --chart-1: #f5e76a;
+  --chart-2: #a79ff0;
+  --chart-3: #f28b78;
+  --chart-4: #7dd9b5;
+  --chart-5: #7cb4ff;
+  --chart-6: #e9e9ec;
 
-  /* Dark replaces shadows with a hairline border plus a faint top highlight */
-  --elev-card: 0 0 0 1px var(--border), inset 0 1px 0 rgb(255 255 255 / 0.04);
-  --elev-raised: 0 0 0 1px var(--border-strong), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  --elev-overlay: 0 0 0 1px var(--border-strong), 0 24px 64px rgb(0 0 0 / 0.5);
+  /* Dark mode uses surface steps only, no shadows */
+  --elev-card: none;
+  --elev-overlay: 0 24px 64px rgb(0 0 0 / 0.28);
 
   color-scheme: dark;
 }
 
 [data-density='compact'] {
-  --row-height: 40px;
-  --cell-padding-x: 12px;
+  --row-height: 44px;
+  --cell-padding-x: 16px;
+  --card-padding: 20px;
+  --card-gap: 16px;
 }
 
 @media (max-width: 1023px) {
   :root {
-    --page-padding: 16px;
+    --page-padding: 20px;
   }
 }
 
