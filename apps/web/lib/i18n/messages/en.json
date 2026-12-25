@@ -1,0 +1,136 @@
+{
+  "app": {
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "primary": "Primary navigation",
+    "more": "More",
+    "expand": "Expand navigation",
+    "collapse": "Collapse navigation",
+    "logout": "Log out",
+    "groups": {
+      "operations": "Operations",
+      "guests": "Guests and units",
+      "finance": "Finance",
+      "people": "People",
+      "insights": "Insights"
+    },
+    "items": {
+      "dashboard": "Dashboard",
+      "calendar": "Calendar",
+      "bookings": "Bookings",
+      "front-desk": "Front desk",
+      "guests": "Guests",
+      "units": "Units",
+      "rates": "Rates",
+      "billing": "Billing",
+      "expenses": "Expenses",
+      "employees": "Employees",
+      "reports": "Reports",
+      "settings": "Settings"
+    }
+  },
+  "topbar": {
+    "search": "Search or jump to…",
+    "searchLabel": "Open search",
+    "newBooking": "New booking",
+    "notifications": "Notifications",
+    "notificationsUnread": "Notifications, {count} unread",
+    "switchProperty": "Switch property",
+    "allProperties": "All properties",
+    "currentProperty": "Current property"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark all read",
+    "empty": "You're all caught up.",
+    "items": {
+      "websiteBooking": {
+        "title": "New website booking",
+        "body": "Sofia Marchetti booked Pool Villa 3 for 7 nights.",
+        "time": "12 min ago"
+      },
+      "unpaidDeposit": {
+        "title": "Arrival with unpaid deposit",
+        "body": "James Whitfield arrives tomorrow with AED 640.00 due.",
+        "time": "1 h ago"
+      },
+      "documentExpiring": {
+        "title": "Staff document expiring",
+        "body": "Rahul Menon's visa expires in 30 days.",
+        "time": "Yesterday"
+      }
+    }
+  },
+  "userMenu": {
+    "open": "Open user menu",
+    "role": "Owner",
+    "theme": "Theme",
+    "themeLight": "Mist",
+    "themeDark": "Graphite",
+    "density": "Density",
+    "densityComfortable": "Comfortable",
+    "densityCompact": "Compact",
+    "language": "Language",
+    "profile": "Profile and password",
+    "logout": "Log out",
+    "profileSoon": "Profile arrives with sign-in in step 5.",
+    "logoutSoon": "Sign-in and log out arrive in step 5."
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Search pages, actions and properties…",
+    "empty": "Nothing matches that search.",
+    "hintNavigate": "to navigate",
+    "hintSelect": "to select",
+    "hintClose": "to close",
+    "groups": {
+      "actions": "Quick actions",
+      "pages": "Pages",
+      "properties": "Properties",
+      "preferences": "Preferences"
+    },
+    "actions": {
+      "newBooking": "New booking",
+      "checkIn": "Check in a guest",
+      "addExpense": "Add expense",
+      "newGuest": "Add guest"
+    },
+    "preferences": {
+      "toggleTheme": "Switch theme",
+      "toggleDensity": "Switch density",
+      "toggleLanguage": "Switch language",
+      "toggleRail": "Expand or collapse navigation"
+    },
+    "switchTo": "Switch to {name}"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "Shortcuts work anywhere outside a text field.",
+    "then": "then",
+    "groups": {
+      "general": "General",
+      "navigation": "Go to"
+    },
+    "items": {
+      "palette": "Open the command palette",
+      "search": "Search",
+      "newBooking": "New booking",
+      "help": "Show this cheat sheet",
+      "toggleRail": "Expand or collapse navigation"
+    }
+  },
+  "breadcrumbs": {
+    "label": "Breadcrumb",
+    "properties": "Properties",
+    "organization": "Organization"
+  },
+  "pages": {
+    "placeholderTitle": "{page} is coming soon",
+    "placeholderBody": "This page is a placeholder in the app shell. It is built in step {step} of the plan.",
+    "propertiesTitle": "My properties",
+    "propertiesDescription": "Pick a property to work in, or see all of them together.",
+    "orgTitle": "Organization",
+    "orgDescription": "Organization settings, users and properties."
+  }
+}
