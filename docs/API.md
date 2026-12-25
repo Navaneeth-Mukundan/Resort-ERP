@@ -90,8 +90,17 @@ All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, d
 | `POST /bookings/:id/preview-change`, `PATCH /bookings/:id` | `bookings.update` | Dates, units, guests, notes. The preview re-prices and returns the price difference and any conflicts; PATCH applies it |
 | `GET /bookings/:id/cancellation-preview`, `POST /bookings/:id/cancel`, `POST /bookings/:id/no-show` | `bookings.cancel` | Policy-based charge (flexible, moderate, strict, non-refundable); the charge can be waived |
 | `POST /bookings/:id/duplicate` | `bookings.create` | Copies a booking to new dates, re-priced and re-checked |
-| `POST /bookings/:id/payments` | `payments.record` | Deposit or payment |
+| `POST /bookings/:id/payments` | `payments.record` | Deposit or payment. A cancelled or no-show booking accepts payments up to its open fee |
+| `POST /bookings/:id/write-off` | `payments.refund` | `{ reason }` gives up the unpaid fee of a cancelled or no-show booking; logged |
 
 **Double booking.** Every booked night of a unit is one `UnitNight` row with a unique index on (property, unit, date). A booking inserts all its rows tagged with a lock id; if any insert hits the index, only the rows of that attempt are removed and the request returns 409. Unit blocks are checked before and after locking, and creating a block over booked nights is refused, so order of arrival does not matter.
 
 **Confirmation numbers** are `<property code>-<year>-<5 digits>`, for example `SBV-2026-00042`, taken from an atomic counter per property and year.
+
+**Snapshots.** A booking keeps the nightly prices, tax rules, rate plan terms (per unit) and cancellation policy it was made with. Edits that do not touch dates, units, guests, extras or discount (notes, special requests, group name, source) never re-price. When the stay changes, only nights the booking does not already have are priced from the plans; the preview (`preview-change`) returns `before`/`after`, `changedNights` and `termsBefore`/`termsCurrent`/`termsAfter`. The original policy is kept unless `applyCurrentPolicy: true`. When the total or the policy changes, `PATCH` needs `confirmTotal` equal to the new grand total, else 409.
+
+**Cancellation fees.** The fee for N penalty nights is the first N nights of each unit as priced on the booking, plus the taxes on them (not an average). A cancelled booking stays in the `unpaid` view while it has a balance; it closes when paid or written off.
+
+**Groups.** Each unit line may carry its own `arrival` and `departure`; the booking runs from the first arrival to the last departure. `PATCH` with `units` adds, moves or removes units (availability is checked per unit and nights). Booking schemas reject unknown fields with 422.
+
+**Protected units.** Deleting or deactivating a unit (`PATCH`, `DELETE`, `bulk-update`) returns 409 with `error.details.bookings` while confirmed or in-house bookings use it from today on. Existing bookings on an inactive unit, or on a disabled rate plan, can still be edited; the plan or unit cannot be picked for new bookings.

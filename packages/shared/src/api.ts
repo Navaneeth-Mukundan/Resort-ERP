@@ -37,6 +37,8 @@ export interface ApiErrorBody {
     message: string;
     /** Field path → message, for validation errors (feeds react-hook-form). */
     fields?: Record<string, string>;
+    /** Extra structured information for the client, such as the bookings that block a change. */
+    details?: unknown;
   };
 }
 

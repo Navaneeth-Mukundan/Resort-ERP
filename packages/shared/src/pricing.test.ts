@@ -7,6 +7,7 @@ import {
   discountAmount,
   extraAmount,
   extraGuests,
+  firstNightsCharge,
   priceBooking,
   priceDifference,
   priceUnit,
@@ -319,5 +320,61 @@ describe('confirmation numbers and tax settings', () => {
     expect(taxConfigSchema.safeParse({ ...ok, inclusive: true, compound: true }).success).toBe(false);
     expect(taxConfigSchema.safeParse({ ...ok, value: 100_001 }).success).toBe(false);
     expect(taxConfigSchema.safeParse({ ...ok, appliesTo: [] }).success).toBe(false);
+  });
+});
+
+describe('group stays and snapshots', () => {
+  it('prices each unit its own nights and runs the booking from the first arrival to the last departure', () => {
+    const b = priceBooking({
+      arrival: '2026-03-02',
+      departure: '2026-03-06',
+      units: [unit({ key: 'a' }), unit({ key: 'b', arrival: '2026-03-03', departure: '2026-03-05' })],
+      taxes: [vat],
+    });
+    expect(b.units.map((u) => u.nights.length)).toEqual([4, 2]);
+    expect(b.arrival).toBe('2026-03-02');
+    expect(b.departure).toBe('2026-03-06');
+    expect(b.nights).toBe(4);
+    expect(b.accommodationTotal).toBe(600_000);
+  });
+
+  it('counts a fixed nightly fee once per night of each unit', () => {
+    const b = priceBooking({
+      arrival: '2026-03-02',
+      departure: '2026-03-06',
+      units: [unit({ key: 'a' }), unit({ key: 'b', arrival: '2026-03-03', departure: '2026-03-05' })],
+      taxes: [tax({ id: 'fee', name: 'Tourism fee', kind: 'fixed_per_night', value: 1_500, compound: false, appliesTo: ['accommodation'] })],
+    });
+    expect(b.taxes[0]!.amount).toBe(6 * 1_500);
+  });
+
+  it('reuses nights that were already priced and prices only the new ones', () => {
+    const fixed = { '2026-03-02': { rate: 90_000, source: 'custom' as const, extraGuests: 0 }, '2026-03-03': { rate: 90_000, source: 'custom' as const, extraGuests: 0 } };
+    const u = priceUnit(unit({ fixedNights: fixed }), '2026-03-02', '2026-03-05');
+    expect(u.nights.map((n) => n.rate)).toEqual([90_000, 90_000, 100_000]);
+  });
+});
+
+describe('cancellation charge from the priced nights', () => {
+  const nights = priceBooking({ arrival: '2026-03-06', departure: '2026-03-09', units: [unit()], taxes: [vat] });
+  // Friday 1,250 (weekend), Saturday 1,250, Sunday 1,000.
+  it('charges the first night and its taxes, not the average', () => {
+    expect(nights.units[0]!.nights.map((n) => n.rate)).toEqual([125_000, 125_000, 100_000]);
+    expect(firstNightsCharge(nights, [vat], 1)).toBe(Math.round(125_000 * 1.05));
+    const terms = { policy: 'moderate' as const, freeUntilDays: 3, penaltyNights: 1 };
+    const charge = cancellationCharge(terms, { arrival: '2026-03-06', nights: 3, grandTotal: nights.grandTotal, pricing: nights, taxRules: [vat] }, '2026-03-05');
+    expect(charge.charge).toBe(131_250);
+    // The old average would have been 1,166.67 plus VAT.
+    expect(charge.charge).not.toBe(Math.round(nights.grandTotal / 3));
+  });
+
+  it('takes the first nights of every unit and the discount share', () => {
+    const b = priceBooking({ arrival: '2026-03-02', departure: '2026-03-04', units: [unit({ key: 'a' }), unit({ key: 'b' })], discount: { type: 'percent', value: 1_000 }, taxes: [vat] });
+    expect(firstNightsCharge(b, [vat], 1)).toBe(Math.round(200_000 * 0.9 * 1.05));
+  });
+
+  it('still charges the whole stay for a non-refundable plan', () => {
+    const terms = { policy: 'non_refundable' as const, freeUntilDays: 0, penaltyNights: 1 };
+    expect(cancellationCharge(terms, { arrival: '2026-03-06', nights: 3, grandTotal: nights.grandTotal, pricing: nights, taxRules: [vat] }, '2026-02-01').charge).toBe(nights.grandTotal);
   });
 });

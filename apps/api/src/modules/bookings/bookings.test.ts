@@ -264,7 +264,7 @@ describe('modify', () => {
     expect(p.difference).toBe(p.after.grandTotal - p.before.grandTotal);
     expect(p.difference).toBe(Math.round(2 * 100000 * 1.05));
     expect(p.conflicts).toEqual([]);
-    const saved = await call('PATCH', `${base()}/bookings/${created.id}`, owner.headers, { departure: day(504), notes: 'Late arrival' });
+    const saved = await call('PATCH', `${base()}/bookings/${created.id}`, owner.headers, { departure: day(504), notes: 'Late arrival', confirmTotal: p.after.grandTotal });
     expect(saved.statusCode).toBe(200);
     expect(saved.json().data).toMatchObject({ nights: 4, departure: day(504), notes: 'Late arrival', total: p.after.grandTotal });
     // The extra nights are now held.
@@ -293,7 +293,8 @@ describe('modify', () => {
   it('keeps the agreed rate and refuses to change a cancelled booking', async () => {
     const created = (await call('POST', `${base()}/bookings`, owner.headers, { arrival: day(560), departure: day(562), guestId, units: [line(units[1]!.id, { customRate: 80000 })] })).json().data;
     expect(created.pricing.units[0].nights.every((n: { source: string }) => n.source === 'custom')).toBe(true);
-    const longer = await call('PATCH', `${base()}/bookings/${created.id}`, owner.headers, { departure: day(563), units: [line(units[1]!.id, { customRate: 80000 })] });
+    const longer = await call('PATCH', `${base()}/bookings/${created.id}`, owner.headers, { departure: day(563), units: [line(units[1]!.id, { customRate: 80000 })], confirmTotal: Math.round(240000 * 1.05) });
+    expect(longer.statusCode, longer.body).toBe(200);
     expect(longer.json().data.pricing.accommodationTotal).toBe(240000);
     await call('POST', `${base()}/bookings/${created.id}/cancel`, owner.headers, { reason: 'No longer travelling' });
     expect((await call('PATCH', `${base()}/bookings/${created.id}`, owner.headers, { notes: 'x' })).statusCode).toBe(409);
@@ -394,7 +395,8 @@ describe('payments, list and activity', () => {
     expect(arrivals.json().data.every((b: { arrival: string; status: string }) => b.arrival === today && b.status === 'confirmed')).toBe(true);
     const unpaid = await call('GET', `${base()}/bookings?view=unpaid&pageSize=100`, owner.headers);
     expect(unpaid.json().data.every((b: { balance: number }) => b.balance > 0)).toBe(true);
-    expect(unpaid.json().data.some((b: { status: string }) => b.status === 'cancelled')).toBe(false);
+    // A cancelled booking is listed only while its fee is still owed.
+    expect(unpaid.json().data.filter((b: { status: string }) => b.status === 'cancelled').every((b: { balance: number }) => b.balance > 0)).toBe(true);
   });
 
   it('keeps an activity timeline of what happened', async () => {

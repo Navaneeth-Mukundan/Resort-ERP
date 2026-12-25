@@ -89,6 +89,20 @@ export interface PriceUnitInput {
   manualRates?: Readonly<Record<DateString, number>>;
   /** A rate agreed for this booking: replaces the plan and manual prices on every night. */
   customRate?: Fils | null;
+  /** This unit's own stay, when it differs from the booking's (group bookings). */
+  arrival?: DateString;
+  departure?: DateString;
+  /**
+   * Nights already priced and agreed (the booking's snapshot). They are reused as they are; only nights that are not
+   * in here are priced from the plan. The extra-guest charge is reused too when `extraGuests` is given.
+   */
+  fixedNights?: Readonly<Record<DateString, FixedNight>>;
+}
+
+export interface FixedNight {
+  rate: Fils;
+  source: RateSource | 'custom';
+  extraGuests?: Fils;
 }
 
 export interface PriceExtraInput {
@@ -123,6 +137,9 @@ export interface NightLine {
 
 export interface UnitPrice {
   key: string;
+  /** This unit's own stay. */
+  arrival: DateString;
+  departure: DateString;
   nights: NightLine[];
   roomTotal: Fils;
   extraGuestTotal: Fils;
@@ -177,21 +194,28 @@ export function extraGuests(occupancy: number, adults: number, children: number)
 
 export const MAX_STAY_NIGHTS = 365;
 
-export function priceUnit(unit: PriceUnitInput, arrival: DateString, departure: DateString): UnitPrice {
+export function priceUnit(unit: PriceUnitInput, defaultArrival: DateString, defaultDeparture: DateString): UnitPrice {
+  const arrival = unit.arrival ?? defaultArrival;
+  const departure = unit.departure ?? defaultDeparture;
   const nights = daysBetween(arrival, departure);
   if (!Number.isInteger(nights) || nights < 1) throw new RangeError('A stay needs at least one night');
   if (nights > MAX_STAY_NIGHTS) throw new RangeError(`A stay cannot be longer than ${MAX_STAY_NIGHTS} nights`);
   const { extraAdults, extraChildren } = extraGuests(unit.occupancy, unit.adults, unit.children);
   const perNightExtra = extraGuestCharge(unit.plan, extraAdults, extraChildren);
   const lines: NightLine[] = eachDay(arrival, addDays(departure, -1)).map((date) => {
-    const priced =
-      unit.customRate != null ? { rate: unit.customRate, source: 'custom' as const } : nightlyRate(unit.plan, date, unit.manualRates?.[date] ?? null);
+    const fixed = unit.customRate != null ? undefined : unit.fixedNights?.[date];
+    const priced = fixed
+      ? { rate: fixed.rate, source: fixed.source }
+      : unit.customRate != null
+        ? { rate: unit.customRate, source: 'custom' as const }
+        : nightlyRate(unit.plan, date, unit.manualRates?.[date] ?? null);
     assertFils(priced.rate);
-    return { date, rate: priced.rate, source: priced.source, extraGuests: perNightExtra, total: priced.rate + perNightExtra };
+    const extra = fixed?.extraGuests ?? perNightExtra;
+    return { date, rate: priced.rate, source: priced.source, extraGuests: extra, total: priced.rate + extra };
   });
   const roomTotal = lines.reduce((s, l) => s + l.rate, 0);
   const extraGuestTotal = lines.reduce((s, l) => s + l.extraGuests, 0);
-  return { key: unit.key, nights: lines, roomTotal, extraGuestTotal, total: roomTotal + extraGuestTotal };
+  return { key: unit.key, arrival, departure, nights: lines, roomTotal, extraGuestTotal, total: roomTotal + extraGuestTotal };
 }
 
 export function extraAmount(extra: PriceExtraInput, nights: number, persons: number): Fils {
@@ -215,6 +239,8 @@ export function computeTaxes(
   buckets: Readonly<Record<TaxCategory, Fils>>,
   nights: number,
   unitCount: number,
+  /** Nights summed over the units, when they do not all stay the same nights (default: nights × units). */
+  unitNights: number = nights * unitCount,
 ): TaxLine[] {
   const active = taxes.filter((t) => t.enabled).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   const lines: TaxLine[] = [];
@@ -236,7 +262,7 @@ export function computeTaxes(
     } else {
       const applies = tax.appliesTo.includes('accommodation');
       base = applies ? buckets.accommodation : 0;
-      const times = tax.kind === 'fixed_per_night' ? nights * unitCount : unitCount;
+      const times = tax.kind === 'fixed_per_night' ? unitNights : unitCount;
       amount = applies ? tax.value * times : 0;
     }
     if (!tax.inclusive) exclusiveSoFar += amount;
@@ -248,8 +274,12 @@ export function computeTaxes(
 /** The whole price of a booking: nightly prices, extra guests, extras, discount and taxes. */
 export function priceBooking(input: PriceInput): PriceBreakdown {
   if (input.units.length === 0) throw new RangeError('A booking needs at least one unit');
-  const nights = daysBetween(input.arrival, input.departure);
   const units = input.units.map((u) => priceUnit(u, input.arrival, input.departure));
+  // A group's units may stay different nights: the booking runs from the first arrival to the last departure.
+  const arrival = units.reduce((m, u) => (u.arrival < m ? u.arrival : m), units[0]!.arrival);
+  const departure = units.reduce((m, u) => (u.departure > m ? u.departure : m), units[0]!.departure);
+  const nights = daysBetween(arrival, departure);
+  const unitNights = units.reduce((s, u) => s + u.nights.length, 0);
   const persons = input.units.reduce((s, u) => s + u.adults + u.children, 0);
   const extras: ExtraLine[] = (input.extras ?? []).map((e) => {
     assertFils(e.unitPrice);
@@ -261,14 +291,14 @@ export function priceBooking(input: PriceInput): PriceBreakdown {
   const extrasTotal = extras.reduce((s, e) => s + e.amount, 0);
   const off = discountAmount(input.discount, accommodationTotal);
   const buckets = { accommodation: accommodationTotal - off, extras: extrasTotal };
-  const taxes = computeTaxes(input.taxes ?? [], buckets, nights, input.units.length);
+  const taxes = computeTaxes(input.taxes ?? [], buckets, nights, input.units.length, unitNights);
 
   const netTotal = buckets.accommodation + buckets.extras;
   const inclusiveTaxTotal = taxes.filter((t) => t.inclusive).reduce((s, t) => s + t.amount, 0);
   const exclusiveTaxTotal = taxes.filter((t) => !t.inclusive).reduce((s, t) => s + t.amount, 0);
   return {
-    arrival: input.arrival,
-    departure: input.departure,
+    arrival,
+    departure,
     nights,
     units,
     extras,
@@ -307,12 +337,13 @@ export interface CancellationCharge {
 
 /**
  * What a cancellation (or a no-show) costs. Cancelling at least `freeUntilDays` before arrival is free; later,
- * `penaltyNights` nights are charged (the share of the total they represent, taxes included). A non-refundable
- * plan charges the whole stay; a no-show is never free.
+ * the first `penaltyNights` nights of each unit are charged: their own price (extra guests included) with the taxes
+ * on them, not an average of the stay. Without the stored price breakdown the share of the total is used. A
+ * non-refundable plan charges the whole stay; a no-show is never free.
  */
 export function cancellationCharge(
   terms: CancellationTerms,
-  booking: { arrival: DateString; nights: number; grandTotal: Fils },
+  booking: { arrival: DateString; nights: number; grandTotal: Fils; pricing?: PriceBreakdown; taxRules?: readonly TaxRule[] },
   today: DateString,
   options: { noShow?: boolean } = {},
 ): CancellationCharge {
@@ -320,8 +351,28 @@ export function cancellationCharge(
   const nonRefundable = terms.policy === 'non_refundable';
   const free = !nonRefundable && !options.noShow && daysBeforeArrival >= terms.freeUntilDays;
   const chargedNights = free ? 0 : nonRefundable ? booking.nights : Math.min(terms.penaltyNights, booking.nights);
-  const charge = booking.nights > 0 ? Math.round((booking.grandTotal * chargedNights) / booking.nights) : 0;
+  let charge: Fils;
+  if (chargedNights === 0) charge = 0;
+  else if (nonRefundable) charge = booking.grandTotal;
+  else if (booking.pricing && booking.taxRules) charge = firstNightsCharge(booking.pricing, booking.taxRules, chargedNights);
+  else charge = booking.nights > 0 ? Math.round((booking.grandTotal * chargedNights) / booking.nights) : 0;
   return { free: charge === 0, daysBeforeArrival, chargedNights, charge };
+}
+
+/** The first `count` nights of every unit, as priced on the booking, with the discount's share and the taxes on those nights. */
+export function firstNightsCharge(pricing: PriceBreakdown, taxRules: readonly TaxRule[], count: number): Fils {
+  let raw = 0;
+  let nights = 0;
+  for (const u of pricing.units) {
+    const first = u.nights.slice(0, count);
+    nights += first.length;
+    raw += first.reduce((s, n) => s + n.total, 0);
+  }
+  const discount = pricing.accommodationTotal > 0 && pricing.discount ? Math.round((raw * pricing.discount.amount) / pricing.accommodationTotal) : 0;
+  const accommodation = raw - discount;
+  const taxes = computeTaxes(taxRules, { accommodation, extras: 0 }, count, pricing.units.length, nights);
+  const exclusive = taxes.filter((t) => !t.inclusive).reduce((s, t) => s + t.amount, 0);
+  return accommodation + exclusive;
 }
 
 /** `SBV-2026-00042`: property code, year, sequence number padded to five digits. */

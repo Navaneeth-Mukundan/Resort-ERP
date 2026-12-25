@@ -9,6 +9,7 @@ import {
   priceUnit,
 } from '@resort/shared';
 import type {
+  AffectedBooking,
   AvailabilityResult,
   AvailabilityType,
   BookingListItem,
@@ -16,6 +17,7 @@ import type {
   BookingStatus,
   CancellationTerms,
   CreateBookingInput,
+  PlanSnapshot,
   PriceBreakdown,
   PricingPlan,
   QuoteBookingInput,
@@ -81,15 +83,32 @@ export async function loadTaxRules(scope: Scope): Promise<TaxRule[]> {
 export interface StayInput {
   arrival: string;
   departure: string;
-  units: { unitId: string; ratePlanId: string | null; adults: number; children: number; customRate?: number | null }[];
+  units: { unitId: string; ratePlanId: string | null; adults: number; children: number; customRate?: number | null; arrival?: string | undefined; departure?: string | undefined }[];
   extras?: QuoteBookingInput['extras'];
   discount?: { type: 'percent' | 'fixed'; value: number; reason?: string } | null;
 }
 
+export interface ResolvedLine {
+  unit: Row<UnitDoc>;
+  type: Row<UnitTypeDoc>;
+  /** The plan as priced now: the live plan, or the booking's own snapshot when the plan was disabled or removed. */
+  plan: PlanSnapshot | null;
+  planId: Types.ObjectId | null;
+  arrival: string;
+  departure: string;
+  adults: number;
+  children: number;
+  customRate: number | null;
+}
+
 export interface ResolvedStay {
   price: PriceBreakdown;
+  /** Terms of the plans as they stand now (the strictest if the units differ). */
   terms: CancellationTerms;
-  lines: { unit: Row<UnitDoc>; type: Row<UnitTypeDoc>; plan: Row<RatePlanDoc> | null; adults: number; children: number; customRate: number | null }[];
+  lines: ResolvedLine[];
+  taxRules: TaxRule[];
+  /** Nights priced from the plans; the rest were reused from the booking's snapshot. */
+  changedNights: number;
 }
 
 const typeFallbackPlan = (type: UnitTypeDoc): PricingPlan => ({
@@ -113,6 +132,16 @@ const planPricing = (plan: RatePlanDoc): PricingPlan => ({
 const planTerms = (plan: RatePlanDoc | null): CancellationTerms =>
   plan ? { policy: plan.cancellation?.policy ?? 'flexible', freeUntilDays: plan.cancellation?.freeUntilDays ?? 2, penaltyNights: plan.cancellation?.penaltyNights ?? 1 } : DEFAULT_TERMS;
 
+/** A plan as stored on the booking line. */
+export const snapshotOf = (plan: RatePlanDoc): PlanSnapshot => ({
+  name: plan.name,
+  mealPlan: plan.mealPlan ?? 'room_only',
+  minStay: plan.minStay ?? 1,
+  maxStay: plan.maxStay ?? null,
+  cancellation: planTerms(plan),
+  pricing: planPricing(plan),
+});
+
 async function manualRatesFor(scope: Scope, typeIds: Types.ObjectId[], arrival: string, departure: string): Promise<Map<string, Record<string, number>>> {
   const rows = await RateOverride.find({ propertyId: scope.propertyId, unitTypeId: { $in: typeIds }, date: { $gte: arrival, $lt: departure } }).lean<{ unitTypeId: Types.ObjectId; date: string; rate: number }[]>();
   const map = new Map<string, Record<string, number>>();
@@ -123,53 +152,102 @@ async function manualRatesFor(scope: Scope, typeIds: Types.ObjectId[], arrival: 
   return map;
 }
 
+/** Each unit's own stay: the dates on the line, else the booking's. */
+export const datedLines = <U extends { arrival?: string | undefined; departure?: string | undefined }>(stay: { arrival: string; departure: string; units: U[] }): (U & { arrival: string; departure: string })[] =>
+  stay.units.map((u) => ({ ...u, arrival: u.arrival ?? stay.arrival, departure: u.departure ?? stay.departure }));
+
+export interface ResolveOptions {
+  /** The booking being changed: its nights keep their price, its plans and units stay usable, its tax rules apply. */
+  existing?: BookingRow;
+}
+
 /**
  * Loads units, rate plans, manual prices and tax rules, checks the stay against them (capacity, minimum and
- * maximum stay, duplicates) and runs the pricing engine.
+ * maximum stay, duplicates) and runs the pricing engine. When an existing booking is given, nights it already has
+ * keep their agreed price and only new nights are priced from the plans.
  */
-export async function resolveStay(scope: Scope, stay: StayInput): Promise<ResolvedStay> {
+export async function resolveStay(scope: Scope, stay: StayInput, options: ResolveOptions = {}): Promise<ResolvedStay> {
   const fields: Record<string, string> = {};
   const unitIds = stay.units.map((u) => u.unitId);
   if (new Set(unitIds).size !== unitIds.length) throw invalid({ units: 'A unit can only be added once' });
-  const nights = daysBetween(stay.arrival, stay.departure);
-  if (nights < 1) throw invalid({ departure: 'The departure must be after the arrival' });
+  const dated = datedLines(stay);
+  dated.forEach((u, i) => {
+    if (daysBetween(u.arrival, u.departure) < 1) fields[`units.${i}.departure`] = 'The departure must be after the arrival';
+  });
+  if (Object.keys(fields).length > 0) throw invalid(fields);
+  const earliest = dated.reduce((m, u) => (u.arrival < m ? u.arrival : m), dated[0]!.arrival);
+  const latest = dated.reduce((m, u) => (u.departure > m ? u.departure : m), dated[0]!.departure);
+
+  const existing = options.existing;
+  const oldLines = new Map((existing?.units ?? []).map((l) => [String(l.unitId), l]));
+  const oldPricing = new Map((existing?.pricing?.units ?? []).map((u) => [u.key, u]));
 
   const units = await Unit.find({ propertyId: scope.propertyId, _id: { $in: unitIds.map(oid) } }).lean<Row<UnitDoc>[]>();
   const unitMap = new Map(units.map((u) => [String(u._id), u]));
   const typeIds = [...new Set(units.map((u) => String(u.unitTypeId)))].map(oid);
   const planIds = stay.units.map((u) => u.ratePlanId).filter((p): p is string => Boolean(p)).map(oid);
-  const [types, plans, manual, taxes] = await Promise.all([
+  const [types, plans, manual, loadedTaxes] = await Promise.all([
     UnitType.find({ propertyId: scope.propertyId, _id: { $in: typeIds } }).lean<Row<UnitTypeDoc>[]>(),
-    planIds.length ? withDeleted(RatePlan.find({ propertyId: scope.propertyId, _id: { $in: planIds } })).lean<Row<RatePlanDoc>[]>() : Promise.resolve([] as Row<RatePlanDoc>[]),
-    manualRatesFor(scope, typeIds, stay.arrival, stay.departure),
-    loadTaxRules(scope),
+    planIds.length ? withDeleted(RatePlan.find({ propertyId: scope.propertyId, _id: { $in: planIds } })).lean<(Row<RatePlanDoc> & { deletedAt?: Date | null })[]>() : Promise.resolve([] as (Row<RatePlanDoc> & { deletedAt?: Date | null })[]),
+    manualRatesFor(scope, typeIds, earliest, latest),
+    existing?.taxRules ? Promise.resolve(existing.taxRules) : loadTaxRules(scope),
   ]);
+  const taxes = loadedTaxes;
   const typeMap = new Map(types.map((t) => [String(t._id), t]));
   const planMap = new Map(plans.map((p) => [String(p._id), p]));
 
-  const lines: ResolvedStay['lines'] = [];
+  const lines: ResolvedLine[] = [];
+  const fixedByLine: (Record<string, { rate: number; source: 'custom' | never; extraGuests?: number }> | undefined)[] = [];
+  let reused = 0;
   stay.units.forEach((line, i) => {
     const unit = unitMap.get(line.unitId);
     const type = unit ? typeMap.get(String(unit.unitTypeId)) : undefined;
-    if (!unit || !type || unit.active === false) {
+    const old = oldLines.get(line.unitId);
+    // A unit that was retired after it was booked still works for that booking; it cannot be added to another.
+    if (!unit || !type || (unit.active === false && !old)) {
       fields[`units.${i}.unitId`] = 'This unit is not available to book';
       return;
     }
-    let plan: Row<RatePlanDoc> | null = null;
+    let plan: PlanSnapshot | null = null;
+    let planId: Types.ObjectId | null = null;
     if (line.ratePlanId) {
-      plan = planMap.get(line.ratePlanId) ?? null;
-      if (!plan || String(plan.unitTypeId) !== String(unit.unitTypeId) || plan.active === false) {
+      const doc = planMap.get(line.ratePlanId);
+      const sameAsBooked = Boolean(old && old.ratePlanId && String(old.ratePlanId) === line.ratePlanId);
+      const live = doc && !doc.deletedAt && doc.active !== false ? doc : null;
+      if (doc && String(doc.unitTypeId) !== String(unit.unitTypeId)) {
         fields[`units.${i}.ratePlanId`] = 'This rate plan does not apply to the unit';
         return;
       }
-      if (nights < (plan.minStay ?? 1)) fields[`units.${i}.ratePlanId`] = `${plan.name} needs at least ${plan.minStay} nights`;
+      if (live) plan = snapshotOf(live);
+      else if (sameAsBooked && old?.planSnapshot) plan = old.planSnapshot;
+      else if (sameAsBooked && doc) plan = snapshotOf(doc);
+      if (!plan) {
+        fields[`units.${i}.ratePlanId`] = 'This rate plan does not apply to the unit';
+        return;
+      }
+      planId = oid(line.ratePlanId);
+      const nights = daysBetween(dated[i]!.arrival, dated[i]!.departure);
+      if (nights < plan.minStay) fields[`units.${i}.ratePlanId`] = `${plan.name} needs at least ${plan.minStay} nights`;
       else if (plan.maxStay != null && nights > plan.maxStay) fields[`units.${i}.ratePlanId`] = `${plan.name} allows at most ${plan.maxStay} nights`;
     }
     const maxAdults = unit.maxAdults ?? 2;
     const maxChildren = unit.maxChildren ?? 0;
     if (line.adults > maxAdults) fields[`units.${i}.adults`] = `${unit.name} takes at most ${maxAdults} adults`;
     if (line.children > maxChildren) fields[`units.${i}.children`] = `${unit.name} takes at most ${maxChildren} children`;
-    lines.push({ unit, type, plan, adults: line.adults, children: line.children, customRate: line.customRate ?? null });
+    lines.push({ unit, type, plan, planId, arrival: dated[i]!.arrival, departure: dated[i]!.departure, adults: line.adults, children: line.children, customRate: line.customRate ?? null });
+
+    // Nights the booking already has keep the price it was made with.
+    const samePlan = old ? String(old.ratePlanId ?? '') === String(line.ratePlanId ?? '') : false;
+    const sameRate = old ? (old.customRate ?? null) === (line.customRate ?? null) : false;
+    const priced = old && samePlan && sameRate ? oldPricing.get(line.unitId) : undefined;
+    if (priced && old) {
+      const sameGuests = old.adults === line.adults && old.children === line.children;
+      const fixed: Record<string, { rate: number; source: never; extraGuests?: number }> = {};
+      for (const n of priced.nights) {
+        fixed[n.date] = { rate: n.rate, source: n.source as never, ...(sameGuests ? { extraGuests: n.extraGuests } : {}) };
+      }
+      fixedByLine[lines.length - 1] = fixed as never;
+    }
   });
   if (Object.keys(fields).length > 0) throw invalid(fields);
 
@@ -178,14 +256,17 @@ export async function resolveStay(scope: Scope, stay: StayInput): Promise<Resolv
     price = priceBooking({
       arrival: stay.arrival,
       departure: stay.departure,
-      units: lines.map((l) => ({
+      units: lines.map((l, i) => ({
         key: String(l.unit._id),
+        arrival: l.arrival,
+        departure: l.departure,
         adults: l.adults,
         children: l.children,
         occupancy: l.type.defaultOccupancy,
-        plan: l.plan ? planPricing(l.plan) : typeFallbackPlan(l.type),
+        plan: l.plan ? l.plan.pricing : typeFallbackPlan(l.type),
         manualRates: manual.get(String(l.type._id)) ?? {},
         customRate: l.customRate,
+        ...(fixedByLine[i] ? { fixedNights: fixedByLine[i] as never } : {}),
       })),
       extras: stay.extras ?? [],
       discount: stay.discount ? { type: stay.discount.type, value: stay.discount.value } : null,
@@ -195,7 +276,12 @@ export async function resolveStay(scope: Scope, stay: StayInput): Promise<Resolv
     if (e instanceof RangeError) throw invalid({ departure: e.message });
     throw e;
   }
-  return { price, terms: strictestTerms(lines.map((l) => planTerms(l.plan))), lines };
+  for (const [i, l] of lines.entries()) {
+    const fixed = fixedByLine[i] as Record<string, unknown> | undefined;
+    if (fixed && l.customRate == null) reused += price.units[i]!.nights.filter((n) => n.date in fixed).length;
+  }
+  const totalNights = price.units.reduce((sum, u) => sum + u.nights.length, 0);
+  return { price, terms: strictestTerms(lines.map((l) => l.plan?.cancellation ?? DEFAULT_TERMS)), lines, taxRules: [...taxes], changedNights: totalNights - reused };
 }
 
 // ---------------------------------------------------------------------------
@@ -233,9 +319,18 @@ async function unitNames(ids: string[]): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [String(r._id), r.name]));
 }
 
+/** Like `findBusy`, for units that each stay their own nights. Keyed by unit. */
+export async function findBusyLines(scope: Scope, stay: Pick<StayInput, 'arrival' | 'departure' | 'units'>, excludeBookingId?: Types.ObjectId): Promise<Map<string, Busy>> {
+  const lines = datedLines(stay);
+  const found = await Promise.all(lines.map((l) => findBusy(scope, l.arrival, l.departure, { unitIds: [oid(l.unitId)], ...(excludeBookingId ? { excludeBookingId } : {}) })));
+  const busy = new Map<string, Busy>();
+  for (const m of found) for (const [k, v] of m) busy.set(k, v);
+  return busy;
+}
+
 /** 409 naming the units that are taken, mapped to the form fields. */
 export async function assertFree(scope: Scope, stay: Pick<StayInput, 'arrival' | 'departure' | 'units'>, excludeBookingId?: Types.ObjectId): Promise<void> {
-  const busy = await findBusy(scope, stay.arrival, stay.departure, { unitIds: stay.units.map((u) => oid(u.unitId)), ...(excludeBookingId ? { excludeBookingId } : {}) });
+  const busy = await findBusyLines(scope, stay, excludeBookingId);
   if (busy.size === 0) return;
   throw await unavailableError(stay.units.map((u) => u.unitId), busy);
 }
@@ -279,14 +374,12 @@ export async function lockNights(scope: Scope, bookingId: Types.ObjectId, pairs:
 export const releaseLock = (lockId: Types.ObjectId): Promise<unknown> => UnitNight.deleteMany({ lockId });
 export const releaseBooking = (bookingId: Types.ObjectId): Promise<unknown> => UnitNight.deleteMany({ bookingId });
 
-export const nightPairs = (units: { unitId: string }[], arrival: string, departure: string): { unitId: string; date: string }[] => {
-  const dates = eachDay(arrival, addDays(departure, -1));
-  return units.flatMap((u) => dates.map((date) => ({ unitId: u.unitId, date })));
-};
+export const nightPairs = (units: { unitId: string; arrival?: string | undefined; departure?: string | undefined }[], arrival: string, departure: string): { unitId: string; date: string }[] =>
+  units.flatMap((u) => eachDay(u.arrival ?? arrival, addDays(u.departure ?? departure, -1)).map((date) => ({ unitId: u.unitId, date })));
 
 /** Blocks may be added while a booking is being made: look again after the nights are locked. */
 async function assertNotBlocked(scope: Scope, stay: Pick<StayInput, 'arrival' | 'departure' | 'units'>): Promise<void> {
-  const busy = await findBusy(scope, stay.arrival, stay.departure, { unitIds: stay.units.map((u) => oid(u.unitId)) });
+  const busy = await findBusyLines(scope, stay);
   const blocked = new Map([...busy].filter(([, b]) => b.kind === 'blocked'));
   if (blocked.size > 0) throw await unavailableError(stay.units.map((u) => u.unitId), blocked);
 }
@@ -402,14 +495,17 @@ export async function loadProperty(propertyId: Types.ObjectId): Promise<Property
 export const todayInZone = (timeZone: string, now = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 
-const toLineDocs = (resolved: ResolvedStay): Omit<BookingLineDoc, '_id'>[] =>
+export const toLineDocs = (resolved: ResolvedStay, keep: Map<string, PlanSnapshot | null> = new Map()): Omit<BookingLineDoc, '_id'>[] =>
   resolved.lines.map((l) => ({
     unitId: l.unit._id,
     unitTypeId: l.type._id,
-    ratePlanId: l.plan?._id ?? null,
+    ratePlanId: l.planId,
     adults: l.adults,
     children: l.children,
     customRate: l.customRate,
+    arrival: l.arrival,
+    departure: l.departure,
+    planSnapshot: keep.get(String(l.unit._id)) ?? l.plan,
   }));
 
 export interface CreateOptions {
@@ -448,8 +544,8 @@ export async function createBooking(scope: Scope, property: PropertyInfo, input:
       status: options.status ?? 'confirmed',
       source: input.source ?? 'direct',
       guestId: oid(input.guestId),
-      arrival: stay.arrival,
-      departure: stay.departure,
+      arrival: resolved.price.arrival,
+      departure: resolved.price.departure,
       nights: resolved.price.nights,
       units: toLineDocs(resolved),
       extras: stay.extras ?? [],
@@ -461,10 +557,12 @@ export async function createBooking(scope: Scope, property: PropertyInfo, input:
       depositAmount: deposit.amount,
       payments: received && deposit.amount > 0 ? [{ kind: 'deposit', amount: deposit.amount, method: received.method, reference: received.reference ?? '', at: new Date() }] : [],
       notes: input.notes ?? '',
+      specialRequests: input.specialRequests ?? '',
       groupName: input.groupName ?? '',
       adults: resolved.lines.reduce((s, l) => s + l.adults, 0),
       children: resolved.lines.reduce((s, l) => s + l.children, 0),
       terms: resolved.terms,
+      taxRules: resolved.taxRules,
     });
     return doc.toObject() as unknown as BookingRow;
   } catch (e) {
@@ -520,6 +618,9 @@ export async function toBookingRecords(rows: BookingRow[]): Promise<BookingRecor
       nights: r.nights,
       units: r.units.map((u) => ({
         lineId: String(u._id),
+        arrival: u.arrival ?? r.arrival,
+        departure: u.departure ?? r.departure,
+        planSnapshot: u.planSnapshot ?? null,
         unitId: String(u.unitId),
         unitName: unitMap.get(String(u.unitId)) ?? 'Removed unit',
         unitTypeId: String(u.unitTypeId),
@@ -539,7 +640,10 @@ export async function toBookingRecords(rows: BookingRow[]): Promise<BookingRecor
       deposit: { amount: r.depositAmount },
       payments: r.payments.map((p) => ({ id: String(p._id), kind: p.kind, amount: p.amount, method: p.method, reference: p.reference ?? '', at: iso(p.at) })),
       notes: r.notes ?? '',
+      specialRequests: r.specialRequests ?? '',
       groupName: r.groupName ?? '',
+      writeOff: r.writeOff ? { amount: r.writeOff.amount, reason: r.writeOff.reason, at: iso(r.writeOff.at), by: r.writeOff.by } : null,
+      taxRules: r.taxRules ?? [],
       cancellation: r.cancellation
         ? {
             at: iso(r.cancellation.at),
@@ -600,7 +704,57 @@ export async function toListItems(rows: BookingRow[]): Promise<BookingListItem[]
 export const stayOf = (b: Pick<BookingRow, 'arrival' | 'departure' | 'units' | 'extras' | 'discount'>): StayInput => ({
   arrival: b.arrival,
   departure: b.departure,
-  units: b.units.map((u) => ({ unitId: String(u.unitId), ratePlanId: u.ratePlanId ? String(u.ratePlanId) : null, adults: u.adults, children: u.children, customRate: u.customRate ?? null })),
+  units: b.units.map((u) => ({ unitId: String(u.unitId), arrival: u.arrival ?? b.arrival, departure: u.departure ?? b.departure, ratePlanId: u.ratePlanId ? String(u.ratePlanId) : null, adults: u.adults, children: u.children, customRate: u.customRate ?? null })),
   extras: b.extras.map((e) => ({ name: e.name, quantity: e.quantity, unitPrice: e.unitPrice, mode: e.mode })),
   discount: b.discount ? { type: b.discount.type, value: b.discount.value, reason: b.discount.reason } : null,
 });
+
+// ---------------------------------------------------------------------------
+// Protecting units
+// ---------------------------------------------------------------------------
+
+/**
+ * Stops a unit from being deleted or taken out of service while confirmed or in-house bookings still use it from
+ * today on. The error lists those bookings so staff can move them first.
+ */
+export async function assertNoUpcomingBookings(propertyId: Types.ObjectId, unitIds: Types.ObjectId[]): Promise<void> {
+  const property = await loadProperty(propertyId);
+  const today = todayInZone(property.timezone);
+  const rows = await Booking.find({ propertyId, status: { $in: ['confirmed', 'checked_in'] }, departure: { $gt: today }, 'units.unitId': { $in: unitIds } })
+    .sort({ arrival: 1 })
+    .limit(200)
+    .lean<BookingRow[]>();
+  const wanted = new Set(unitIds.map(String));
+  const affected: { row: BookingRow; unitId: string }[] = [];
+  for (const row of rows) {
+    for (const l of row.units) {
+      if (wanted.has(String(l.unitId)) && (l.departure ?? row.departure) > today) affected.push({ row, unitId: String(l.unitId) });
+    }
+  }
+  if (affected.length === 0) return;
+  const [guests, names] = await Promise.all([
+    withDeleted(Guest.find({ _id: { $in: [...new Set(affected.map((a) => String(a.row.guestId)))].map(oid) } })).select('firstName lastName').lean<{ _id: Types.ObjectId; firstName: string; lastName: string }[]>(),
+    unitNames([...new Set(affected.map((a) => a.unitId))]),
+  ]);
+  const guestMap = new Map(guests.map((g) => [String(g._id), `${g.firstName} ${g.lastName}`.trim()]));
+  const bookings: AffectedBooking[] = affected.map(({ row, unitId }) => {
+    const line = row.units.find((l) => String(l.unitId) === unitId);
+    return {
+      id: String(row._id),
+      confirmationNo: row.confirmationNo,
+      guestName: guestMap.get(String(row.guestId)) ?? '',
+      status: row.status,
+      arrival: line?.arrival ?? row.arrival,
+      departure: line?.departure ?? row.departure,
+      unitName: names.get(unitId) ?? '',
+    };
+  });
+  const count = bookings.length;
+  throw new AppError(
+    'conflict',
+    `${count === 1 ? '1 booking still uses' : `${count} bookings still use`} ${unitIds.length === 1 ? 'this unit' : 'these units'} from today on. Move them to another unit first.`,
+    undefined,
+    undefined,
+    { bookings },
+  );
+}

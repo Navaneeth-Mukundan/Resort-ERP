@@ -7,13 +7,16 @@ export class AppError extends Error {
   readonly fields: Record<string, string> | undefined;
   /** Sent as the Retry-After header (locked accounts, rate limits). */
   readonly retryAfterSeconds: number | undefined;
+  /** Structured extra information for the client (for example the bookings that block a change). */
+  readonly details: unknown;
 
-  constructor(code: ErrorCode, message: string, fields?: Record<string, string>, retryAfterSeconds?: number) {
+  constructor(code: ErrorCode, message: string, fields?: Record<string, string>, retryAfterSeconds?: number, details?: unknown) {
     super(message);
     this.name = 'AppError';
     this.code = code;
     this.fields = fields;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.details = details;
   }
 
   get statusCode(): number {
@@ -22,7 +25,7 @@ export class AppError extends Error {
 
   toBody(): ApiErrorBody {
     return {
-      error: { code: this.code, message: this.message, ...(this.fields ? { fields: this.fields } : {}) },
+      error: { code: this.code, message: this.message, ...(this.fields ? { fields: this.fields } : {}), ...(this.details !== undefined ? { details: this.details } : {}) },
     };
   }
 }

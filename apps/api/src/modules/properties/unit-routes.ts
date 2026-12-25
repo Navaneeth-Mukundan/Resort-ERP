@@ -1,3 +1,4 @@
+import { assertNoUpcomingBookings } from '../bookings/service';
 import { Types } from 'mongoose';
 import type { QueryFilter } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
@@ -182,6 +183,7 @@ export function unitRoutes(app: FastifyInstance): void {
       if (await Unit.exists({ propertyId, name: sameName(body.name), _id: { $ne: unit._id } })) throw invalid({ name: 'Another unit already has this name' });
     }
     if (body.status !== undefined && unit.status === 'occupied') throw conflict('An occupied unit changes status at check-out');
+    if (body.active === false && unit.active !== false) await assertNoUpcomingBookings(propertyId, [unit._id]);
     await Unit.updateOne({ _id: unit._id }, { $set: set });
     await writeAudit({ action: 'unit.update', entity: 'unit', entityId: String(unit._id), propertyId: String(propertyId), changes: Object.keys(body).map((field) => ({ field, from: null, to: null })) });
     return ok(await record(propertyId, unit._id));
@@ -190,6 +192,7 @@ export function unitRoutes(app: FastifyInstance): void {
   app.delete<PU>('/api/v1/properties/:propertyId/units/:unitId', { config: { permission: 'units.manage' } }, async (request, reply) => {
     const propertyId = await requireProperty(request.params.propertyId);
     const doc = await loadUnit(propertyId, request.params.unitId);
+    await assertNoUpcomingBookings(propertyId, [doc._id]);
     await softDeleteDoc(doc);
     await writeAudit({ action: 'unit.delete', entity: 'unit', entityId: String(doc._id), propertyId: String(propertyId) });
     return reply.status(204).send();
@@ -227,6 +230,7 @@ export function unitRoutes(app: FastifyInstance): void {
     const propertyId = await requireProperty(request.params.propertyId);
     const body = bulkUnitsSchema.parse(request.body);
     const ids = body.ids.map((id) => new Types.ObjectId(id));
+    if (body.active === false) await assertNoUpcomingBookings(propertyId, ids);
     const set: Record<string, unknown> = {};
     if (body.status !== undefined) set.status = body.status;
     if (body.active !== undefined) set.active = body.active;

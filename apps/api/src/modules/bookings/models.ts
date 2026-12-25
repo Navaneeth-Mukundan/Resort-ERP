@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 import { BOOKING_SOURCES, BOOKING_STATUSES, CANCELLATION_POLICIES, EXTRA_MODES, PAYMENT_METHODS, TAX_CATEGORIES, TAX_KINDS } from '@resort/shared';
-import type { BookingSource, BookingStatus, CancellationTerms, ExtraMode, PaymentMethod, PriceBreakdown, TaxConfigFields } from '@resort/shared';
+import type { BookingSource, BookingStatus, CancellationTerms, ExtraMode, PaymentMethod, PlanSnapshot, PriceBreakdown, TaxConfigFields, TaxRule } from '@resort/shared';
 import { tenancyPlugin } from '../../tenancy/plugin';
 
 type Id = mongoose.Types.ObjectId;
@@ -36,6 +36,11 @@ export interface BookingLineDoc {
   adults: number;
   children: number;
   customRate: number | null;
+  /** This unit's own stay (a group's units may arrive and leave on different days). Absent on older bookings: the booking's dates apply. */
+  arrival?: string;
+  departure?: string;
+  /** The rate plan as it was when the unit was booked. Absent on older bookings. */
+  planSnapshot?: PlanSnapshot | null;
 }
 
 export interface BookingPaymentDoc {
@@ -70,10 +75,15 @@ export interface BookingDoc {
   depositAmount: number;
   payments: BookingPaymentDoc[];
   notes: string;
+  specialRequests?: string;
   groupName: string;
   adults: number;
   children: number;
+  /** The cancellation terms agreed when the booking was made (kept through changes unless staff apply the current ones). */
   terms: CancellationTerms;
+  /** The tax rules the price was worked out with. Absent on older bookings. */
+  taxRules?: TaxRule[];
+  writeOff?: { amount: number; reason: string; at: Date; by: string } | null;
   cancellation: {
     at: Date;
     reason: string;
@@ -95,6 +105,9 @@ const lineSchema = new Schema(
     adults: { type: Number, required: true, min: 1 },
     children: { type: Number, default: 0, min: 0 },
     customRate: { type: Number, default: null },
+    arrival: { type: String },
+    departure: { type: String },
+    planSnapshot: { type: Schema.Types.Mixed, default: null },
   },
 );
 
@@ -133,6 +146,7 @@ const bookingSchema = new Schema<BookingDoc>(
       default: [],
     },
     notes: { type: String, default: '' },
+    specialRequests: { type: String, default: '' },
     groupName: { type: String, default: '' },
     adults: { type: Number, default: 1 },
     children: { type: Number, default: 0 },
@@ -141,6 +155,8 @@ const bookingSchema = new Schema<BookingDoc>(
       freeUntilDays: { type: Number, default: 2 },
       penaltyNights: { type: Number, default: 1 },
     },
+    taxRules: { type: [Schema.Types.Mixed], default: undefined },
+    writeOff: { type: Schema.Types.Mixed, default: null },
     cancellation: { type: Schema.Types.Mixed, default: null },
   },
   { minimize: false },
