@@ -49,6 +49,9 @@ const oid = (id: string): Types.ObjectId => {
 
 /** Guest CRM: list, profile, ID documents (encrypted, every view logged), duplicates, merge and blacklist. */
 export function guestRoutes(app: FastifyInstance): void {
+  if (!app.env.ID_ENCRYPTION_KEY) {
+    app.log.warn('ID_ENCRYPTION_KEY is not set: guest ID images are encrypted with a key derived from JWT_SECRET. This is allowed only outside production.');
+  }
   const idCrypto = createIdCrypto(app.env);
   type P = { Params: { id: string } };
 

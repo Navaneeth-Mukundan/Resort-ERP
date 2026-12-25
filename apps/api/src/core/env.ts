@@ -15,7 +15,7 @@ const schema = z.object({
   /** HS256 signing key for access tokens and signed file links. At least 32 characters. */
   JWT_SECRET: optionalString,
   COOKIE_SECRET: optionalString,
-  /** 32 random bytes, base64. Encrypts guest ID images at rest. Derived from JWT_SECRET when not set (set it in production so the two can be rotated apart). */
+  /** 32 random bytes, base64. Encrypts guest ID images at rest. Required in production; in development and tests a key is derived from JWT_SECRET (with a startup warning). */
   ID_ENCRYPTION_KEY: optionalString,
   /** Local disk root for uploads (the S3 adapter replaces this later). */
   UPLOAD_DIR: z.string().min(1).default('./uploads'),
@@ -35,6 +35,14 @@ const schema = z.object({
   MAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
   MAIL_API_KEY: optionalString,
   MAIL_FROM: z.string().default('Resort OS <no-reply@localhost>'),
+}).superRefine((value, ctx) => {
+  if (value.NODE_ENV === 'production' && !value.ID_ENCRYPTION_KEY) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ID_ENCRYPTION_KEY'],
+      message: 'is required in production (32 random bytes, base64: openssl rand -base64 32)',
+    });
+  }
 });
 
 export type Env = z.infer<typeof schema>;
