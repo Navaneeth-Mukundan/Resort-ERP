@@ -71,5 +71,27 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | `GET /organization` | `properties.view` | Legal name, TRN, address, currency, timezone |
 | `PATCH /organization` | `org.manage` | Owner only |
 
-Guest audit actions: `guest.create`, `guest.update`, `guest.delete`, `guest.blacklist`, `guest.unblacklist`, `guest.id_upload`, `guest.id_delete`, `guest.id_view`, `guest.merge`, `guest.merged_away`. `ID_ENCRYPTION_KEY` (base64, 32 bytes) encrypts ID images; when unset, a key is derived from `JWT_SECRET`.
+Guest audit actions: `guest.create`, `guest.update`, `guest.delete`, `guest.blacklist`, `guest.unblacklist`, `guest.id_upload`, `guest.id_delete`, `guest.id_view`, `guest.merge`, `guest.merged_away`. `ID_ENCRYPTION_KEY` (32 bytes, as base64 or 64 hex characters) encrypts ID images. It is required when `NODE_ENV=production`; in development and test a key derived from `JWT_SECRET` is used and a warning is logged at startup.
 
+
+## Bookings
+
+All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, days are `YYYY-MM-DD`.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /tax-configs`, `POST /tax-configs`, `PATCH/DELETE /tax-configs/:id` | `rates.view` / `settings.manage` | Editable taxes. Kinds: `percentage` (basis points), `fixed_per_night`, `fixed_per_stay`. Each has `inclusive`, `compound`, `order`, `appliesTo` (accommodation, extras) and `enabled`. Seeded: VAT 5% enabled, plus disabled placeholders (service charge, municipality fee, tourism fee) at 0 until the accountant confirms them |
+| `GET /availability?arrival&departure&adults&children` | `bookings.view` | Free units per unit type with the live price per plan; `excludeBookingId` ignores one booking (used when modifying) |
+| `POST /bookings/quote` | `bookings.view` | Full price breakdown: nightly prices (base, weekend, season, manual), extra adults and children, extras, discount, taxes in order |
+| `POST /bookings` | `bookings.create` | One or more units (group booking), guest, plan, extras, discount, deposit. A blacklisted guest returns 409 unless `acknowledgeBlacklist` is true |
+| `GET /bookings` | `bookings.view` | Filters: `q`, `view` (arrivals_today, in_house, departures_today, unpaid, cancelled), `arrivalFrom/To`, `departureFrom/To`, `unitTypeId`, `filter[status]`, `filter[source]`; sorted and paged like other lists |
+| `GET /bookings/views` | `bookings.view` | Count per saved view |
+| `GET /bookings/:id`, `GET /bookings/:id/activity` | `bookings.view` | Detail with nightly price table; activity timeline from the audit log |
+| `POST /bookings/:id/preview-change`, `PATCH /bookings/:id` | `bookings.update` | Dates, units, guests, notes. The preview re-prices and returns the price difference and any conflicts; PATCH applies it |
+| `GET /bookings/:id/cancellation-preview`, `POST /bookings/:id/cancel`, `POST /bookings/:id/no-show` | `bookings.cancel` | Policy-based charge (flexible, moderate, strict, non-refundable); the charge can be waived |
+| `POST /bookings/:id/duplicate` | `bookings.create` | Copies a booking to new dates, re-priced and re-checked |
+| `POST /bookings/:id/payments` | `payments.record` | Deposit or payment |
+
+**Double booking.** Every booked night of a unit is one `UnitNight` row with a unique index on (property, unit, date). A booking inserts all its rows tagged with a lock id; if any insert hits the index, only the rows of that attempt are removed and the request returns 409. Unit blocks are checked before and after locking, and creating a block over booked nights is refused, so order of arrival does not matter.
+
+**Confirmation numbers** are `<property code>-<year>-<5 digits>`, for example `SBV-2026-00042`, taken from an atomic counter per property and year.
