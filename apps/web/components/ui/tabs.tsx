@@ -6,10 +6,11 @@ import { cn } from '@/lib/utils';
 
 export const Tabs = TabsPrimitive.Root;
 
+/** Pill track; the selected tab is an ink pill (white pill in dark). */
 export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
-      className={cn('inline-flex items-center gap-1 border-b border-default', className)}
+      className={cn('inline-flex items-center gap-1 rounded-full bg-surface-2 p-1', className)}
       {...props}
     />
   );
@@ -19,7 +20,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        '-mb-px border-b-2 border-transparent px-3 py-2.5 text-body-strong text-muted transition-colors duration-fast ease-standard hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink',
+        'rounded-full px-4 py-1.5 text-body-strong text-muted transition-colors duration-fast ease-standard hover:text-ink data-[state=active]:bg-ink data-[state=active]:text-bg',
         className,
       )}
       {...props}

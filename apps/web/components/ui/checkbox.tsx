@@ -9,12 +9,12 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
   return (
     <CheckboxPrimitive.Root
       className={cn(
-        'flex size-4.5 shrink-0 items-center justify-center rounded-xs border border-strong bg-surface transition-colors duration-fast ease-standard data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary disabled:opacity-50',
+        'flex size-5 shrink-0 items-center justify-center rounded-xs border border-strong bg-surface-2 transition-colors duration-fast ease-standard data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent disabled:opacity-50',
         className,
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator className="text-primary-fg">
+      <CheckboxPrimitive.Indicator className="text-accent-fg">
         {props.checked === 'indeterminate' ? (
           <Minus className="size-3.5" aria-hidden />
         ) : (

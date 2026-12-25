@@ -2,14 +2,15 @@ import type { HTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
+/** Pill: soft background + strong text (+ optional 14px icon). */
 export const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption',
+  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-caption',
   {
     variants: {
       tone: {
         neutral: 'bg-surface-3 text-muted',
-        primary: 'bg-primary-soft text-primary',
-        accent: 'bg-accent-soft text-accent',
+        accent: 'bg-accent-soft text-accent-text',
+        lavender: 'bg-lavender-soft text-lavender',
         success: 'bg-success-soft text-success',
         warning: 'bg-warning-soft text-warning',
         danger: 'bg-danger-soft text-danger',

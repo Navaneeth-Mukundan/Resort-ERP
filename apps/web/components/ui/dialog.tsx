@@ -28,7 +28,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed inset-x-4 top-1/2 z-modal mx-auto max-h-screen max-w-lg -translate-y-1/2 animate-dialog-in overflow-y-auto rounded-xl bg-surface p-6 shadow-overlay',
+          'fixed inset-x-4 top-1/2 z-modal mx-auto max-h-screen max-w-lg -translate-y-1/2 animate-dialog-in overflow-y-auto rounded-card bg-surface p-6 shadow-overlay',
           className,
         )}
         {...props}
@@ -36,7 +36,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label="Close"
-          className="absolute end-4 top-4 rounded-sm p-1.5 text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
+          className="absolute end-4 top-4 rounded-full p-2 text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
         >
           <X className="size-4" aria-hidden />
         </DialogPrimitive.Close>
@@ -46,7 +46,7 @@ export function DialogContent({
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn('text-h2 text-ink', className)} {...props} />;
+  return <DialogPrimitive.Title className={cn('text-h1 text-ink', className)} {...props} />;
 }
 
 export function DialogDescription({

@@ -2,7 +2,6 @@
 
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 
@@ -22,10 +21,8 @@ export function Tooltip({
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           side={radixSide}
-          sideOffset={6}
-          className={cn(
-            'z-overlay max-w-64 animate-fade-in rounded-sm bg-sidebar px-2.5 py-1.5 text-caption text-sidebar-fg shadow-raised',
-          )}
+          sideOffset={8}
+          className="z-overlay max-w-64 animate-fade-in rounded-input bg-ink px-3 py-1.5 text-caption text-bg shadow-overlay"
         >
           {content}
         </TooltipPrimitive.Content>
