@@ -7,6 +7,7 @@ import { hashPassword } from '../modules/auth/password';
 import { Membership, Organization, Property, User } from '../modules/identity/models';
 import { RatePlan, Unit, UnitBlock, UnitType } from '../modules/properties/models';
 import { runAsSystem } from '../tenancy/context';
+import { seedGuests } from './seed-guests';
 
 type Feature = UnitFeature;
 
@@ -266,6 +267,7 @@ async function main() {
   org ??= await Organization.create({ name: 'Demo Resort Group', slug: 'demo-resorts' });
 
   await seedProperties(org._id as Types.ObjectId);
+  const guests = await runAsSystem(() => seedGuests(org._id as Types.ObjectId));
 
   let user = await User.findOne({ email: OWNER_EMAIL });
   let password: string | null = null;
@@ -285,6 +287,7 @@ async function main() {
   console.log('\nDemo data ready');
   console.log(`  Organization : ${org.name}`);
   console.log(`  Properties   : ${SEED_PROPERTIES.map((p) => p.name).join(', ')}`);
+  console.log(`  Guests       : ${guests > 0 ? `${guests} added` : 'already there'}`);
   console.log('\nLogin');
   console.log(`  Email        : ${OWNER_EMAIL}`);
   console.log(`  Password     : ${password ?? '(unchanged: set earlier. Run with SEED_RESET_PASSWORD=1 for a new one)'}`);

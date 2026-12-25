@@ -7,3 +7,4 @@ export * from './auth';
 export * from './property';
 export * from './units';
 export * from './rates';
+export * from './guests';

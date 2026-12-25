@@ -7,7 +7,7 @@ import { FileDoc } from './model';
 import { UploadTooLargeError, newStorageKey } from './local-storage';
 
 /** Allowed uploads and the leading bytes that prove the content matches the claimed type. */
-const SIGNATURES: Record<string, (head: Buffer) => boolean> = {
+export const SIGNATURES: Record<string, (head: Buffer) => boolean> = {
   'application/pdf': (h) => h.subarray(0, 5).toString('latin1') === '%PDF-',
   'image/jpeg': (h) => h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff,
   'image/png': (h) => h.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
