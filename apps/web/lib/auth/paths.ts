@@ -2,7 +2,8 @@ import type { SessionInfo } from '@resort/shared';
 
 /** Where to land after signing in: straight into the only property, otherwise the property picker. */
 export function landingPath(info: SessionInfo): string {
-  const only = info.properties.length === 1 ? info.properties[0] : undefined;
+  const open = info.properties.filter((p) => p.status === 'active');
+  const only = open.length === 1 ? open[0] : undefined;
   return only ? `/p/${only.slug}/dashboard` : '/properties';
 }
 

@@ -5,7 +5,7 @@ import { deepMerge } from '@/lib/i18n/deep-merge';
 import { filterCommands, groupCommands } from '@/lib/shell/commands';
 import type { Command } from '@/lib/shell/commands';
 import { NAV_SLUGS, navItems } from '@/lib/shell/nav';
-import { currentPropertyId, parsePath, switchPropertyPath } from '@/lib/shell/paths';
+import { currentPropertySlug, parsePath, switchPropertyPath } from '@/lib/shell/paths';
 
 describe('paths', () => {
   it('keeps the page type when switching property', () => {
@@ -20,8 +20,9 @@ describe('paths', () => {
     expect(parsePath('/p/yas/guests')).toEqual({ kind: 'property', propertyId: 'yas', slug: 'guests' });
     expect(parsePath('/properties')).toEqual({ kind: 'properties' });
     expect(parsePath('/org')).toEqual({ kind: 'org' });
-    expect(currentPropertyId('/org')).toBe('saadiyat');
-    expect(currentPropertyId('/p/liwa/units')).toBe('liwa');
+    expect(currentPropertySlug('/org', undefined)).toBeUndefined();
+    expect(currentPropertySlug('/org', 'yas')).toBe('yas');
+    expect(currentPropertySlug('/p/liwa/units', 'yas')).toBe('liwa');
   });
 });
 
@@ -71,5 +72,24 @@ describe('messages', () => {
     for (const k of walk(ar)) expect(enKeys.has(k), k).toBe(true);
     const merged = deepMerge(en, ar);
     expect(walk(merged).sort()).toEqual([...enKeys].sort());
+  });
+});
+
+describe('shell properties from the session', () => {
+  const list = [
+    { id: '1', slug: 'saadiyat', name: 'Saadiyat', location: '', status: 'active' as const },
+    { id: '2', slug: 'draft-one', name: 'Draft', location: '', status: 'draft' as const },
+  ];
+  it('offers only open properties and finds them by slug', async () => {
+    const { findPropertyBySlug, openProperties } = await import('@/lib/shell/properties');
+    expect(openProperties(list).map((p) => p.slug)).toEqual(['saadiyat']);
+    expect(findPropertyBySlug(list, 'draft-one')?.status).toBe('draft');
+    expect(findPropertyBySlug(list, 'nope')).toBeUndefined();
+  });
+  it('sends every property link to the picker when there is no property', async () => {
+    const { propertyPath, newBookingPath } = await import('@/lib/shell/paths');
+    expect(propertyPath('', 'calendar')).toBe('/properties');
+    expect(newBookingPath('')).toBe('/properties');
+    expect(propertyPath('saadiyat', 'calendar')).toBe('/p/saadiyat/calendar');
   });
 });

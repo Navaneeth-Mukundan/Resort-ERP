@@ -1,14 +1,13 @@
-import { DEFAULT_PROPERTY_ID } from './properties';
-
-export function propertyPath(propertyId: string, slug: string): string {
-  return `/p/${propertyId}/${slug}`;
-}
-
 export const PROPERTIES_PATH = '/properties';
+
+/** A page of a property. Without a property (a user with none open yet) every link leads to the picker. */
+export function propertyPath(propertyId: string, slug: string): string {
+  return propertyId ? `/p/${propertyId}/${slug}` : PROPERTIES_PATH;
+}
 export const ORG_PATH = '/org';
 
 export function newBookingPath(propertyId: string): string {
-  return `${propertyPath(propertyId, 'bookings')}?new=1`;
+  return propertyId ? `${propertyPath(propertyId, 'bookings')}?new=1` : PROPERTIES_PATH;
 }
 
 export type ParsedPath =
@@ -32,8 +31,13 @@ export function switchPropertyPath(pathname: string, newPropertyId: string): str
   return propertyPath(newPropertyId, slug);
 }
 
-/** Property for links when the URL has none (organization and picker pages). */
-export function currentPropertyId(pathname: string): string {
+/** The property slug in the URL, or `fallback` on pages that have none (picker, organization). */
+export function currentPropertySlug<T extends string | undefined>(pathname: string, fallback: T): string | T {
   const parsed = parsePath(pathname);
-  return parsed.kind === 'property' ? parsed.propertyId : DEFAULT_PROPERTY_ID;
+  return parsed.kind === 'property' ? parsed.propertyId : fallback;
 }
+
+export const NEW_PROPERTY_PATH = '/properties/new';
+
+/** The add-property wizard for a draft (the id is the API id, not the slug). */
+export const setupPath = (propertyId: string): string => `/properties/${propertyId}/setup`;

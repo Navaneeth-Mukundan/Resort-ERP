@@ -26,6 +26,8 @@ interface SessionContextValue {
   start: (result: LoginResult) => void;
   /** Replace the profile after an edit. */
   update: (info: SessionInfo) => void;
+  /** Reload the session from the server (after properties or roles changed). */
+  refresh: () => Promise<void>;
   /** End this device's session, clear everything cached, go to the login page. */
   signOut: (options?: { everywhere?: boolean }) => Promise<void>;
   /** Try to restore a session from the refresh cookie (page load). */
@@ -84,6 +86,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((info: SessionInfo) => setState({ status: 'authenticated', session: info, signedOut: false }), []);
 
+  const refresh = useCallback(async () => {
+    update(await authApi.me());
+  }, [update]);
+
   const restore = useCallback(async () => {
     try {
       const result = await restoreOnce();
@@ -120,10 +126,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       can: (permission) => state.session?.permissions.includes(permission) ?? false,
       start,
       update,
+      refresh,
       signOut,
       restore,
     }),
-    [state, start, update, signOut, restore],
+    [state, start, update, refresh, signOut, restore],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

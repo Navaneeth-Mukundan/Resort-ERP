@@ -1,18 +1,11 @@
-/** Placeholder property list until step 6 loads real properties from the API. */
-export interface ShellProperty {
-  id: string;
-  name: string;
-  location: string;
-}
+import type { SessionInfo } from '@resort/shared';
 
-export const shellProperties: ShellProperty[] = [
-  { id: 'saadiyat', name: 'Saadiyat Beach Villas', location: 'Saadiyat Island' },
-  { id: 'yas', name: 'Yas Marina Resort', location: 'Yas Island' },
-  { id: 'liwa', name: 'Liwa Desert Camp', location: 'Liwa Oasis' },
-];
+/** What the shell needs to know about a property, straight from the signed-in session. */
+export type ShellProperty = SessionInfo['properties'][number];
 
-export const DEFAULT_PROPERTY_ID = 'saadiyat';
+/** Properties people can work in. Drafts are finished from the properties page, not switched to. */
+export const openProperties = (list: readonly ShellProperty[]): ShellProperty[] => list.filter((p) => p.status === 'active');
 
-export function findProperty(id: string | undefined): ShellProperty | undefined {
-  return shellProperties.find((p) => p.id === id);
-}
+/** URLs carry the slug (`/p/saadiyat/...`); the API takes the id. */
+export const findPropertyBySlug = (list: readonly ShellProperty[], slug: string | undefined): ShellProperty | undefined =>
+  list.find((p) => p.slug === slug);

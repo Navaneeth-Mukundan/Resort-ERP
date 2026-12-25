@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Ellipsis, X } from 'lucide-react';
 import { findNavItem, navItems, primaryMobileSlugs } from '@/lib/shell/nav';
-import { currentPropertyId, parsePath, propertyPath } from '@/lib/shell/paths';
+import { parsePath, propertyPath } from '@/lib/shell/paths';
+import { useShellProperties } from '@/lib/shell/use-shell-properties';
 import { cn } from '@/lib/utils';
 import { useShell } from './shell-provider';
 
@@ -15,7 +16,7 @@ export function BottomBar() {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const { moreOpen, setMoreOpen } = useShell();
-  const propertyId = currentPropertyId(pathname);
+  const propertyId = useShellProperties().fallbackSlug ?? '';
   const parsed = parsePath(pathname);
   const activeSlug = parsed.kind === 'property' ? parsed.slug : undefined;
   const primary = primaryMobileSlugs.map((s) => findNavItem(s)).filter((i) => i !== undefined);

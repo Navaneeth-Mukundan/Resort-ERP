@@ -1,15 +1,6 @@
 import type { ReactNode } from 'react';
-import { notFound } from 'next/navigation';
-import { findProperty } from '@/lib/shell/properties';
+import { PropertyGuard } from '@/components/properties/property-guard';
 
-export default async function PropertyLayout({
-  children,
-  params,
-}: {
-  children: ReactNode;
-  params: Promise<{ propertyId: string }>;
-}) {
-  const { propertyId } = await params;
-  if (!findProperty(propertyId)) notFound();
-  return children;
+export default function PropertyLayout({ children }: { children: ReactNode }) {
+  return <PropertyGuard>{children}</PropertyGuard>;
 }

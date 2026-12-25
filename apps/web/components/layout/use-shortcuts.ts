@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { navItems } from '@/lib/shell/nav';
-import { currentPropertyId, newBookingPath, propertyPath } from '@/lib/shell/paths';
+import { newBookingPath, propertyPath } from '@/lib/shell/paths';
+import { useShellProperties } from '@/lib/shell/use-shell-properties';
 import { CHORD_TIMEOUT_MS, isTypingTarget } from '@/lib/shell/shortcuts';
 import { useShell } from './shell-provider';
 
@@ -14,8 +15,9 @@ export function useShortcuts(): void {
   const { paletteOpen, setPaletteOpen, shortcutsOpen, setShortcutsOpen, toggleRail } = useShell();
   const chord = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const propertyId = useShellProperties().fallbackSlug ?? '';
+
   useEffect(() => {
-    const propertyId = currentPropertyId(pathname);
     const clearChord = () => {
       if (chord.current) clearTimeout(chord.current);
       chord.current = null;
@@ -68,5 +70,5 @@ export function useShortcuts(): void {
       window.removeEventListener('keydown', onKeyDown);
       clearChord();
     };
-  }, [pathname, router, paletteOpen, shortcutsOpen, setPaletteOpen, setShortcutsOpen, toggleRail]);
+  }, [pathname, propertyId, router, paletteOpen, shortcutsOpen, setPaletteOpen, setShortcutsOpen, toggleRail]);
 }

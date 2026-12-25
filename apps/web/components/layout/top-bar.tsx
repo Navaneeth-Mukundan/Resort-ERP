@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Plus, Search } from 'lucide-react';
 import { PRODUCT_NAME } from '@resort/shared';
 import { Button } from '@/components/ui/button';
-import { currentPropertyId, newBookingPath } from '@/lib/shell/paths';
+import { newBookingPath } from '@/lib/shell/paths';
+import { useShellProperties } from '@/lib/shell/use-shell-properties';
 import { Kbd } from './kbd';
 import { Notifications } from './notifications';
 import { PropertySwitcher } from './property-switcher';
@@ -16,9 +16,8 @@ import { UserMenu } from './user-menu';
 /** Floating top bar: logo, property pill, search, notifications, New booking, user menu. */
 export function TopBar() {
   const t = useTranslations('topbar');
-  const pathname = usePathname();
   const { setPaletteOpen, modKey } = useShell();
-  const newBooking = newBookingPath(currentPropertyId(pathname));
+  const newBooking = newBookingPath(useShellProperties().fallbackSlug ?? '');
 
   return (
     <header className="flex h-topbar shrink-0 items-center gap-3 rounded-card bg-surface px-3 shadow-card sm:px-4">

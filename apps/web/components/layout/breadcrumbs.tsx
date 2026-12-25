@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import { ChevronRight } from 'lucide-react';
 import { findNavItem } from '@/lib/shell/nav';
 import { PROPERTIES_PATH, parsePath, propertyPath } from '@/lib/shell/paths';
-import { findProperty } from '@/lib/shell/properties';
+import { findPropertyBySlug } from '@/lib/shell/properties';
+import { useShellProperties } from '@/lib/shell/use-shell-properties';
 
 interface Crumb {
   label: string;
@@ -18,11 +19,12 @@ export function Breadcrumbs() {
   const t = useTranslations();
   const pathname = usePathname();
   const parsed = parsePath(pathname);
+  const { all } = useShellProperties();
 
   const crumbs: Crumb[] = [];
   if (parsed.kind === 'property') {
     crumbs.push({ label: t('breadcrumbs.properties'), href: PROPERTIES_PATH });
-    const property = findProperty(parsed.propertyId);
+    const property = findPropertyBySlug(all, parsed.propertyId);
     crumbs.push({ label: property?.name ?? parsed.propertyId, href: propertyPath(parsed.propertyId, 'dashboard') });
     const item = findNavItem(parsed.slug);
     if (item) crumbs.push({ label: t(`nav.items.${item.slug}`) });

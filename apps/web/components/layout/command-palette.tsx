@@ -23,8 +23,8 @@ import type { Locale } from '@/lib/i18n/config';
 import { COMMAND_GROUP_ORDER, filterCommands, groupCommands } from '@/lib/shell/commands';
 import type { Command, CommandGroup } from '@/lib/shell/commands';
 import { navItems } from '@/lib/shell/nav';
-import { currentPropertyId, newBookingPath, propertyPath, switchPropertyPath } from '@/lib/shell/paths';
-import { shellProperties } from '@/lib/shell/properties';
+import { PROPERTIES_PATH, newBookingPath, propertyPath, switchPropertyPath } from '@/lib/shell/paths';
+import { useShellProperties } from '@/lib/shell/use-shell-properties';
 import { useTheme } from '@/lib/theme/theme-provider';
 import { cn } from '@/lib/utils';
 import { Kbd } from './kbd';
@@ -49,28 +49,30 @@ export function CommandPalette() {
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
-  const propertyId = currentPropertyId(pathname);
+  const { open: openList, fallbackSlug } = useShellProperties();
+  const propertyId = fallbackSlug;
 
   const commands = useMemo<Command[]>(() => {
     const go = (href: string) => () => router.push(href);
+    const here = (build: (slug: string) => string): string => (propertyId ? build(propertyId) : PROPERTIES_PATH);
     const list: Command[] = [
-      { id: 'a-new-booking', group: 'actions', label: t('palette.actions.newBooking'), keywords: 'reservation create add', run: go(newBookingPath(propertyId)) },
-      { id: 'a-check-in', group: 'actions', label: t('palette.actions.checkIn'), keywords: 'arrival front desk', run: go(propertyPath(propertyId, 'front-desk')) },
-      { id: 'a-add-expense', group: 'actions', label: t('palette.actions.addExpense'), keywords: 'cost spend vendor', run: go(propertyPath(propertyId, 'expenses')) },
-      { id: 'a-new-guest', group: 'actions', label: t('palette.actions.newGuest'), keywords: 'customer profile', run: go(propertyPath(propertyId, 'guests')) },
+      { id: 'a-new-booking', group: 'actions', label: t('palette.actions.newBooking'), keywords: 'reservation create add', run: go(here(newBookingPath)) },
+      { id: 'a-check-in', group: 'actions', label: t('palette.actions.checkIn'), keywords: 'arrival front desk', run: go(here((id) => propertyPath(id, 'front-desk'))) },
+      { id: 'a-add-expense', group: 'actions', label: t('palette.actions.addExpense'), keywords: 'cost spend vendor', run: go(here((id) => propertyPath(id, 'expenses'))) },
+      { id: 'a-new-guest', group: 'actions', label: t('palette.actions.newGuest'), keywords: 'customer profile', run: go(here((id) => propertyPath(id, 'guests'))) },
       ...navItems.map<Command>((i) => ({
         id: `p-${i.slug}`,
         group: 'pages',
         label: t(`nav.items.${i.slug}`),
         keywords: i.slug.replace('-', ' '),
-        run: go(propertyPath(propertyId, i.slug)),
+        run: go(here((id) => propertyPath(id, i.slug))),
       })),
-      ...shellProperties.map<Command>((p) => ({
+      ...(openList.length > 1 ? openList : []).map<Command>((p) => ({
         id: `s-${p.id}`,
         group: 'properties',
         label: t('palette.switchTo', { name: p.name }),
         keywords: `${p.location} property`,
-        run: go(switchPropertyPath(pathname, p.id)),
+        run: go(switchPropertyPath(pathname, p.slug)),
       })),
       { id: 'x-theme', group: 'preferences', label: t('palette.preferences.toggleTheme'), keywords: 'dark light mode', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
       { id: 'x-density', group: 'preferences', label: t('palette.preferences.toggleDensity'), keywords: 'compact comfortable rows', run: () => setDensity(density === 'compact' ? 'comfortable' : 'compact') },
@@ -87,7 +89,7 @@ export function CommandPalette() {
       { id: 'x-rail', group: 'preferences', label: t('palette.preferences.toggleRail'), keywords: 'sidebar menu', run: toggleRail },
     ];
     return list;
-  }, [t, router, pathname, propertyId, theme, setTheme, density, setDensity, locale, toggleRail]);
+  }, [t, router, pathname, propertyId, openList, theme, setTheme, density, setDensity, locale, toggleRail]);
 
   const filtered = useMemo(() => filterCommands(commands, query), [commands, query]);
   const groups = useMemo(() => groupCommands(filtered), [filtered]);

@@ -7,7 +7,8 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
 import { navGroups, navItems } from '@/lib/shell/nav';
 import type { NavItem } from '@/lib/shell/nav';
-import { currentPropertyId, parsePath, propertyPath } from '@/lib/shell/paths';
+import { parsePath, propertyPath } from '@/lib/shell/paths';
+import { useShellProperties } from '@/lib/shell/use-shell-properties';
 import { toast } from '@/components/kit/toast';
 import { cn } from '@/lib/utils';
 import { useShell } from './shell-provider';
@@ -44,7 +45,7 @@ export function Rail() {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const { railExpanded: expanded, toggleRail } = useShell();
-  const propertyId = currentPropertyId(pathname);
+  const propertyId = useShellProperties().fallbackSlug ?? '';
   const parsed = parsePath(pathname);
   const activeSlug = parsed.kind === 'property' ? parsed.slug : undefined;
   const hrefFor = (slug: string) => propertyPath(propertyId, slug);
