@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Plus, Search } from 'lucide-react';
-import { PRODUCT_NAME } from '@resort/shared';
+import { LogoMark } from '@/components/auth/logo-mark';
 import { Button } from '@/components/ui/button';
 import { newBookingPath } from '@/lib/shell/paths';
 import { useShellProperties } from '@/lib/shell/use-shell-properties';
@@ -22,10 +22,7 @@ export function TopBar() {
   return (
     <header className="flex h-topbar shrink-0 items-center gap-3 rounded-card bg-surface px-3 shadow-card sm:px-4">
       <Link href="/" className="flex items-center gap-3 rounded-full pe-2">
-        <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-accent font-display text-h2 text-accent-fg">
-          {PRODUCT_NAME.charAt(0)}
-        </span>
-        <span className="hidden font-display text-h2 text-ink xl:inline">{PRODUCT_NAME}</span>
+        <LogoMark nameClassName="hidden xl:inline" />
       </Link>
 
       <PropertySwitcher />
