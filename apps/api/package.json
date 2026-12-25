@@ -9,7 +9,8 @@
     "start": "tsx --env-file-if-exists=../../.env src/server.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "seed": "tsx --env-file-if-exists=../../.env src/scripts/seed.ts"
   },
   "devDependencies": {
     "@resort/config": "workspace:*",

@@ -9,6 +9,7 @@ import { buildApp } from '../app';
 import type { AppDeps } from '../app';
 import { createTokens } from '../auth/tokens';
 import { disconnectDb } from '../core/db';
+import { hashPassword } from '../modules/auth/password';
 import { loadEnv } from '../core/env';
 import { Membership, Organization, User } from '../modules/identity/models';
 import { ConsoleMailer } from '../modules/mail/mailer';
@@ -17,7 +18,7 @@ import { runAsSystem } from '../tenancy/context';
 export const TEST_SECRET = 'test-secret-test-secret-test-secret-123456';
 
 export function testEnv(extra: Record<string, string> = {}) {
-  return loadEnv({ NODE_ENV: 'test', JWT_SECRET: TEST_SECRET, API_URL: 'http://api.test', ...extra });
+  return loadEnv({ NODE_ENV: 'test', JWT_SECRET: TEST_SECRET, API_URL: 'http://api.test', RATE_LIMIT_ENABLED: 'false', ...extra });
 }
 
 /** Connects to a database unique to this test file inside the shared in-memory server. */
@@ -45,12 +46,14 @@ export async function createOrg(name: string): Promise<TestOrg> {
 export async function createUserWithRole(
   orgId: string,
   role: Role,
-  options: { propertyId?: string | null; status?: 'active' | 'disabled' } = {},
-): Promise<{ userId: string; token: string; headers: { authorization: string } }> {
+  options: { propertyId?: string | null; status?: 'active' | 'disabled'; password?: string; email?: string } = {},
+): Promise<{ userId: string; email: string; token: string; headers: { authorization: string } }> {
+  const email = options.email ?? `${newId()}@example.test`;
   const user = await User.create({
-    email: `${newId()}@example.test`,
+    email,
     name: `${role} user`,
     status: options.status ?? 'active',
+    ...(options.password ? { passwordHash: await hashPassword(options.password) } : {}),
   });
   const userId = String(user._id);
   await runAsSystem(() =>
@@ -62,7 +65,7 @@ export async function createUserWithRole(
     }),
   );
   const token = await createTokens(TEST_SECRET).signAccessToken({ userId, orgId });
-  return { userId, token, headers: { authorization: `Bearer ${token}` } };
+  return { userId, email, token, headers: { authorization: `Bearer ${token}` } };
 }
 
 export async function tokenFor(userId: string, orgId: string): Promise<{ authorization: string }> {

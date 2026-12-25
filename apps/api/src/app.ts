@@ -1,5 +1,7 @@
+import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
 import Fastify from 'fastify';
 import { createTokens } from './auth/tokens';
 import type { Tokens } from './auth/tokens';
@@ -8,6 +10,9 @@ import type { DbPing } from './core/db';
 import type { Env } from './core/env';
 import { registerErrorHandling } from './plugins/errors';
 import { registerSecurity } from './plugins/security';
+import { authRoutes } from './modules/auth/routes';
+import { inviteRoutes } from './modules/auth/invite-routes';
+import { meRoutes } from './modules/auth/me-routes';
 import { auditRoutes } from './modules/audit/routes';
 import { fileRoutes } from './modules/files/routes';
 import { LocalDiskStorage } from './modules/files/local-storage';
@@ -50,11 +55,22 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
+  void app.register(cookie);
+  // Limits apply only to routes that opt in with config.rateLimit (auth routes). In-memory store for now;
+  // it moves to Redis when more than one API instance runs.
+  void app.register(rateLimit, { global: false });
   void app.register(multipart, { limits: { files: 1, fields: 10 } });
 
-  healthRoutes(app);
-  auditRoutes(app);
-  fileRoutes(app);
+  // Routes register after the plugins above have loaded (Fastify loads `register` calls in order), so the
+  // rate-limit plugin sees every route's config.
+  void app.register(async (scope) => {
+    healthRoutes(scope);
+    authRoutes(scope);
+    meRoutes(scope);
+    inviteRoutes(scope);
+    auditRoutes(scope);
+    fileRoutes(scope);
+  });
   return app;
 }
 

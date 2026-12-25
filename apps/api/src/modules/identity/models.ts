@@ -89,6 +89,7 @@ propertySchema.index({ orgId: 1, slug: 1 }, { unique: true });
 export const Property = mongoose.model<PropertyDoc>('Property', propertySchema);
 
 export interface InviteDoc {
+  orgId: mongoose.Types.ObjectId;
   email: string;
   role: Role;
   propertyId: mongoose.Types.ObjectId | null;

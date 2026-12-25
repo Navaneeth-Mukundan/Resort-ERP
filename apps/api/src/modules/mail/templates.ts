@@ -1,0 +1,41 @@
+import type { MailMessage } from './mailer';
+
+type Locale = 'en' | 'ar';
+
+/**
+ * Whole-sentence templates with `{placeholders}`, one set per language, so mail is never assembled from
+ * fragments. Arabic falls back to English until it is translated.
+ */
+const en = {
+    resetSubject: 'Reset your {product} password',
+    resetBody:
+      'Hi {name},\n\nWe received a request to reset your {product} password. Open this link within {minutes} minutes to choose a new one:\n\n{link}\n\nIf you did not ask for this, you can ignore this email.',
+    inviteSubject: 'You are invited to {org} on {product}',
+    inviteBody:
+      'Hi,\n\n{inviter} invited you to join {org} on {product} as {role}. Open this link to accept and set your password:\n\n{link}\n\nThe invitation is valid for {days} days.',
+};
+const templates: Record<Locale, Partial<typeof en>> = { en, ar: {} };
+
+function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
+}
+
+function pick(locale: Locale, key: keyof typeof en): string {
+  return templates[locale][key] ?? en[key];
+}
+
+export function resetPasswordMail(
+  to: string,
+  locale: Locale,
+  values: { name: string; product: string; link: string; minutes: number },
+): MailMessage {
+  return { to, subject: fill(pick(locale, 'resetSubject'), values), text: fill(pick(locale, 'resetBody'), values) };
+}
+
+export function inviteMail(
+  to: string,
+  locale: Locale,
+  values: { inviter: string; org: string; product: string; role: string; link: string; days: number },
+): MailMessage {
+  return { to, subject: fill(pick(locale, 'inviteSubject'), values), text: fill(pick(locale, 'inviteBody'), values) };
+}
