@@ -7,7 +7,7 @@ export function propertyPath(propertyId: string, slug: string): string {
 export const ORG_PATH = '/org';
 
 export function newBookingPath(propertyId: string): string {
-  return propertyId ? `${propertyPath(propertyId, 'bookings')}?new=1` : PROPERTIES_PATH;
+  return propertyId ? propertyPath(propertyId, 'bookings/new') : PROPERTIES_PATH;
 }
 
 export type ParsedPath =

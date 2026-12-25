@@ -33,6 +33,16 @@ export const queryKeys = {
     duplicateGroups: ['guests', 'duplicates'] as const,
     duplicatesOf: (id: string) => ['guests', 'duplicates-of', id] as const,
   },
+  bookings: {
+    all: ['bookings'] as const,
+    list: (propertyId: string, params: unknown) => ['bookings', propertyId, 'list', params] as const,
+    views: (propertyId: string) => ['bookings', propertyId, 'views'] as const,
+    one: (propertyId: string, id: string) => ['bookings', propertyId, 'one', id] as const,
+    activity: (propertyId: string, id: string) => ['bookings', propertyId, 'activity', id] as const,
+    availability: (propertyId: string, q: unknown) => ['bookings', propertyId, 'availability', q] as const,
+    quote: (propertyId: string, input: unknown) => ['bookings', propertyId, 'quote', input] as const,
+    taxes: (propertyId: string) => ['bookings', propertyId, 'taxes'] as const,
+  },
   organization: ['organization'] as const,
   files: {
     all: ['files'] as const,

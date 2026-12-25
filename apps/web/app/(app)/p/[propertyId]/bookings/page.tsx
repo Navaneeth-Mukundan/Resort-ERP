@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { BookingsPage } from '@/components/bookings/bookings-page';
 
 export default function Page() {
-  return <PlaceholderPage slug="bookings" />;
+  return <BookingsPage />;
 }
