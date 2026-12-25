@@ -40,7 +40,21 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | `DELETE /properties/:propertyId/photos/:fileId` | `properties.manage` | Removes a photo |
 | `GET/POST /properties/:propertyId/unit-types` | `units.view` / `units.manage` | Unit types (name, category, default occupancy, starting rate in fils) |
 | `PATCH/DELETE /properties/:propertyId/unit-types/:typeId` | `units.manage` | Delete refused (409) while units of that type exist |
-| `GET/POST /properties/:propertyId/units` | `units.view` / `units.manage` | `POST { unitTypeId, names[] }` adds many; duplicate names answer 422 |
-| `PATCH/DELETE /properties/:propertyId/units/:unitId` | `units.manage` | Rename, change type, soft delete |
+| `GET /properties/:propertyId/units` | `units.view` | List contract plus `filter[unitTypeId]`, `filter[category]`, `filter[active]`, `filter[status]` (clean, dirty, occupied, out_of_order; out of order includes blocks covering today). Sort: name, bedrooms, category |
+| `POST /properties/:propertyId/units` | `units.manage` | `{ unitTypeId, names[] }` adds many; they inherit category and occupancy from the type. Duplicate names (any case) answer 422 |
+| `GET/PATCH/DELETE /properties/:propertyId/units/:unitId` | `units.view` / `units.manage` | Details (bedrooms, bathrooms, occupancy, beds, floor, size, features, notes, active, cleaning status), rename, change type, soft delete. The record carries `effectiveStatus`, `currentBlock`, `photos` and `coverUrl` |
+| `POST /properties/:propertyId/units/:unitId/duplicate` | `units.manage` | `{ name }`. Copies type, size and features, not photos or blocks |
+| `POST /properties/:propertyId/units/bulk-update` | `units.manage` | `{ ids[], status?, active? }`. Occupied units keep their status. Returns `{ updated, requested }` |
+| `POST /properties/:propertyId/units/:unitId/photos` | `units.manage` | `multipart/form-data` with `file` (JPG, PNG, WebP), at most 12 per unit |
+| `DELETE /properties/:propertyId/units/:unitId/photos/:fileId` | `units.manage` | Removes a photo |
+| `GET/POST /properties/:propertyId/units/:unitId/blocks` | `units.view` / `units.manage` | Out-of-order blocks `{ from, to, reason }` (calendar days, inclusive) |
+| `DELETE /properties/:propertyId/units/:unitId/blocks/:blockId` | `units.manage` | Removes a block |
+| `GET /properties/:propertyId/units/import/template` | `units.manage` | The Excel template as `{ filename, contentType, base64 }` |
+| `POST /properties/:propertyId/units/import/parse` | `units.manage` | `multipart/form-data` with an `.xlsx` file. Returns `{ headers, rows, suggested }`, where `suggested` maps fields to column positions. Other file types answer 415 |
+| `POST /properties/:propertyId/units/import` | `units.manage` | `{ mapping, rows, dryRun, createMissingTypes, skipInvalid }`. Checks every row (names, types, numbers, features, duplicates in the file and in the property). `dryRun` only reports; otherwise valid rows are created. Up to 2000 rows. Returns per-row results |
+| `GET/POST /properties/:propertyId/rate-plans` | `rates.view` / `rates.manage` | Base and weekend rate (fils), weekend days, seasonal overrides by date range, min and max stay, extra adult and child charge, meal plan, cancellation policy |
+| `PATCH/DELETE /properties/:propertyId/rate-plans/:planId` | `rates.manage` | Partial update, soft delete |
+| `GET /properties/:propertyId/rate-calendar?from&days` | `rates.view` | Price per unit type and night (up to 120 days) with the source of each price: manual, season, weekend, base or type |
+| `PUT /properties/:propertyId/rate-calendar` | `rates.manage` | `{ unitTypeId, from, to, rate }` sets a manual price for up to 366 days; `rate: null` removes manual prices again |
 | `GET /organization` | `properties.view` | Legal name, TRN, address, currency, timezone |
 | `PATCH /organization` | `org.manage` | Owner only |
