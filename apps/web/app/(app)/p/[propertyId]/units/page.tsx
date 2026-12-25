@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { UnitsPage } from '@/components/units/units-page';
 
 export default function Page() {
-  return <PlaceholderPage slug="units" />;
+  return <UnitsPage />;
 }

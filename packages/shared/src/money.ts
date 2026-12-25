@@ -21,3 +21,10 @@ export function formatAed(fils: Fils): string {
   }).format(abs / 100);
   return `${fils < 0 ? '-' : ''}AED ${body}`;
 }
+
+/** Fils as a plain decimal for an input box: 12345 → "123.45", 150000 → "1500". */
+export function filsToAedInput(fils: Fils): string {
+  assertFils(fils);
+  const aed = fils / 100;
+  return Number.isInteger(aed) ? String(aed) : aed.toFixed(2);
+}

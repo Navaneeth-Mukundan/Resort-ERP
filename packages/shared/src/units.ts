@@ -236,6 +236,8 @@ export const importUnitsSchema = z.object({
   skipInvalid: z.boolean().default(false),
 });
 
+export type ImportUnitsInput = z.input<typeof importUnitsSchema>;
+
 export interface ImportRowResult {
   /** 1-based row number in the sheet's data (header excluded). */
   row: number;

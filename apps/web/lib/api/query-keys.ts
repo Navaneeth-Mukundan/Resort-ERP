@@ -19,6 +19,11 @@ export const queryKeys = {
     overview: (from?: string, to?: string) => ['properties', 'overview', from ?? '', to ?? ''] as const,
     unitTypes: (id: string) => ['properties', id, 'unit-types'] as const,
     units: (id: string) => ['properties', id, 'units'] as const,
+    unitsList: (id: string, params: ListParams) => ['properties', id, 'units', 'list', params] as const,
+    unit: (id: string, unitId: string) => ['properties', id, 'units', 'one', unitId] as const,
+    unitBlocks: (id: string, unitId: string) => ['properties', id, 'units', 'blocks', unitId] as const,
+    ratePlans: (id: string) => ['properties', id, 'rate-plans'] as const,
+    calendar: (id: string, from: string, days: number) => ['properties', id, 'calendar', from, days] as const,
   },
   organization: ['organization'] as const,
   files: {

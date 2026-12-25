@@ -30,7 +30,7 @@ export const propertiesApi = {
   unitTypes: (id: string) => api.get<UnitTypeRecord[]>(`/api/v1/properties/${id}/unit-types`),
   addUnitType: (id: string, input: UnitTypeInput) => api.post<UnitTypeRecord>(`/api/v1/properties/${id}/unit-types`, { body: input }),
   removeUnitType: (id: string, typeId: string) => api.delete<null>(`/api/v1/properties/${id}/unit-types/${typeId}`),
-  units: (id: string) => api.get<UnitRecord[]>(`/api/v1/properties/${id}/units`),
+  units: (id: string) => api.get<UnitRecord[]>(`/api/v1/properties/${id}/units`, { query: { pageSize: 100 } }),
   addUnits: (id: string, input: { unitTypeId: string; names: string[] }) => api.post<UnitRecord[]>(`/api/v1/properties/${id}/units`, { body: input }),
   removeUnit: (id: string, unitId: string) => api.delete<null>(`/api/v1/properties/${id}/units/${unitId}`),
 };
