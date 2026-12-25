@@ -1,0 +1,1 @@
+{ "extends": "@resort/config/tsconfig.base.json", "include": ["src"] }
