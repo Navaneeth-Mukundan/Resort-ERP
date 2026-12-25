@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { aedToFils, addDays, formatAed } from '@resort/shared';
 import type { RateCalendarRow } from '@resort/shared';
+import { DatePicker } from '@/components/kit/date-picker';
 import { EmptyState } from '@/components/kit/empty-state';
 import { ErrorState } from '@/components/kit/error-state';
 import { PageHeader } from '@/components/kit/page-header';
@@ -36,8 +37,8 @@ interface Selection {
 }
 
 const SOURCE_STYLE: Record<Source, string> = {
-  manual: 'bg-accent text-ink',
-  season: 'bg-info-soft text-info',
+  manual: 'bg-accent-soft text-accent-text',
+  season: 'bg-lavender-soft text-lavender',
   weekend: 'bg-surface-3 text-ink',
   base: 'bg-surface-2 text-ink',
   type: 'bg-hatched text-muted',
@@ -178,7 +179,7 @@ export function RateCalendarPage() {
             <ChevronRight className="size-4 rtl:rotate-180" aria-hidden />
           </Button>
         </div>
-        <Input type="date" dir="ltr" aria-label={t('startDate')} className="w-auto" value={from} onChange={(e) => { if (e.target.value) { setFrom(e.target.value); clear(); } }} />
+        <DatePicker aria-label={t('startDate')} className="w-48" value={from} onChange={(v) => { if (v) { setFrom(v); clear(); } }} />
         <p className="ms-auto text-small text-muted">{t('currency')}</p>
       </div>
 

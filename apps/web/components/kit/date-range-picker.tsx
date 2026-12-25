@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { CalendarDays } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   endOfMonth,
   endOfWeek,
@@ -14,9 +14,10 @@ import {
 import { toZonedTime } from 'date-fns-tz';
 import { DEFAULT_TIMEZONE } from '@resort/shared';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { formatDay } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+import { Calendar } from './calendar';
 
 /** ISO calendar dates (yyyy-MM-dd) in the business timezone, Asia/Dubai. */
 export interface DateRange {
@@ -54,20 +55,29 @@ export interface DateRangePickerProps {
 
 export function DateRangePicker({ value, onChange, className }: DateRangePickerProps) {
   const t = useTranslations('kit.dateRange');
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
+  // After the first click of a custom range we wait for the second one.
+  const [picking, setPicking] = useState(false);
   const active = presets.find((p) => {
     const r = presetRange(p);
     return r.from === value.from && r.to === value.to;
   });
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setPicking(false);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button variant={open ? 'accent' : 'secondary'} className={cn('tabular-nums', className)}>
           <CalendarDays className="size-4" aria-hidden />
-          {active ? t(`presets.${active}`) : t('range', { from: value.from, to: value.to })}
+          {active ? t(`presets.${active}`) : t('range', { from: formatDay(value.from, locale), to: formatDay(value.to, locale) })}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 space-y-4">
+      <PopoverContent className="w-fit space-y-4">
         <div className="grid grid-cols-2 gap-2">
           {presets.map((p) => (
             <Button
@@ -84,23 +94,21 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
           ))}
         </div>
         <div className="space-y-2 border-t border-default pt-4">
-          <p className="text-caption text-faint">{t('custom')}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="date"
-              aria-label={t('from')}
-              value={value.from}
-              max={value.to}
-              onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })}
-            />
-            <Input
-              type="date"
-              aria-label={t('to')}
-              value={value.to}
-              min={value.from}
-              onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })}
-            />
-          </div>
+          <p className="text-caption text-faint">{picking ? t('pickEnd') : t('custom')}</p>
+          <Calendar
+            from={value.from}
+            to={value.to}
+            onSelect={(d) => {
+              if (!picking) {
+                onChange({ from: d, to: d });
+                setPicking(true);
+              } else {
+                onChange(d < value.from ? { from: d, to: value.from } : { from: value.from, to: d });
+                setPicking(false);
+                setOpen(false);
+              }
+            }}
+          />
         </div>
       </PopoverContent>
     </Popover>

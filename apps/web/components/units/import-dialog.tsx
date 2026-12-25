@@ -8,7 +8,7 @@ export function ImportDialog({ propertyId, open, onOpenChange }: { propertyId: s
   const t = useTranslations('unitImport');
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-dvh max-w-3xl overflow-y-auto">
+      <DialogContent className="max-w-3xl">
         <DialogTitle>{t('title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
         {/* The flow is remounted on every open, so it always starts at the upload step. */}

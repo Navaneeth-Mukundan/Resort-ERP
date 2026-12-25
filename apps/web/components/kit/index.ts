@@ -5,6 +5,8 @@ export { ConfirmDialog } from './confirm-dialog';
 export { DonutChart } from './donut-chart';
 export { DataTable } from './data-table';
 export type { DataTableColumn } from './data-table';
+export { Calendar } from './calendar';
+export { DatePicker } from './date-picker';
 export { DateRangePicker, presetRange } from './date-range-picker';
 export type { DateRange } from './date-range-picker';
 export { Drawer } from './drawer';

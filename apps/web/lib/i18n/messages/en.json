@@ -161,9 +161,8 @@
         "last-month": "Last month"
       },
       "custom": "Custom range",
-      "from": "From",
-      "to": "To",
-      "range": "{from} → {to}"
+      "range": "{from} → {to}",
+      "pickEnd": "Now pick the last day"
     },
     "confirm": {
       "confirm": "Confirm",
@@ -220,6 +219,14 @@
     },
     "donut": {
       "share": "{share, number, percent}"
+    },
+    "calendar": {
+      "previous": "Previous month",
+      "next": "Next month"
+    },
+    "datePicker": {
+      "placeholder": "Pick a date",
+      "clear": "Clear date"
     }
   },
   "sample": {

@@ -6,6 +6,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { CANCELLATION_POLICIES, MEAL_PLANS, aedToFils, createRatePlanSchema, filsToAedInput } from '@resort/shared';
 import type { RatePlanFields, RatePlanRecord } from '@resort/shared';
 import { ConfirmDialog } from '@/components/kit/confirm-dialog';
+import { DatePicker } from '@/components/kit/date-picker';
 import { Drawer } from '@/components/kit/drawer';
 import { toast } from '@/components/kit/toast';
 import { Field } from '@/components/properties/wizard/field';
@@ -188,10 +189,10 @@ function EditorBody({ propertyId, editing, canManage, onClose }: Props & { editi
                   {(p) => <Input {...p} className="bg-surface" value={s.name} onChange={(e) => setSeason(i, 'name', e.target.value)} autoComplete="off" />}
                 </Field>
                 <Field label={t('seasonFrom')}>
-                  {(p) => <Input {...p} className="bg-surface" type="date" dir="ltr" value={s.from} onChange={(e) => setSeason(i, 'from', e.target.value)} />}
+                  {(p) => <DatePicker {...p} tone="raised" value={s.from} onChange={(v) => setSeason(i, 'from', v)} />}
                 </Field>
                 <Field label={t('seasonTo')}>
-                  {(p) => <Input {...p} className="bg-surface" type="date" dir="ltr" min={s.from} value={s.to} onChange={(e) => setSeason(i, 'to', e.target.value)} />}
+                  {(p) => <DatePicker {...p} tone="raised" min={s.from} value={s.to} onChange={(v) => setSeason(i, 'to', v)} />}
                 </Field>
                 <Field label={t('seasonRate')}>
                   {(p) => <Input {...p} className="bg-surface" inputMode="decimal" dir="ltr" value={s.rate} onChange={(e) => setSeason(i, 'rate', e.target.value)} />}

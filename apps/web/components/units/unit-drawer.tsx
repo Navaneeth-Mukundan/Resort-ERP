@@ -6,6 +6,7 @@ import { Copy, Trash2, X } from 'lucide-react';
 import { UNIT_FEATURES } from '@resort/shared';
 import type { UnitFeature, UnitRecord } from '@resort/shared';
 import { ConfirmDialog } from '@/components/kit/confirm-dialog';
+import { DatePicker } from '@/components/kit/date-picker';
 import { Drawer } from '@/components/kit/drawer';
 import { FileDropzone } from '@/components/kit/file-dropzone';
 import { toast } from '@/components/kit/toast';
@@ -362,10 +363,10 @@ function Blocks({ propertyId, unit, canManage }: { propertyId: string; unit: Uni
       {canManage ? (
         <div className="grid gap-3 rounded-panel bg-surface-2 p-4 sm:grid-cols-2">
           <Field label={t('blockFrom')} invalid={bad.has('from')}>
-            {(p) => <Input {...p} className="bg-surface" type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} />}
+            {(p) => <DatePicker {...p} tone="raised" value={from} onChange={(v) => { setFrom(v); if (to < v) setTo(v); }} />}
           </Field>
           <Field label={t('blockTo')} invalid={bad.has('to')}>
-            {(p) => <Input {...p} className="bg-surface" type="date" dir="ltr" min={from} value={to} onChange={(e) => setTo(e.target.value)} />}
+            {(p) => <DatePicker {...p} tone="raised" min={from} value={to} onChange={setTo} />}
           </Field>
           <Field label={t('blockReason')} hint={t('blockReasonHint')} invalid={bad.has('reason')} className="sm:col-span-2">
             {(p) => <Input {...p} className="bg-surface" value={reason} onChange={(e) => setReason(e.target.value)} autoComplete="off" />}

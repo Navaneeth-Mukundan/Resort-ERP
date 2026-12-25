@@ -19,7 +19,7 @@ export function PopoverContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          'z-dropdown animate-fade-in rounded-panel border border-default bg-surface p-4 shadow-overlay',
+          'z-popover animate-fade-in rounded-panel border border-default bg-surface p-4 shadow-overlay',
           className,
         )}
         {...props}
