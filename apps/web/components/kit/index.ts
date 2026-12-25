@@ -33,3 +33,5 @@ export { Toaster, toast } from './toast';
 // Tabs and Tooltip live in components/ui and are part of the kit surface.
 export { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 export { Tooltip } from '@/components/ui/tooltip';
+export { UnitStatusStrip } from './unit-status-strip';
+export type { UnitStatusItem } from './unit-status-strip';
