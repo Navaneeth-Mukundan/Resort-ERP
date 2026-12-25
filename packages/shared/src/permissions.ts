@@ -1,0 +1,52 @@
+/**
+ * Permission keys: `<resource>.<action>`. The API checks these, never role names.
+ * Roles (roles.ts) are just named sets of keys, so a custom role later is only a new set.
+ */
+export const PERMISSIONS = [
+  // Bookings and guests
+  'bookings.view',
+  'bookings.create',
+  'bookings.update',
+  'bookings.cancel',
+  'guests.view',
+  'guests.manage',
+  'guests.idDocuments.view',
+  // Units, rates, housekeeping
+  'units.view',
+  'units.manage',
+  'rates.view',
+  'rates.manage',
+  'housekeeping.view',
+  'housekeeping.manage',
+  // Money
+  'payments.view',
+  'payments.record',
+  'payments.refund',
+  'invoices.view',
+  'invoices.manage',
+  'expenses.view',
+  'expenses.create',
+  'expenses.approve',
+  // People
+  'employees.view',
+  'employees.manage',
+  'payroll.view',
+  'payroll.run',
+  // Insight and administration
+  'reports.operational.view',
+  'reports.financial.view',
+  'audit.view',
+  'files.view',
+  'files.upload',
+  'settings.view',
+  'settings.manage',
+  'users.view',
+  'users.manage',
+  'org.manage',
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+export function isPermission(value: string): value is Permission {
+  return (PERMISSIONS as readonly string[]).includes(value);
+}

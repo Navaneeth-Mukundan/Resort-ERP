@@ -1,0 +1,83 @@
+import { PERMISSIONS } from './permissions';
+import type { Permission } from './permissions';
+
+export const ROLES = [
+  'owner',
+  'general-manager',
+  'front-office',
+  'accountant',
+  'hr',
+  'housekeeping',
+  'viewer',
+] as const;
+export type Role = (typeof ROLES)[number];
+
+export function isRole(value: string): value is Role {
+  return (ROLES as readonly string[]).includes(value);
+}
+
+const view = (...keys: Permission[]) => keys;
+
+const viewerKeys = view(
+  'bookings.view',
+  'guests.view',
+  'units.view',
+  'rates.view',
+  'housekeeping.view',
+  'reports.operational.view',
+);
+
+/** Permission set of every system role. Owner gets everything, including keys added later. */
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  owner: PERMISSIONS,
+  'general-manager': PERMISSIONS.filter((p) => p !== 'org.manage'),
+  'front-office': [
+    ...viewerKeys,
+    'bookings.create',
+    'bookings.update',
+    'bookings.cancel',
+    'guests.manage',
+    'guests.idDocuments.view',
+    'payments.view',
+    'payments.record',
+    'invoices.view',
+    'files.view',
+    'files.upload',
+  ],
+  accountant: [
+    ...viewerKeys,
+    'payments.view',
+    'payments.record',
+    'payments.refund',
+    'invoices.view',
+    'invoices.manage',
+    'expenses.view',
+    'expenses.create',
+    'expenses.approve',
+    'reports.financial.view',
+    'files.view',
+    'files.upload',
+  ],
+  hr: [
+    'employees.view',
+    'employees.manage',
+    'payroll.view',
+    'payroll.run',
+    'expenses.view',
+    'users.view',
+    'files.view',
+    'files.upload',
+  ],
+  housekeeping: ['units.view', 'housekeeping.view', 'housekeeping.manage', 'bookings.view'],
+  viewer: viewerKeys,
+};
+
+/** True when `role` includes `permission`. */
+export function roleHasPermission(role: Role, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/** Union of the permissions of several roles. */
+export function permissionsForRoles(roles: readonly Role[]): Set<Permission> {
+  return new Set(roles.flatMap((r) => ROLE_PERMISSIONS[r]));
+}
