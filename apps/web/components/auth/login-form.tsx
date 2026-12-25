@@ -70,7 +70,7 @@ export function LoginForm() {
       {banner ? <FormBanner>{banner}</FormBanner> : null}
       <AuthField label={t('email')} type="email" autoComplete="username" inputMode="email" value={email} onValueChange={setEmail} error={fields.email} autoFocus />
       <AuthField label={t('password')} type="password" autoComplete="current-password" value={password} onValueChange={setPassword} error={fields.password} />
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex items-center gap-2">
           <Checkbox id="remember" checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
           <Label htmlFor="remember">{t('remember')}</Label>

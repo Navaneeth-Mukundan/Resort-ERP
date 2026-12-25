@@ -325,9 +325,12 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "hero": {
-      "kicker": "Abu Dhabi",
       "tagline": "Bookings, units, billing and people for every property, in one calm place.",
-      "footer": "Built for resorts and villa groups in Abu Dhabi"
+      "footer": "Built for resorts and villa groups in Abu Dhabi",
+      "peek": {
+        "label": "Occupancy",
+        "value": "82%"
+      }
     },
     "fieldErrors": {
       "email": "Enter a valid email address",
