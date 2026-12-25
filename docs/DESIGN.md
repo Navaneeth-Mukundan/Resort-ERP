@@ -47,7 +47,7 @@ All text/background pairs below pass WCAG AA (4.5:1) for normal text on `--bg` a
 | `--info` / `--info-soft` | `#7CB4FF` / `#1E2B3F` | `#2F64B5` / `#E5EEFA` | informational |
 | `--focus-ring` | `#F5E76A` @ 55% | `#141517` @ 35% | keyboard focus |
 
-**Chart palette** (`--chart-1…6`): 1 accent yellow, 2 lavender, 3 coral, 4 mint (`#7DD9B5` dark / `#2E8F6E` light), 5 sky (`#7CB4FF` / `#2F64B5`), 6 neutral (`#E9E9EC` dark / `#3A3C42` light). Hatched neutral bars use `--surface-3` with a 45° stripe of `--border-strong`.
+**Chart palette** (`--chart-1…6`): 1 accent yellow, 2 lavender, 3 coral, 4 mint (`#7DD9B5` dark / `#2E8F6E` light), 5 sky (`#67D3F0` dark / `#0D6E8A` light), 6 neutral (`#E9E9EC` dark / `#3A3C42` light). Hatched neutral bars use `--surface-3` with a 45° stripe of `--border-strong`.
 
 **Booking status** (badge = soft background + strong text + icon):
 `confirmed` accent (yellow soft bg in dark, `accent-text` in light) · `tentative` lavender · `checked-in` success · `checked-out` neutral (surface-3) · `no-show` warning · `cancelled` danger with strike-through · `blocked / out of order` hatched surface-3.

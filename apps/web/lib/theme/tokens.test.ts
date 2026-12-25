@@ -8,7 +8,7 @@ function parseBlock(css: string, selector: string): Record<string, string> {
   if (start < 0) throw new Error(`Missing ${selector} in tokens.css`);
   const body = css.slice(start, css.indexOf('\n}', start));
   const out: Record<string, string> = {};
-  for (const m of body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) out[m[1]!] = m[2]!;
+  for (const m of body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6}|var\(--[\w-]+\))\s*;/g)) out[m[1]!] = m[2]!;
   return out;
 }
 
@@ -59,6 +59,36 @@ describe('token completeness', () => {
     const darkOnly = parseBlock(css, "[data-theme='dark']");
     for (const name of ['bg', 'surface', 'text', 'primary', 'accent', 'lavender', 'coral', 'success', 'danger', 'chart-1', 'chart-6']) {
       expect(darkOnly[name], name).toBeDefined();
+    }
+  });
+});
+
+/** Resolve `var(--x)` references until a hex value is reached. */
+function resolve(theme: Record<string, string>, name: string): string {
+  let v = theme[name];
+  for (let i = 0; v?.startsWith('var(') && i < 5; i++) v = theme[v.slice(6, -1)];
+  if (!v) throw new Error(`Cannot resolve --${name}`);
+  return v.toLowerCase();
+}
+
+const chartNames = [1, 2, 3, 4, 5, 6].map((n) => `chart-${n}`);
+const sourceNames = ['direct', 'walk-in', 'website', 'phone', 'booking-com', 'makemytrip', 'other'].map(
+  (s) => `source-${s}`,
+);
+
+describe.each([
+  ['light (Mist)', light],
+  ['dark (Graphite)', dark],
+])('%s distinct series colors', (_name, theme) => {
+  it.each([
+    ['chart colors', chartNames],
+    ['booking source colors', sourceNames],
+  ] as const)('no two %s are identical', (_label, names) => {
+    const seen = new Map<string, string>();
+    for (const n of names) {
+      const hex = resolve(theme, n);
+      expect(seen.get(hex), `--${n} duplicates --${seen.get(hex)} (${hex})`).toBeUndefined();
+      seen.set(hex, n);
     }
   });
 });
