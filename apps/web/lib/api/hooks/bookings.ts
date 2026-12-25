@@ -58,6 +58,7 @@ export const bookingsApi = {
     api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/duplicate`, { body: input }),
   pay: (propertyId: string, id: string, input: { kind: 'deposit' | 'payment'; amount: number; method: PaymentMethod; reference: string }) =>
     api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/payments`, { body: input }),
+  writeOff: (propertyId: string, id: string, input: { reason: string }) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/write-off`, { body: input }),
   taxes: (propertyId: string) => api.get<TaxConfigRecord[]>(`${base(propertyId)}/tax-configs`),
   createTax: (propertyId: string, input: TaxConfigFields) => api.post<TaxConfigRecord>(`${base(propertyId)}/tax-configs`, { body: input }),
   updateTax: (propertyId: string, id: string, input: Partial<TaxConfigFields>) => api.patch<TaxConfigRecord>(`${base(propertyId)}/tax-configs/${id}`, { body: input }),

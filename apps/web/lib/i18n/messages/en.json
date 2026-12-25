@@ -794,6 +794,12 @@
       "deleteConfirm": "Delete unit type",
       "deleted": "Unit type deleted",
       "cancel": "Cancel"
+    },
+    "blocked": {
+      "title": "Move these bookings first",
+      "text": "{count, plural, one {# booking still uses this unit} other {# bookings still use this unit}} from today on. Move {count, plural, one {it} other {them}} to another unit, then try again.",
+      "row": "{guest}, {unit}, {arrival} to {departure}",
+      "close": "Close"
     }
   },
   "rates": {
@@ -1430,11 +1436,11 @@
     },
     "modify": {
       "title": "Change booking",
-      "text": "Change the dates or move {number} to another unit. Nothing is saved until you confirm.",
+      "text": "Change the dates of each unit, move a unit, or add or remove one on {number}. Nothing is saved until you confirm.",
       "arrival": "Arrival",
       "arrivalLocked": "The guest has checked in, so the arrival stays.",
       "departure": "Departure",
-      "unit": "Unit ({type})",
+      "unit": "Move to another {type}",
       "nothingChanged": "Change a date or a unit to see the new price.",
       "newStay": "New stay: {arrival} to {departure}, {nights, plural, one {# night} other {# nights}}",
       "before": "Price today",
@@ -1444,7 +1450,21 @@
       "conflict": "Not free for these dates: {units}",
       "close": "Close",
       "save": "Save changes",
-      "saved": "Booking updated"
+      "saved": "Booking updated",
+      "newUnit": "New",
+      "remove": "Remove {unit} from this booking",
+      "removeShort": "Remove",
+      "addUnit": "Add a unit",
+      "addUnitChoose": "Choose a free unit",
+      "addUnitOption": "{unit} ({type})",
+      "addButton": "Add unit",
+      "changedNights": "{nights, plural, one {# night is} other {# nights are}} priced at today's rates. The other nights keep the price they were booked at.",
+      "noRepricing": "No night is priced again. Every night keeps the price it was booked at.",
+      "policyBefore": "Cancellation policy of this booking",
+      "policyAfter": "Cancellation policy after this change",
+      "policyKept": "The booking keeps the policy it was made with.",
+      "applyCurrent": "Use the policy the rate plans have today instead",
+      "confirmTotal": "I have checked the new total of {total} and the cancellation policy."
     },
     "cancel": {
       "title": "Cancel booking",
@@ -1509,7 +1529,8 @@
       "reference": "Reference",
       "close": "Close",
       "save": "Record payment",
-      "done": "{amount} recorded"
+      "done": "{amount} recorded",
+      "textFee": "The cancellation fee still to collect is {balance}."
     },
     "detail": {
       "eyebrow": "Booking",
@@ -1539,7 +1560,9 @@
         "waived": "The charge was waived.",
         "noPenalty": "Nothing was charged.",
         "credit": "{amount} is kept as credit.",
-        "refund": "{amount} is to be refunded."
+        "refund": "{amount} is to be refunded.",
+        "owed": "{amount} is still to be collected.",
+        "writtenOff": "{amount} was written off by {by}: {reason}"
       },
       "units": "Units and nightly prices",
       "occupants": "{adults, plural, one {# adult} other {# adults}}, {children, plural, =0 {no children} one {# child} other {# children}}",
@@ -1593,7 +1616,8 @@
           "update": "Booking changed",
           "cancel": "Booking cancelled",
           "no_show": "Marked as no-show",
-          "payment": "Payment recorded"
+          "payment": "Payment recorded",
+          "write_off": "Fee written off"
         },
         "fields": {
           "confirmationNo": "Number",
@@ -1619,9 +1643,25 @@
           "source": "Source",
           "groupName": "Group",
           "notes": "Notes",
-          "blacklist warning acknowledged": "Blacklist warning confirmed"
+          "blacklist warning acknowledged": "Blacklist warning confirmed",
+          "specialRequests": "Special requests",
+          "policy": "Policy",
+          "written off": "Written off"
         }
-      }
+      },
+      "writeOff": "Write off the fee",
+      "unitStay": "{arrival} to {departure}",
+      "specialRequests": "Special requests",
+      "feeBalance": "Fee still owed",
+      "policyKeptNote": "This is the policy the booking was made with. A later change to the rate plan does not affect it."
+    },
+    "writeOff": {
+      "title": "Write off the fee",
+      "text": "{number} was cancelled and {amount} is still unpaid. Writing it off closes the folio. This is logged with your name.",
+      "reason": "Reason",
+      "confirm": "Write off",
+      "close": "Close",
+      "done": "The fee was written off"
     }
   }
 }

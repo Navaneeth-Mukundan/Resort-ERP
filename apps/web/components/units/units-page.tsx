@@ -1,5 +1,6 @@
 'use client';
 
+import { useBlockedBookings } from '@/components/bookings/blocked-bookings';
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Inbox, Plus } from 'lucide-react';
@@ -66,6 +67,7 @@ export function UnitsPage() {
     q,
     filter: { unitTypeId: typeId, category, status, active: availability },
   });
+  const blocked = useBlockedBookings(property?.slug ?? '');
   const bulk = usePropertyMutation((input: Parameters<typeof unitsApi.bulk>[1]) => unitsApi.bulk(propertyId, input));
 
   const rows = list.data?.data ?? [];
@@ -100,7 +102,9 @@ export function UnitsPage() {
           toast({ title: t('bulk.result', { updated: r.updated, requested: r.requested }), tone: r.updated === r.requested ? 'success' : 'info' });
           setSelection({});
         },
-        onError: (e) => toast({ title: message(e), tone: 'danger' }),
+        onError: (e) => {
+          if (!blocked.report(e)) toast({ title: message(e), tone: 'danger' });
+        },
       },
     );
   }
@@ -254,6 +258,7 @@ export function UnitsPage() {
       )}
 
       <UnitDrawer propertyId={propertyId} unitId={openId} onClose={() => setOpenId(null)} canManage={canManage} />
+      {blocked.dialog}
 
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent>

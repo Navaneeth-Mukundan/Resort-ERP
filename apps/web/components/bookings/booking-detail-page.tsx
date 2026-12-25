@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { CalendarClock, Copy, CreditCard, EyeOff, MoreHorizontal, Pencil, Ban, ShieldAlert } from 'lucide-react';
+import { CalendarClock, Copy, CreditCard, Eraser, EyeOff, MoreHorizontal, Pencil, Ban, ShieldAlert } from 'lucide-react';
 import { DEFAULT_TIMEZONE, formatAed } from '@resort/shared';
 import type { ActivityRecord, BookingRecord } from '@resort/shared';
 import { Avatar } from '@/components/kit/avatar';
@@ -25,11 +25,11 @@ import { useSession } from '@/lib/auth/session';
 import { formatDay, todayString } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
 import { BookingSourceLabel, BookingStatusBadge } from './badges';
-import { CancelDialog, DuplicateDialog, ModifyDialog, PaymentDialog } from './booking-dialogs';
+import { CancelDialog, DuplicateDialog, ModifyDialog, PaymentDialog, PolicyText, WriteOffDialog } from './booking-dialogs';
 import { NightlyTable, PriceBreakdown } from './price-breakdown';
 
-const MONEY_FIELDS = new Set(['total', 'penalty', 'refund due', 'deposit received', 'deposit', 'payment', 'balance']);
-const KNOWN_FIELDS = ['confirmationNo', 'stay', 'units', 'total', 'deposit received', 'deposit', 'payment', 'method', 'balance', 'status', 'reason', 'penalty', 'penalty waived', 'refund due', 'duplicated from', 'arrival', 'departure', 'guests', 'extras', 'discount', 'source', 'groupName', 'notes', 'blacklist warning acknowledged'];
+const MONEY_FIELDS = new Set(['total', 'penalty', 'refund due', 'deposit received', 'deposit', 'payment', 'balance', 'written off']);
+const KNOWN_FIELDS = ['confirmationNo', 'stay', 'units', 'total', 'deposit received', 'deposit', 'payment', 'method', 'balance', 'status', 'reason', 'penalty', 'penalty waived', 'refund due', 'duplicated from', 'arrival', 'departure', 'guests', 'extras', 'discount', 'source', 'groupName', 'notes', 'specialRequests', 'policy', 'written off', 'blacklist warning acknowledged'];
 
 export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations('bookings.detail');
@@ -43,7 +43,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const countries = useCountries();
   const booking = useBooking(propertyId, bookingId);
   const activity = useBookingActivity(propertyId, bookingId);
-  const [dialog, setDialog] = useState<'modify' | 'cancel' | 'noShow' | 'duplicate' | 'payment' | null>(null);
+  const [dialog, setDialog] = useState<'modify' | 'cancel' | 'noShow' | 'duplicate' | 'payment' | 'writeOff' | null>(null);
 
   if (booking.isPending) {
     return (
@@ -79,7 +79,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     const key = a.action.replace('booking.', '');
     return {
       id: a.id,
-      title: ['create', 'update', 'cancel', 'no_show', 'payment'].includes(key) ? t(`activity.actions.${key}`) : a.action,
+      title: ['create', 'update', 'cancel', 'no_show', 'payment', 'write_off'].includes(key) ? t(`activity.actions.${key}`) : a.action,
       detail: a.changes.length
         ? a.changes.map((c) => (c.from == null ? t('activity.set', { field: fieldLabel(c.field), to: value(c.field, c.to) }) : t('activity.change', { field: fieldLabel(c.field), from: value(c.field, c.from), to: value(c.field, c.to) }))).join(' · ')
         : undefined,
@@ -106,7 +106,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 {t('modify')}
               </Button>
             ) : null}
-            {!closed && can('payments.record') ? (
+            {(!closed || b.balance > 0) && can('payments.record') ? (
               <Button variant="secondary" onClick={() => setDialog('payment')}>
                 <CreditCard className="size-4" aria-hidden />
                 {t('recordPayment')}
@@ -124,6 +124,15 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                     <Copy className="size-4" aria-hidden />
                     {t('duplicate')}
                   </DropdownMenuItem>
+                ) : null}
+                {closed && b.balance > 0 && can('payments.refund') ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setDialog('writeOff')}>
+                      <Eraser className="size-4" aria-hidden />
+                      {t('writeOff')}
+                    </DropdownMenuItem>
+                  </>
                 ) : null}
                 {b.status === 'confirmed' && can('bookings.cancel') ? (
                   <>
@@ -177,6 +186,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   {b.cancellation.penalty > 0 ? t('cancellation.penalty', { amount: formatAed(b.cancellation.penalty) }) : b.cancellation.waived ? t('cancellation.waived') : t('cancellation.noPenalty')}
                   {b.cancellation.refundDue > 0 ? ` ${t(b.cancellation.settlement === 'credit' ? 'cancellation.credit' : 'cancellation.refund', { amount: formatAed(b.cancellation.refundDue) })}` : ''}
                 </p>
+                {b.balance > 0 ? <p className="text-body-strong text-warning">{t('cancellation.owed', { amount: formatAed(b.balance) })}</p> : null}
+                {b.writeOff ? <p className="text-muted">{t('cancellation.writtenOff', { amount: formatAed(b.writeOff.amount), reason: b.writeOff.reason, by: b.writeOff.by })}</p> : null}
               </div>
             ) : null}
           </Card>
@@ -192,6 +203,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                       {line?.unitName} <span className="text-small font-normal text-muted">{line?.unitTypeName}</span>
                     </p>
                     <p className="flex flex-wrap items-center gap-2 text-small text-muted">
+                      <span className="tabular-nums">{t('unitStay', { arrival: formatDay(u.arrival, locale), departure: formatDay(u.departure, locale) })}</span>
                       {line?.ratePlanName}
                       <Badge>{t('occupants', { adults: line?.adults ?? 0, children: line?.children ?? 0 })}</Badge>
                     </p>
@@ -207,6 +219,13 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             <PriceBreakdown breakdown={b.pricing} unitNames={unitNames} />
             {b.discount?.reason ? <p className="text-caption text-muted">{t('discountReason', { reason: b.discount.reason })}</p> : null}
           </Card>
+
+          {b.specialRequests ? (
+            <Card className="space-y-2">
+              <CardTitle>{t('specialRequests')}</CardTitle>
+              <p className="whitespace-pre-line text-small text-ink">{b.specialRequests}</p>
+            </Card>
+          ) : null}
 
           {b.notes ? (
             <Card className="space-y-2">
@@ -251,7 +270,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               items={[
                 { label: t('total'), value: <MoneyText fils={b.total} className="text-ink" /> },
                 { label: t('paid'), value: <MoneyText fils={b.paid} className="text-success" /> },
-                { label: t('balance'), value: <MoneyText fils={b.balance} className={b.balance > 0 && !closed ? 'text-warning' : 'text-ink'} /> },
+                { label: closed ? t('feeBalance') : t('balance'), value: <MoneyText fils={b.balance} className={b.balance > 0 ? 'text-warning' : 'text-ink'} /> },
                 ...(b.deposit.amount > 0 ? [{ label: t('depositAsked'), value: <MoneyText fils={b.deposit.amount} className="text-ink" /> }] : []),
               ]}
             />
@@ -273,8 +292,9 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             <CardEyebrow>{t('policy')}</CardEyebrow>
             <p className="flex items-start gap-2 text-small text-muted">
               <CalendarClock className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {b.terms.policy === 'non_refundable' ? t('policyNonRefundable') : t('policyLine', { policy: t(`policies.${b.terms.policy}`), days: b.terms.freeUntilDays, nights: b.terms.penaltyNights })}
+              <span><PolicyText terms={b.terms} /></span>
             </p>
+            <p className="text-caption text-faint">{t('policyKeptNote')}</p>
           </Card>
         </div>
       </div>
@@ -283,6 +303,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       {dialog === 'cancel' ? <CancelDialog {...common} noShow={false} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
       {dialog === 'noShow' ? <CancelDialog {...common} noShow open onOpenChange={(o) => !o && setDialog(null)} /> : null}
       {dialog === 'duplicate' ? <DuplicateDialog {...common} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
+      {dialog === 'writeOff' ? <WriteOffDialog {...common} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
       {dialog === 'payment' ? <PaymentDialog {...common} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
     </>
   );

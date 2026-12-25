@@ -12,12 +12,14 @@ export class ApiError extends Error {
   readonly fields: Record<string, string> | undefined;
   /** For 429: how long the server asked us to wait. */
   readonly retryAfterMs: number | undefined;
+  /** Structured extra information from the server, for example the bookings that block a change. */
+  readonly details: unknown;
 
   constructor(
     code: ApiErrorCode,
     status: number,
     message: string,
-    extra: { fields?: Record<string, string> | undefined; retryAfterMs?: number | undefined } = {},
+    extra: { fields?: Record<string, string> | undefined; retryAfterMs?: number | undefined; details?: unknown } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -25,6 +27,7 @@ export class ApiError extends Error {
     this.status = status;
     this.fields = extra.fields;
     this.retryAfterMs = extra.retryAfterMs;
+    this.details = extra.details;
   }
 
   /** True when the caller cancelled the request (navigation, query cancellation): not worth showing. */
@@ -66,8 +69,8 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
 export function errorFromResponse(status: number, body: unknown, retryAfter: string | null): ApiError {
   const retryAfterMs = parseRetryAfter(retryAfter);
   if (isErrorBody(body)) {
-    const { code, message, fields } = body.error;
-    return new ApiError(code, status, message, { fields, retryAfterMs });
+    const { code, message, fields, details } = body.error;
+    return new ApiError(code, status, message, { fields, retryAfterMs, details });
   }
   const code = STATUS_CODES[status] ?? (status >= 500 ? 'internal_error' : 'unknown');
   return new ApiError(code, status, `Request failed with status ${status}`, { retryAfterMs });

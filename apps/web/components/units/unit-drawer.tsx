@@ -12,6 +12,7 @@ import { FileDropzone } from '@/components/kit/file-dropzone';
 import { toast } from '@/components/kit/toast';
 import { Field } from '@/components/properties/wizard/field';
 import { Button } from '@/components/ui/button';
+import { useBlockedBookings } from '@/components/bookings/blocked-bookings';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,6 +25,7 @@ import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { dayToDate, todayString } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { UnitStatusBadge } from './unit-status-badge';
+import { useCurrentProperty } from './use-current-property';
 
 interface DrawerProps {
   propertyId: string;
@@ -89,6 +91,7 @@ function UnitBody({ propertyId, unit, canManage, onClose }: { propertyId: string
 
   const save = usePropertyMutation((input: UnitFieldsInput) => unitsApi.update(propertyId, unit.id, input));
   const remove = usePropertyMutation(() => unitsApi.remove(propertyId, unit.id));
+  const blocked = useBlockedBookings(useCurrentProperty()?.slug ?? '');
 
   function submit() {
     const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
@@ -121,7 +124,7 @@ function UnitBody({ propertyId, unit, canManage, onClose }: { propertyId: string
       onSuccess: () => toast({ title: t('saved'), tone: 'success' }),
       onError: (e) => {
         if (e instanceof ApiError && e.fields) setBad(new Set(Object.keys(e.fields).map((k) => k.split('.')[0] ?? k)));
-        toast({ title: message(e), tone: 'danger' });
+        if (!blocked.report(e)) toast({ title: message(e), tone: 'danger' });
       },
     });
   }
@@ -241,10 +244,14 @@ function UnitBody({ propertyId, unit, canManage, onClose }: { propertyId: string
               setDeleting(false);
               onClose();
             },
-            onError: (e) => toast({ title: message(e), tone: 'danger' }),
+            onError: (e) => {
+              setDeleting(false);
+              if (!blocked.report(e)) toast({ title: message(e), tone: 'danger' });
+            },
           })
         }
       />
+      {blocked.dialog}
     </div>
   );
 }
