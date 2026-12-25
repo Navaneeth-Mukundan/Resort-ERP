@@ -64,7 +64,6 @@
   },
   "userMenu": {
     "open": "Open user menu",
-    "role": "Owner",
     "theme": "Theme",
     "themeLight": "Mist",
     "themeDark": "Graphite",
@@ -73,9 +72,7 @@
     "densityCompact": "Compact",
     "language": "Language",
     "profile": "Profile and password",
-    "logout": "Log out",
-    "profileSoon": "Profile arrives with sign-in in step 5.",
-    "logoutSoon": "Sign-in and log out arrive in step 5."
+    "logout": "Log out"
   },
   "palette": {
     "title": "Command palette",
@@ -310,6 +307,111 @@
     "timeout": "The request took too long. Try again",
     "offline": "You are offline",
     "aborted": "The request was cancelled",
-    "unknown": "Something went wrong"
+    "unknown": "Something went wrong",
+    "account_locked": "This account is temporarily locked. Try again later"
+  },
+  "roles": {
+    "owner": "Owner",
+    "general-manager": "General manager",
+    "front-office": "Front office",
+    "accountant": "Accountant",
+    "hr": "HR",
+    "housekeeping": "Housekeeping",
+    "viewer": "Viewer"
+  },
+  "auth": {
+    "restoring": "Restoring your session",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "hero": {
+      "kicker": "Abu Dhabi",
+      "tagline": "Bookings, units, billing and people for every property, in one calm place.",
+      "footer": "Built for resorts and villa groups in Abu Dhabi"
+    },
+    "fieldErrors": {
+      "email": "Enter a valid email address",
+      "passwordRequired": "Enter your password",
+      "password": "Use at least 10 characters, with letters and a number",
+      "newPassword": "Use at least 10 characters, with letters and a number",
+      "currentPassword": "Your current password is not correct",
+      "name": "Enter your name",
+      "token": "This link is invalid or has expired",
+      "mismatch": "The two passwords do not match",
+      "file": "Choose a file",
+      "phone": "Enter a valid phone number"
+    },
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Sign in to manage your properties.",
+      "email": "Email",
+      "password": "Password",
+      "remember": "Keep me signed in on this device",
+      "forgot": "Forgot password?",
+      "submit": "Sign in",
+      "invalid": "The email or password is not correct.",
+      "locked": "Too many failed attempts. This account is locked for {minutes, plural, one {# more minute} other {# more minutes}}."
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "Enter your email and we will send you a link to choose a new password.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "backToLogin": "Back to sign in",
+      "sentTitle": "Check your email",
+      "sentBody": "If an account exists for {email}, a reset link is on its way. It works for one hour."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "subtitle": "Pick a password you have not used elsewhere.",
+      "password": "New password",
+      "confirm": "Confirm new password",
+      "hint": "At least 10 characters, with letters and a number.",
+      "submit": "Save password",
+      "doneTitle": "Password updated",
+      "doneBody": "You were signed out everywhere. Sign in with your new password.",
+      "toLogin": "Go to sign in"
+    },
+    "invite": {
+      "title": "Accept your invitation",
+      "subtitle": "You were invited to join {org} as {role}.",
+      "name": "Your name",
+      "password": "Choose a password",
+      "hint": "At least 10 characters, with letters and a number.",
+      "existing": "You already have an account. Accept the invitation, then sign in as usual.",
+      "accept": "Accept invitation",
+      "create": "Create account",
+      "invalidTitle": "This invitation is no longer valid",
+      "invalidBody": "It may have expired or already been used. Ask for a new invitation.",
+      "acceptedTitle": "Invitation accepted",
+      "acceptedBody": "You now have access to {org}. Sign in to continue.",
+      "toLogin": "Go to sign in"
+    }
+  },
+  "profile": {
+    "title": "Your profile",
+    "description": "Your details, preferences and sign-in security.",
+    "details": "Details",
+    "name": "Full name",
+    "phone": "Phone",
+    "email": "Email",
+    "emailHint": "Ask an owner to change your email.",
+    "role": "Role",
+    "save": "Save changes",
+    "saved": "Profile saved",
+    "changePhoto": "Change photo",
+    "photoHint": "JPG, PNG or WebP.",
+    "photoSaved": "Photo updated",
+    "preferences": "Preferences",
+    "password": "Password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordHint": "At least 10 characters, with letters and a number. Other devices are signed out.",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed. Other devices were signed out",
+    "sessions": "Sessions",
+    "sessionsBody": "Sign out of this device, or end every session on every device if you lost one or shared your password.",
+    "signOutHere": "Sign out of this device",
+    "signOutEverywhere": "Sign out of all devices"
   }
 }
