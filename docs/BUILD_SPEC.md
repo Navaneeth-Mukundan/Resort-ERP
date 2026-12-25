@@ -11,8 +11,8 @@ First customer: one resort owner with 3 properties (starts with 1, adds the rest
 
 ## 0. Product principles (never break these)
 
-1. **Feels like a $50,000 product.** Warm, calm, premium. Never a plain white admin template.
-2. **Everything visual is global.** Colors, fonts, sizes, spacing, radius, shadows, motion live only in the design tokens (section 4). Changing one token changes the whole app.
+1. **Feels like a $50,000 product.** Calm, modern, premium (see `docs/DESIGN.md`). Never a plain white admin template.
+2. **Everything visual is global.** Colors, fonts, sizes, spacing, radius, shadows, motion live only in the design tokens (`docs/DESIGN.md`). Changing one token changes the whole app.
 3. **Reuse before you write.** If UI or logic appears twice, it becomes a shared component, hook or helper.
 4. **Multi-property and multi-tenant from line one.** Every record belongs to an organization, and most to a property.
 5. **Flexible units.** A property can have any number of rooms, suites and villas, in any mix. Nothing assumes "hotel rooms only".
@@ -90,6 +90,7 @@ resort-os/
     config/                   # eslint, tsconfig, prettier presets
   docs/
     BUILD_SPEC.md             # this file
+    DESIGN.md                 # design system (replaces section 4)
     API.md                    # generated/maintained endpoint list
 ```
 
@@ -129,108 +130,15 @@ resort-os/
 
 ---
 
-## 4. Design system: "Desert Luxe"
+## 4. Design system
 
-**The feeling:** a five-star resort's back office. Warm sand canvas, deep lagoon-ink navigation, touches of desert gold, generous whitespace, soft depth. Calm, confident, expensive. Think Linear's polish crossed with an Aman resort brochure.
+**The design system lives in [`docs/DESIGN.md`](./DESIGN.md) ("Graphite & Citrus") and fully replaces this section.** Colors, typography, radius, spacing, shadows, motion, the layout shell and the look of every component are defined there; where the two files disagree, `DESIGN.md` wins.
 
-**Signature look:**
-- A **deep ink sidebar** (in both themes) with the property switcher at the top, showing the property's photo and name.
-- A **warm sand canvas** (light) or **deep night canvas** (dark). Never pure white or pure black backgrounds.
-- **Cards float** on the canvas with soft layered shadows and 16 px radius.
-- **Gold is a jewel, not a paint.** Used for small accents: the active nav indicator, premium badges, key KPI highlights, focus details. Never for large areas or body text.
-- **Serif display headings** (Fraunces) for page titles and hero numbers, paired with a clean sans (Inter) for everything else. That pairing is what makes it feel premium.
-
-### 4.1 Color tokens
-
-All pairs below pass WCAG AA (4.5:1) for normal text on their intended background.
-
-| Token | Light ("Sand") | Dark ("Night") | Use |
-|---|---|---|---|
-| `--bg` | `#F5F2EC` | `#0A1214` | app canvas |
-| `--surface` | `#FFFFFF` | `#111B1E` | cards, tables, dialogs |
-| `--surface-2` | `#EFEAE1` | `#172427` | table header, inputs, hover rows |
-| `--surface-3` | `#E7E0D4` | `#1E2E32` | selected rows, pressed states |
-| `--border` | `#E3DCD0` | `#22343A` | hairlines |
-| `--border-strong` | `#CFC6B7` | `#2E444B` | inputs, dividers that must be seen |
-| `--text` | `#16201F` | `#EDF2F1` | primary text |
-| `--text-muted` | `#5B6766` | `#9AABAD` | secondary text, labels |
-| `--text-faint` | `#616C6B` | `#7E8F91` | captions, timestamps, placeholders |
-| `--primary` | `#0F6B65` | `#2FB5A9` | primary buttons, links, active states (lagoon teal) |
-| `--primary-fg` | `#FFFFFF` | `#06201E` | text on primary |
-| `--primary-soft` | `#E2F0EE` | `#123532` | soft primary backgrounds, selected chips |
-| `--accent` | `#85621F` | `#D8AE5E` | desert gold accents |
-| `--accent-soft` | `#F3EAD6` | `#2E2615` | gold badge backgrounds |
-| `--success` / `--success-soft` | `#1E7A52` / `#E1F2E9` | `#3FCB8B` / `#123124` | paid, available, checked out |
-| `--warning` / `--warning-soft` | `#A15C00` / `#FBEEDB` | `#F0B24A` / `#33260F` | pending, due today, expiring |
-| `--danger` / `--danger-soft` | `#B93A34` / `#F9E3E1` | `#F2706A` / `#3A1A19` | overdue, cancelled, errors |
-| `--info` / `--info-soft` | `#2D6AA8` / `#E3EDF8` | `#6EA9EE` / `#152A40` | informational |
-| `--sidebar-bg` | `#0C1A1C` | `#081113` | sidebar (dark in both themes) |
-| `--sidebar-text` | `#E6EEED` | `#E6EEED` | sidebar items |
-| `--sidebar-muted` | `#8FA3A5` | `#8FA3A5` | sidebar section labels |
-| `--sidebar-active` | `#D8AE5E` | `#D8AE5E` | active item indicator (gold) |
-| `--focus-ring` | `#0F6B65` @ 40% | `#2FB5A9` @ 50% | keyboard focus |
-
-**Booking status colors** (calendar bars, badges; always paired with a label or icon, never color alone):
-`confirmed` = primary · `tentative` = info · `checked-in` = success · `checked-out` = neutral (surface-3) · `no-show` = warning · `cancelled` = danger (struck-through) · `maintenance/blocked` = hatched surface-3.
-
-**Booking source markers** (small dot + label): Direct, Walk-in, Website, Phone, Booking.com, MakeMyTrip, Other.
-
-**Chart palette** (tokens `--chart-1…6`): teal `#0F6B65`, gold `#B08A3E`, slate blue `#4A6FA5`, clay `#B5654A`, sage `#6E8B6B`, plum `#7A5C8E` (dark theme uses lighter variants with equal spacing in lightness).
-
-### 4.2 Typography
-- **Display:** Fraunces (variable serif; optical size on). Page titles, hero KPI numbers, login screen.
-- **UI / body:** Inter. Everything else. Numbers use `font-variant-numeric: tabular-nums`.
-- **Arabic:** IBM Plex Sans Arabic for UI and body; display stays in the same family in Arabic (no serif).
-- Load with `next/font` (self-hosted, no layout shift).
-
-| Token | Font | Size / line | Weight | Use |
-|---|---|---|---|---|
-| `display-xl` | Fraunces | 40 / 48 | 500 | login hero, owner overview total |
-| `display` | Fraunces | 32 / 40 | 500 | page titles |
-| `display-num` | Fraunces | 28 / 34 | 500 | KPI numbers on stat cards |
-| `h1` | Inter | 22 / 30 | 600 | section titles |
-| `h2` | Inter | 18 / 26 | 600 | card titles |
-| `h3` | Inter | 15 / 22 | 600 | sub-section titles |
-| `body` | Inter | 14 / 22 | 400 | default text |
-| `body-strong` | Inter | 14 / 22 | 500 | table emphasis |
-| `small` | Inter | 13 / 20 | 400 | secondary text, table cells in compact mode |
-| `caption` | Inter | 12 / 16 | 500 | labels, timestamps |
-| `overline` | Inter | 11 / 16 | 600, +6% tracking, uppercase | sidebar section labels, card eyebrows |
-
-### 4.3 Spacing, radius, elevation, motion
-- **Spacing scale (4 px base):** 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Page padding 32 (desktop) / 16 (mobile). Card padding 20–24. Gap between cards 20.
-- **Radius:** `xs` 6 (chips) · `sm` 8 (inputs, buttons) · `md` 12 (popovers, menus) · `lg` 16 (cards) · `xl` 20 (dialogs, sheets) · `full` (avatars, pills).
-- **Shadows (layered, warm-tinted, very soft):**
-  - `shadow-card`: 0 1px 2px rgba(22,32,31,.04), 0 4px 12px rgba(22,32,31,.05)
-  - `shadow-raised`: 0 2px 4px rgba(22,32,31,.05), 0 12px 32px rgba(22,32,31,.08)
-  - `shadow-overlay`: 0 24px 64px rgba(10,18,20,.18)
-  - Dark theme replaces shadows with a 1 px `--border` plus a subtle top highlight.
-- **Motion:** `fast` 120 ms, `base` 200 ms, `slow` 320 ms; easing `cubic-bezier(.2,.8,.2,1)`. Page content fades up 4 px on load; dialogs scale from 98%; no bouncing; respect `prefers-reduced-motion`.
-- **Z-index tokens:** dropdown 50, sticky 60, overlay 70, modal 80, toast 90, command palette 100.
-- **Density:** comfortable (default) / compact toggle per user; changes row height (52 → 40) and table padding only, via tokens.
-
-### 4.4 Layout shell
-- **Sidebar (272 px, collapsible to 72 px icons-only):** property switcher (photo, name, chevron) at top → navigation groups with overline labels (Operations, Guests, Finance, People, Insights, Settings) → user card at bottom (avatar, name, role, theme toggle, language toggle, log out). Active item: gold 3 px indicator on the inline-start edge + surface highlight.
-- **Topbar (64 px):** breadcrumbs, global search / command palette trigger (`⌘K` / `Ctrl K`), "New booking" primary button, notifications bell with count, date (Asia/Dubai).
-- **Content:** max width 1440, centered; pages start with `PageHeader` (display title, one-line description, actions on the end side).
-- **Responsive:** fully usable on tablet (front desk iPads) and phone (owner checking numbers). Sidebar becomes a drawer below 1024 px; tables become card lists below 640 px.
-
-### 4.5 Component kit (`components/kit`)
-`AppShell`, `Sidebar`, `PropertySwitcher`, `Topbar`, `CommandPalette`, `PageHeader`, `StatCard` (label, display number, delta vs previous period, sparkline), `ChartCard`, `DataTable` (search, filters, column visibility, pinning, saved views, bulk actions, export, skeleton rows, empty state), `FilterBar`, `DateRangePicker` (presets: today, this week, this month, last month, custom), `StatusBadge`, `SourceBadge`, `MoneyText` (AED formatting, tabular), `Avatar`, `EmptyState` (icon + one line + action), `ErrorState`, `ConfirmDialog` (danger variant requires typing the name), `Drawer` (side panel for quick view/edit), `Stepper` (wizards), `FileDropzone`, `IdScanUpload`, `Timeline` (activity / audit), `KeyValueList`, `Toast`, `Tabs`, `SegmentedControl`, `Tooltip`, `InfoHint`.
-
-### 4.6 Premium touches (required)
-- Command palette: jump to any guest, booking, unit or page; quick actions ("New booking", "Check in…", "Add expense").
-- Keyboard shortcuts with a `?` cheat sheet (N = new booking, / = search, G then C = calendar…).
-- Skeleton loaders shaped like the real content; no spinners on whole pages.
-- Optimistic updates for small actions (status changes, toggles) with undo toast.
-- Friendly empty states with a clear next action.
-- Login screen: split layout. On one side a calm full-height panel in sidebar ink with the product name in Fraunces and a subtle gold line pattern; on the other, the form.
-- Numbers animate only when they change (cross-fade), never count up on load.
-- Every money figure shows AED with consistent formatting (`AED 12,450.00`), and negative values in danger color with a minus sign.
-- Print-ready invoice and report templates that look as good as the app.
-
-### 4.7 Accessibility
-- WCAG AA contrast (all tokens above are checked), visible focus rings, full keyboard navigation, real `<button>`/`<a>`/`<label>` elements, `aria-live` for toasts, never color-only meaning.
+What stays in this spec from the original section 4 (these rules are unchanged and still enforced):
+- All visual values live only in `apps/web/lib/theme/tokens.css` and are mapped into the Tailwind theme (section 3.1). Light and dark swap token values only.
+- The no-raw-values ESLint rule fails on hex colors, arbitrary Tailwind values and default Tailwind palette colors in `apps/web/app` and `apps/web/components`.
+- Component kit (`components/kit`) is the shared set of composed components; every list page uses `DataTable`, every page uses `PageHeader`.
+- Premium touches (command palette, keyboard shortcuts, skeleton loaders, optimistic updates with undo, friendly empty states, animate-on-change numbers, consistent AED formatting, print-ready invoices) and accessibility (WCAG AA, visible focus, keyboard navigation, never color-only meaning) still apply.
 
 ---
 
@@ -515,7 +423,7 @@ Channel manager, POS, payroll, Arabic, online payments, housekeeping, maintenanc
 | Step | What | Done when |
 |---|---|---|
 | 1 | Monorepo, tooling, CI scripts, shared package, env handling | `pnpm dev` runs web + api; lint/typecheck/test pass |
-| 2 | Design system: tokens (light + dark), fonts, Tailwind mapping, themed shadcn primitives, `components/kit`, the no-raw-values lint rule, and a `/dev/kit` gallery page | Every component visible in both themes and in compact density |
+| 2 | Design system per `docs/DESIGN.md`: tokens (light + dark), fonts (Manrope + Inter), Tailwind mapping, themed shadcn primitives, `components/kit`, the no-raw-values lint rule, and a `/dev/kit` gallery page | Every component visible in both themes and in compact density |
 | 3 | App shell: sidebar, topbar, property switcher, command palette, breadcrumbs, responsive drawer, i18n setup (English, RTL-ready) | Shell looks premium on desktop, tablet, phone |
 | 4 | Backend core: Fastify, Mongo, error envelope, tenancy plugin, RBAC, audit log, pagination, file upload, mail; web API client + query hooks pattern | API tests prove tenancy isolation and permissions |
 | 5 | Auth: login, refresh, logout, forgot/reset, invites, profile | Full auth flow works end to end |
