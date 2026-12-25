@@ -15,6 +15,8 @@ export interface StatCardProps {
   /** Percentage change vs the previous period, e.g. 12.4 or -3. */
   delta?: number;
   deltaLabel?: string;
+  /** Which direction is good news. A falling outstanding balance or expense is `down`. */
+  goodWhen?: 'up' | 'down';
   /** Optional thin progress bar (0 to 100), e.g. progress to a target. */
   progress?: { value: number; label: string };
   /** Optional two-column sub-stats under a hairline. */
@@ -31,6 +33,7 @@ export function StatCard({
   value,
   delta,
   deltaLabel = 'vs last period',
+  goodWhen = 'up',
   progress,
   subStats,
   sparkline,
@@ -39,6 +42,7 @@ export function StatCard({
 }: StatCardProps) {
   const reduce = useReducedMotion();
   const up = (delta ?? 0) >= 0;
+  const good = up === (goodWhen === 'up');
   const DeltaIcon = up ? ArrowUpRight : ArrowDownRight;
   return (
     <Card className={cn('flex flex-col gap-4', className)}>
@@ -68,7 +72,7 @@ export function StatCard({
           <span
             className={cn(
               'inline-flex items-center gap-1 rounded-full px-2.5 py-1 tabular-nums',
-              up ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
+              good ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
             )}
           >
             <DeltaIcon className="size-3.5" aria-hidden />
