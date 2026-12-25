@@ -67,7 +67,8 @@ One family for UI, one for numbers-heavy display, both geometric and clean. **No
 
 | Token | Font | Size / line | Weight | Use |
 |---|---|---|---|---|
-| `display-xl` | Manrope | 40 / 48 | 700 | login hero, owner total |
+| `hero` | Manrope | 64 / 72 | 700 | login brand panel ("Resort OS") |
+| `display-xl` | Manrope | 40 / 48 | 700 | owner total, page hero numbers |
 | `display` | Manrope | 28 / 36 | 600 | page title ("Dashboard") |
 | `kpi` | Manrope | 32 / 38 | 700 | big stat numbers |
 | `kpi-sm` | Manrope | 22 / 28 | 600 | secondary numbers |

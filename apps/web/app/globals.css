@@ -54,6 +54,9 @@
   --font-sans: var(--family-sans);
 
   --text-*: initial;
+  --text-hero: var(--fs-hero);
+  --text-hero--line-height: var(--lh-hero);
+  --text-hero--font-weight: var(--fw-hero);
   --text-display-xl: var(--fs-display-xl);
   --text-display-xl--line-height: var(--lh-display-xl);
   --text-display-xl--font-weight: var(--fw-display-xl);

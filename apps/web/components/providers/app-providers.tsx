@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from '@/components/kit/toast';
 import { setApiHandlers } from '@/lib/api/client';
 import { isApiError } from '@/lib/api/errors';
+import { SessionProvider } from '@/lib/auth/session';
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -34,14 +35,19 @@ export function AppProviders({ children }: { children: ReactNode }) {
       },
       onSessionExpired: () => {
         queryClient.clear();
-        if (window.location.pathname !== '/login') {
+        const { pathname, search } = window.location;
+        if (!pathname.startsWith('/login')) {
           toast({ title: t('sessionExpired'), tone: 'info' });
-          window.location.assign('/login');
+          window.location.assign(`/login?next=${encodeURIComponent(pathname + search)}`);
         }
       },
     });
     return () => setApiHandlers({});
   }, [queryClient, t]);
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>{children}</SessionProvider>
+    </QueryClientProvider>
+  );
 }

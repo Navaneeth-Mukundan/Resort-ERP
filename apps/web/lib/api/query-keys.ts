@@ -7,6 +7,10 @@ export const queryKeys = {
     all: ['audit-logs'] as const,
     list: (params: ListParams) => ['audit-logs', 'list', params] as const,
   },
+  invites: {
+    all: ['invites'] as const,
+    list: (params: ListParams) => ['invites', 'list', params] as const,
+  },
   files: {
     all: ['files'] as const,
     list: (params: ListParams) => ['files', 'list', params] as const,

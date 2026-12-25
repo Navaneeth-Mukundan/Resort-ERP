@@ -63,6 +63,7 @@
   --family-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* ---- Type scale (size / line-height / weight) ---- */
+  --fs-hero: 64px; --lh-hero: 72px; --fw-hero: 700;
   --fs-display-xl: 40px; --lh-display-xl: 48px; --fw-display-xl: 700;
   --fs-display: 28px; --lh-display: 36px; --fw-display: 600;
   --fs-kpi: 32px; --lh-kpi: 38px; --fw-kpi: 700;

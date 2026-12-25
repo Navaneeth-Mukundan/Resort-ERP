@@ -65,6 +65,8 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** Override the default timeout. */
   timeoutMs?: number;
+  /** `false` for public endpoints (login, reset): a 401 there is an answer, not an expired session. */
+  auth?: false;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -146,7 +148,7 @@ async function send(method: HttpMethod, path: string, options: RequestOptions): 
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
 
-      if (error.code === 'unauthenticated' && path !== config.refreshPath) {
+      if (error.code === 'unauthenticated' && path !== config.refreshPath && options.auth !== false) {
         if (!refreshed && (await refreshSession())) {
           refreshed = true;
           continue; // one retry with the new token

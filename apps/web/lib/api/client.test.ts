@@ -198,6 +198,21 @@ describe('401 refresh', () => {
   });
 });
 
+describe('public endpoints', () => {
+  it('a 401 from login is an answer, not an expired session: no refresh, no redirect', async () => {
+    script({ status: 401, body: { error: { code: 'unauthenticated', message: 'Invalid email or password' } } });
+    await expect(api.post('/api/v1/auth/login', { body: {}, auth: false })).rejects.toMatchObject({ code: 'unauthenticated' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('a locked account exposes how long to wait', async () => {
+    script({ status: 423, headers: { 'retry-after': '900' }, body: { error: { code: 'account_locked', message: 'locked' } } });
+    const error = (await api.post('/api/v1/auth/login', { body: {}, auth: false }).catch((e: unknown) => e)) as ApiError;
+    expect(error).toMatchObject({ code: 'account_locked', status: 423, retryAfterMs: 900_000 });
+  });
+});
+
 describe('offline, abort, timeout', () => {
   it('fails fast when the browser is offline', async () => {
     vi.stubGlobal('navigator', { onLine: false });
