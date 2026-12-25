@@ -1,0 +1,603 @@
+import { Types } from 'mongoose';
+import {
+  DEFAULT_TAX_CONFIGS,
+  addDays,
+  confirmationNumber,
+  daysBetween,
+  eachDay,
+  priceBooking,
+  priceUnit,
+} from '@resort/shared';
+import type {
+  AvailabilityResult,
+  AvailabilityType,
+  BookingListItem,
+  BookingRecord,
+  BookingStatus,
+  CancellationTerms,
+  CreateBookingInput,
+  PriceBreakdown,
+  PricingPlan,
+  QuoteBookingInput,
+  TaxRule,
+} from '@resort/shared';
+import { AppError, invalid, notFound } from '../../core/errors';
+import { runAsSystem, runWithTenant } from '../../tenancy/context';
+import { withDeleted } from '../../tenancy/plugin';
+import { Guest } from '../guests/models';
+import { Property } from '../identity/models';
+import { RateOverride, RatePlan, Unit, UnitBlock, UnitType } from '../properties/models';
+import type { RatePlanDoc, UnitDoc, UnitTypeDoc } from '../properties/models';
+import { Booking, Counter, TaxConfig, UnitNight } from './models';
+import type { BookingDoc, BookingLineDoc } from './models';
+
+type Row<T> = T & { _id: Types.ObjectId };
+export type BookingRow = Row<BookingDoc>;
+
+/** Where a booking lives. The tenancy plugin enforces it again on every query and write. */
+export interface Scope {
+  orgId: Types.ObjectId;
+  propertyId: Types.ObjectId;
+}
+
+export const DEFAULT_TERMS: CancellationTerms = { policy: 'flexible', freeUntilDays: 2, penaltyNights: 1 };
+
+const POLICY_STRICTNESS = { flexible: 0, moderate: 1, strict: 2, non_refundable: 3 } as const;
+
+/** The strictest terms among the plans of a booking (a group is bound by its least flexible unit). */
+export function strictestTerms(all: CancellationTerms[]): CancellationTerms {
+  if (all.length === 0) return DEFAULT_TERMS;
+  return all.reduce((a, b) => {
+    const diff = POLICY_STRICTNESS[b.policy] - POLICY_STRICTNESS[a.policy];
+    if (diff !== 0) return diff > 0 ? b : a;
+    if (b.freeUntilDays !== a.freeUntilDays) return b.freeUntilDays > a.freeUntilDays ? b : a;
+    return b.penaltyNights > a.penaltyNights ? b : a;
+  });
+}
+
+const oid = (id: string | Types.ObjectId): Types.ObjectId => (typeof id === 'string' ? new Types.ObjectId(id) : id);
+
+// ---------------------------------------------------------------------------
+// Tax settings
+// ---------------------------------------------------------------------------
+
+/** Creates the default tax rules (VAT on, the rest disabled placeholders) for a property that has none yet. */
+export async function ensureTaxConfigs(scope: Scope): Promise<void> {
+  const existing = await withDeleted(TaxConfig.countDocuments({ propertyId: scope.propertyId }));
+  if (existing > 0) return;
+  await TaxConfig.insertMany(DEFAULT_TAX_CONFIGS.map((c) => ({ ...c, orgId: scope.orgId, propertyId: scope.propertyId })));
+}
+
+export async function loadTaxRules(scope: Scope): Promise<TaxRule[]> {
+  await ensureTaxConfigs(scope);
+  const rows = await TaxConfig.find({ propertyId: scope.propertyId }).sort({ order: 1 }).lean<Row<{ name: string; kind: TaxRule['kind']; value: number; inclusive: boolean; compound: boolean; order: number; appliesTo: TaxRule['appliesTo']; enabled: boolean }>[]>();
+  return rows.map((r) => ({ id: String(r._id), name: r.name, kind: r.kind, value: r.value, inclusive: r.inclusive, compound: r.compound, order: r.order, appliesTo: r.appliesTo, enabled: r.enabled }));
+}
+
+// ---------------------------------------------------------------------------
+// Pricing a stay
+// ---------------------------------------------------------------------------
+
+export interface StayInput {
+  arrival: string;
+  departure: string;
+  units: { unitId: string; ratePlanId: string | null; adults: number; children: number; customRate?: number | null }[];
+  extras?: QuoteBookingInput['extras'];
+  discount?: { type: 'percent' | 'fixed'; value: number; reason?: string } | null;
+}
+
+export interface ResolvedStay {
+  price: PriceBreakdown;
+  terms: CancellationTerms;
+  lines: { unit: Row<UnitDoc>; type: Row<UnitTypeDoc>; plan: Row<RatePlanDoc> | null; adults: number; children: number; customRate: number | null }[];
+}
+
+const typeFallbackPlan = (type: UnitTypeDoc): PricingPlan => ({
+  baseRate: type.baseRate,
+  weekendRate: null,
+  weekendDays: [],
+  seasonalOverrides: [],
+  extraAdult: 0,
+  extraChild: 0,
+});
+
+const planPricing = (plan: RatePlanDoc): PricingPlan => ({
+  baseRate: plan.baseRate,
+  weekendRate: plan.weekendRate ?? null,
+  weekendDays: plan.weekendDays ?? [5, 6],
+  seasonalOverrides: (plan.seasonalOverrides ?? []).map((s) => ({ name: s.name, from: s.from, to: s.to, rate: s.rate, weekendRate: s.weekendRate ?? null })),
+  extraAdult: plan.extraAdult ?? 0,
+  extraChild: plan.extraChild ?? 0,
+});
+
+const planTerms = (plan: RatePlanDoc | null): CancellationTerms =>
+  plan ? { policy: plan.cancellation?.policy ?? 'flexible', freeUntilDays: plan.cancellation?.freeUntilDays ?? 2, penaltyNights: plan.cancellation?.penaltyNights ?? 1 } : DEFAULT_TERMS;
+
+async function manualRatesFor(scope: Scope, typeIds: Types.ObjectId[], arrival: string, departure: string): Promise<Map<string, Record<string, number>>> {
+  const rows = await RateOverride.find({ propertyId: scope.propertyId, unitTypeId: { $in: typeIds }, date: { $gte: arrival, $lt: departure } }).lean<{ unitTypeId: Types.ObjectId; date: string; rate: number }[]>();
+  const map = new Map<string, Record<string, number>>();
+  for (const r of rows) {
+    const key = String(r.unitTypeId);
+    map.set(key, { ...(map.get(key) ?? {}), [r.date]: r.rate });
+  }
+  return map;
+}
+
+/**
+ * Loads units, rate plans, manual prices and tax rules, checks the stay against them (capacity, minimum and
+ * maximum stay, duplicates) and runs the pricing engine.
+ */
+export async function resolveStay(scope: Scope, stay: StayInput): Promise<ResolvedStay> {
+  const fields: Record<string, string> = {};
+  const unitIds = stay.units.map((u) => u.unitId);
+  if (new Set(unitIds).size !== unitIds.length) throw invalid({ units: 'A unit can only be added once' });
+  const nights = daysBetween(stay.arrival, stay.departure);
+  if (nights < 1) throw invalid({ departure: 'The departure must be after the arrival' });
+
+  const units = await Unit.find({ propertyId: scope.propertyId, _id: { $in: unitIds.map(oid) } }).lean<Row<UnitDoc>[]>();
+  const unitMap = new Map(units.map((u) => [String(u._id), u]));
+  const typeIds = [...new Set(units.map((u) => String(u.unitTypeId)))].map(oid);
+  const planIds = stay.units.map((u) => u.ratePlanId).filter((p): p is string => Boolean(p)).map(oid);
+  const [types, plans, manual, taxes] = await Promise.all([
+    UnitType.find({ propertyId: scope.propertyId, _id: { $in: typeIds } }).lean<Row<UnitTypeDoc>[]>(),
+    planIds.length ? withDeleted(RatePlan.find({ propertyId: scope.propertyId, _id: { $in: planIds } })).lean<Row<RatePlanDoc>[]>() : Promise.resolve([] as Row<RatePlanDoc>[]),
+    manualRatesFor(scope, typeIds, stay.arrival, stay.departure),
+    loadTaxRules(scope),
+  ]);
+  const typeMap = new Map(types.map((t) => [String(t._id), t]));
+  const planMap = new Map(plans.map((p) => [String(p._id), p]));
+
+  const lines: ResolvedStay['lines'] = [];
+  stay.units.forEach((line, i) => {
+    const unit = unitMap.get(line.unitId);
+    const type = unit ? typeMap.get(String(unit.unitTypeId)) : undefined;
+    if (!unit || !type || unit.active === false) {
+      fields[`units.${i}.unitId`] = 'This unit is not available to book';
+      return;
+    }
+    let plan: Row<RatePlanDoc> | null = null;
+    if (line.ratePlanId) {
+      plan = planMap.get(line.ratePlanId) ?? null;
+      if (!plan || String(plan.unitTypeId) !== String(unit.unitTypeId) || plan.active === false) {
+        fields[`units.${i}.ratePlanId`] = 'This rate plan does not apply to the unit';
+        return;
+      }
+      if (nights < (plan.minStay ?? 1)) fields[`units.${i}.ratePlanId`] = `${plan.name} needs at least ${plan.minStay} nights`;
+      else if (plan.maxStay != null && nights > plan.maxStay) fields[`units.${i}.ratePlanId`] = `${plan.name} allows at most ${plan.maxStay} nights`;
+    }
+    if (line.adults > unit.maxAdults) fields[`units.${i}.adults`] = `${unit.name} takes at most ${unit.maxAdults} adults`;
+    if (line.children > unit.maxChildren) fields[`units.${i}.children`] = `${unit.name} takes at most ${unit.maxChildren} children`;
+    lines.push({ unit, type, plan, adults: line.adults, children: line.children, customRate: line.customRate ?? null });
+  });
+  if (Object.keys(fields).length > 0) throw invalid(fields);
+
+  let price: PriceBreakdown;
+  try {
+    price = priceBooking({
+      arrival: stay.arrival,
+      departure: stay.departure,
+      units: lines.map((l) => ({
+        key: String(l.unit._id),
+        adults: l.adults,
+        children: l.children,
+        occupancy: l.type.defaultOccupancy,
+        plan: l.plan ? planPricing(l.plan) : typeFallbackPlan(l.type),
+        manualRates: manual.get(String(l.type._id)) ?? {},
+        customRate: l.customRate,
+      })),
+      extras: stay.extras ?? [],
+      discount: stay.discount ? { type: stay.discount.type, value: stay.discount.value } : null,
+      taxes,
+    });
+  } catch (e) {
+    if (e instanceof RangeError) throw invalid({ departure: e.message });
+    throw e;
+  }
+  return { price, terms: strictestTerms(lines.map((l) => planTerms(l.plan))), lines };
+}
+
+// ---------------------------------------------------------------------------
+// Availability and locking
+// ---------------------------------------------------------------------------
+
+export interface Busy {
+  kind: 'booked' | 'blocked';
+  reason: string;
+}
+
+/** Units that cannot be sold for the nights `arrival` to `departure` (exclusive): booked or out of order. */
+export async function findBusy(scope: Scope, arrival: string, departure: string, options: { unitIds?: Types.ObjectId[]; excludeBookingId?: Types.ObjectId } = {}): Promise<Map<string, Busy>> {
+  const lastNight = addDays(departure, -1);
+  const unitFilter = options.unitIds ? { unitId: { $in: options.unitIds } } : {};
+  const [nights, blocks] = await Promise.all([
+    UnitNight.find({
+      propertyId: scope.propertyId,
+      date: { $gte: arrival, $lte: lastNight },
+      ...unitFilter,
+      ...(options.excludeBookingId ? { bookingId: { $ne: options.excludeBookingId } } : {}),
+    })
+      .select('unitId')
+      .lean<{ unitId: Types.ObjectId }[]>(),
+    UnitBlock.find({ propertyId: scope.propertyId, from: { $lte: lastNight }, to: { $gte: arrival }, ...unitFilter }).lean<{ unitId: Types.ObjectId; reason: string }[]>(),
+  ]);
+  const busy = new Map<string, Busy>();
+  for (const n of nights) busy.set(String(n.unitId), { kind: 'booked', reason: '' });
+  for (const b of blocks) busy.set(String(b.unitId), { kind: 'blocked', reason: b.reason });
+  return busy;
+}
+
+async function unitNames(ids: string[]): Promise<Map<string, string>> {
+  const rows = await withDeleted(Unit.find({ _id: { $in: ids.map(oid) } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>();
+  return new Map(rows.map((r) => [String(r._id), r.name]));
+}
+
+/** 409 naming the units that are taken, mapped to the form fields. */
+export async function assertFree(scope: Scope, stay: Pick<StayInput, 'arrival' | 'departure' | 'units'>, excludeBookingId?: Types.ObjectId): Promise<void> {
+  const busy = await findBusy(scope, stay.arrival, stay.departure, { unitIds: stay.units.map((u) => oid(u.unitId)), ...(excludeBookingId ? { excludeBookingId } : {}) });
+  if (busy.size === 0) return;
+  throw await unavailableError(stay.units.map((u) => u.unitId), busy);
+}
+
+async function unavailableError(unitIds: string[], busy: Map<string, Busy>): Promise<AppError> {
+  const names = await unitNames([...busy.keys()]);
+  const fields: Record<string, string> = {};
+  unitIds.forEach((id, i) => {
+    const b = busy.get(id);
+    if (b) fields[`units.${i}.unitId`] = b.kind === 'blocked' ? `${names.get(id) ?? 'This unit'} is out of order for these dates` : `${names.get(id) ?? 'This unit'} is already booked for these dates`;
+  });
+  const list = [...busy.keys()].map((id) => names.get(id) ?? id).join(', ');
+  return new AppError('conflict', `Not available for these dates: ${list}`, fields);
+}
+
+const isDuplicateKey = (e: unknown): boolean => {
+  const err = e as { code?: number; writeErrors?: { code?: number }[]; errorResponse?: { code?: number } };
+  return err?.code === 11000 || err?.errorResponse?.code === 11000 || Boolean(err?.writeErrors?.some((w) => w.code === 11000));
+};
+
+/**
+ * Claims the given unit nights for a booking. Each night is a row under a unique index, so a second request for the same
+ * unit and night fails no matter how the two interleave; a failed attempt removes exactly its own rows and reports 409.
+ */
+export async function lockNights(scope: Scope, bookingId: Types.ObjectId, pairs: { unitId: string; date: string }[]): Promise<Types.ObjectId> {
+  const lockId = new Types.ObjectId();
+  if (pairs.length === 0) return lockId;
+  try {
+    await UnitNight.insertMany(
+      pairs.map((p) => ({ orgId: scope.orgId, propertyId: scope.propertyId, unitId: oid(p.unitId), date: p.date, bookingId, lockId })),
+      { ordered: true },
+    );
+  } catch (e) {
+    await UnitNight.deleteMany({ lockId });
+    if (isDuplicateKey(e)) throw new AppError('conflict', 'One of the units was just booked by someone else. Pick another unit or other dates.');
+    throw e;
+  }
+  return lockId;
+}
+
+export const releaseLock = (lockId: Types.ObjectId): Promise<unknown> => UnitNight.deleteMany({ lockId });
+export const releaseBooking = (bookingId: Types.ObjectId): Promise<unknown> => UnitNight.deleteMany({ bookingId });
+
+export const nightPairs = (units: { unitId: string }[], arrival: string, departure: string): { unitId: string; date: string }[] => {
+  const dates = eachDay(arrival, addDays(departure, -1));
+  return units.flatMap((u) => dates.map((date) => ({ unitId: u.unitId, date })));
+};
+
+/** Blocks may be added while a booking is being made: look again after the nights are locked. */
+async function assertNotBlocked(scope: Scope, stay: Pick<StayInput, 'arrival' | 'departure' | 'units'>): Promise<void> {
+  const busy = await findBusy(scope, stay.arrival, stay.departure, { unitIds: stay.units.map((u) => oid(u.unitId)) });
+  const blocked = new Map([...busy].filter(([, b]) => b.kind === 'blocked'));
+  if (blocked.size > 0) throw await unavailableError(stay.units.map((u) => u.unitId), blocked);
+}
+
+/** Changes the nights a booking holds to exactly `target`: claims the new ones first, then gives back the rest. */
+export async function moveNights(scope: Scope, bookingId: Types.ObjectId, stay: Pick<StayInput, 'arrival' | 'departure' | 'units'>): Promise<() => Promise<void>> {
+  const target = nightPairs(stay.units, stay.arrival, stay.departure);
+  const held = await UnitNight.find({ bookingId }).select('unitId date').lean<{ _id: Types.ObjectId; unitId: Types.ObjectId; date: string }[]>();
+  const key = (unitId: string, date: string): string => `${unitId}|${date}`;
+  const heldKeys = new Set(held.map((h) => key(String(h.unitId), h.date)));
+  const targetKeys = new Set(target.map((t) => key(t.unitId, t.date)));
+  const fresh = target.filter((t) => !heldKeys.has(key(t.unitId, t.date)));
+  const lockId = await lockNights(scope, bookingId, fresh);
+  try {
+    await assertNotBlocked(scope, stay);
+  } catch (e) {
+    await releaseLock(lockId);
+    throw e;
+  }
+  const obsolete = held.filter((h) => !targetKeys.has(key(String(h.unitId), h.date))).map((h) => h._id);
+  return async () => {
+    if (obsolete.length) await UnitNight.deleteMany({ _id: { $in: obsolete } });
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Availability search
+// ---------------------------------------------------------------------------
+
+export async function searchAvailability(
+  scope: Scope,
+  query: { arrival: string; departure: string; adults: number; children: number; excludeBookingId?: Types.ObjectId },
+): Promise<AvailabilityResult> {
+  const nights = daysBetween(query.arrival, query.departure);
+  if (nights < 1) throw invalid({ departure: 'The departure must be after the arrival' });
+  if (nights > 365) throw invalid({ departure: 'A stay cannot be longer than 365 nights' });
+  const [types, allUnits, plans, busy] = await Promise.all([
+    UnitType.find({ propertyId: scope.propertyId }).sort({ name: 1 }).lean<Row<UnitTypeDoc>[]>(),
+    Unit.find({ propertyId: scope.propertyId, active: true }).sort({ name: 1 }).lean<Row<UnitDoc>[]>(),
+    RatePlan.find({ propertyId: scope.propertyId, active: true }).sort({ createdAt: 1 }).lean<Row<RatePlanDoc>[]>(),
+    findBusy(scope, query.arrival, query.departure, query.excludeBookingId ? { excludeBookingId: query.excludeBookingId } : {}),
+  ]);
+  const manual = await manualRatesFor(scope, types.map((t) => t._id), query.arrival, query.departure);
+
+  const result: AvailabilityType[] = types.map((type) => {
+    const units = allUnits.filter((u) => String(u.unitTypeId) === String(type._id));
+    const free = units.filter((u) => !busy.has(String(u._id)) && u.maxAdults >= query.adults && u.maxChildren >= query.children);
+    const typePlans = plans.filter((p) => String(p.unitTypeId) === String(type._id));
+    const options: (Row<RatePlanDoc> | null)[] = typePlans.length ? typePlans : [null];
+    return {
+      unitTypeId: String(type._id),
+      name: type.name,
+      category: type.category,
+      occupancy: type.defaultOccupancy,
+      totalUnits: units.length,
+      freeUnits: free.map((u) => ({ id: String(u._id), name: u.name, maxAdults: u.maxAdults, maxChildren: u.maxChildren, floor: u.floor ?? '' })),
+      plans: options.map((plan) => {
+        const priced = priceUnit(
+          { key: 'q', adults: query.adults, children: query.children, occupancy: type.defaultOccupancy, plan: plan ? planPricing(plan) : typeFallbackPlan(type), manualRates: manual.get(String(type._id)) ?? {} },
+          query.arrival,
+          query.departure,
+        );
+        const minStay = plan?.minStay ?? 1;
+        const maxStay = plan?.maxStay ?? null;
+        return {
+          ratePlanId: plan ? String(plan._id) : null,
+          name: plan?.name ?? 'Base rate',
+          mealPlan: plan?.mealPlan ?? 'room_only',
+          nightly: priced.nights.map((n) => ({ date: n.date, rate: n.rate, source: n.source })),
+          roomTotal: priced.roomTotal,
+          extraGuestTotal: priced.extraGuestTotal,
+          total: priced.total,
+          stayOk: nights >= minStay && (maxStay == null || nights <= maxStay),
+          minStay,
+          maxStay,
+          cancellation: planTerms(plan),
+        };
+      }),
+    };
+  });
+  return { arrival: query.arrival, departure: query.departure, nights, types: result };
+}
+
+// ---------------------------------------------------------------------------
+// Confirmation numbers and creating a booking
+// ---------------------------------------------------------------------------
+
+async function nextSequence(scope: Scope, year: number): Promise<number> {
+  const filter = { orgId: scope.orgId, propertyId: scope.propertyId, key: `booking:${year}` };
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const row = await runAsSystem(() => Counter.findOneAndUpdate(filter, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after' }).lean<{ seq: number }>());
+      return row!.seq;
+    } catch (e) {
+      // Two first requests of the year can race to create the counter: the loser retries and increments.
+      if (attempt < 3 && isDuplicateKey(e)) continue;
+      throw e;
+    }
+  }
+}
+
+export interface PropertyInfo {
+  code: string;
+  timezone: string;
+}
+
+export async function loadProperty(propertyId: Types.ObjectId): Promise<PropertyInfo> {
+  const p = await Property.findOne({ _id: propertyId }).select('code timezone').lean<{ code?: string; timezone?: string }>();
+  if (!p) throw notFound('Property');
+  return { code: p.code || 'BKG', timezone: p.timezone || 'Asia/Dubai' };
+}
+
+export const todayInZone = (timeZone: string, now = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+
+const toLineDocs = (resolved: ResolvedStay): Omit<BookingLineDoc, '_id'>[] =>
+  resolved.lines.map((l) => ({
+    unitId: l.unit._id,
+    unitTypeId: l.type._id,
+    ratePlanId: l.plan?._id ?? null,
+    adults: l.adults,
+    children: l.children,
+    customRate: l.customRate,
+  }));
+
+export interface CreateOptions {
+  /** Used by the seed script and duplicate: skip the blacklist check or force a status. */
+  status?: BookingStatus;
+}
+
+/** The whole create flow: price, check, lock the nights, number, save. Used by the API and the seed. */
+export async function createBooking(scope: Scope, property: PropertyInfo, input: CreateBookingInput & { source?: string }, options: CreateOptions = {}): Promise<BookingRow> {
+  const guest = await Guest.findOne({ _id: oid(input.guestId) }).select('blacklisted blacklistReason firstName lastName').lean<{ blacklisted: boolean; blacklistReason: string }>();
+  if (!guest) throw invalid({ guestId: 'Guest not found' });
+  if (guest.blacklisted && !input.acknowledgeBlacklist) {
+    throw new AppError('conflict', `This guest is blacklisted: ${guest.blacklistReason || 'no reason given'}. Confirm to book anyway.`, { guestId: 'blacklisted' });
+  }
+
+  const stay = input as unknown as StayInput;
+  const resolved = await resolveStay(scope, stay);
+  await assertFree(scope, stay);
+
+  const bookingId = new Types.ObjectId();
+  const lockId = await lockNights(scope, bookingId, nightPairs(stay.units, stay.arrival, stay.departure));
+  try {
+    await assertNotBlocked(scope, stay);
+    const year = Number(todayInZone(property.timezone).slice(0, 4));
+    const sequence = await nextSequence(scope, year);
+    const deposit = input.deposit ?? { amount: 0, received: null };
+    const received = deposit.received ?? null;
+    const paid = received ? Math.min(deposit.amount, Number.MAX_SAFE_INTEGER) : 0;
+    const doc = await Booking.create({
+      _id: bookingId,
+      orgId: scope.orgId,
+      propertyId: scope.propertyId,
+      confirmationNo: confirmationNumber(property.code, year, sequence),
+      year,
+      sequence,
+      status: options.status ?? 'confirmed',
+      source: input.source ?? 'direct',
+      guestId: oid(input.guestId),
+      arrival: stay.arrival,
+      departure: stay.departure,
+      nights: resolved.price.nights,
+      units: toLineDocs(resolved),
+      extras: stay.extras ?? [],
+      discount: stay.discount ? { type: stay.discount.type, value: stay.discount.value, reason: stay.discount.reason ?? '' } : null,
+      pricing: resolved.price,
+      total: resolved.price.grandTotal,
+      paid,
+      balance: resolved.price.grandTotal - paid,
+      depositAmount: deposit.amount,
+      payments: received && deposit.amount > 0 ? [{ kind: 'deposit', amount: deposit.amount, method: received.method, reference: received.reference ?? '', at: new Date() }] : [],
+      notes: input.notes ?? '',
+      groupName: input.groupName ?? '',
+      adults: resolved.lines.reduce((s, l) => s + l.adults, 0),
+      children: resolved.lines.reduce((s, l) => s + l.children, 0),
+      terms: resolved.terms,
+    });
+    return doc.toObject() as unknown as BookingRow;
+  } catch (e) {
+    await releaseLock(lockId);
+    throw e;
+  }
+}
+
+/** Runs `fn` as the organization (no signed-in user): used by scripts that create bookings outside a request. */
+export const asOrg = <T>(orgId: Types.ObjectId, fn: () => T): T => runWithTenant({ orgId: String(orgId), userId: null, allowedPropertyIds: null }, fn);
+
+// ---------------------------------------------------------------------------
+// Records
+// ---------------------------------------------------------------------------
+
+const iso = (d: Date | string): string => new Date(d).toISOString();
+
+export async function toBookingRecords(rows: BookingRow[]): Promise<BookingRecord[]> {
+  const guestIds = [...new Set(rows.map((r) => String(r.guestId)))].map(oid);
+  const unitIds = [...new Set(rows.flatMap((r) => r.units.map((u) => String(u.unitId))))].map(oid);
+  const typeIds = [...new Set(rows.flatMap((r) => r.units.map((u) => String(u.unitTypeId))))].map(oid);
+  const planIds = [...new Set(rows.flatMap((r) => r.units.map((u) => (u.ratePlanId ? String(u.ratePlanId) : ''))).filter(Boolean))].map(oid);
+  const [guests, units, types, plans] = await Promise.all([
+    withDeleted(Guest.find({ _id: { $in: guestIds } })).lean<Row<{ firstName: string; lastName: string; phone: string; email: string; nationality: string; vip: boolean; blacklisted: boolean }>[]>(),
+    withDeleted(Unit.find({ _id: { $in: unitIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
+    withDeleted(UnitType.find({ _id: { $in: typeIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
+    planIds.length ? withDeleted(RatePlan.find({ _id: { $in: planIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>() : Promise.resolve([]),
+  ]);
+  const guestMap = new Map(guests.map((g) => [String(g._id), g]));
+  const unitMap = new Map(units.map((u) => [String(u._id), u.name]));
+  const typeMap = new Map(types.map((t) => [String(t._id), t.name]));
+  const planMap = new Map(plans.map((p) => [String(p._id), p.name]));
+  return rows.map((r) => {
+    const g = guestMap.get(String(r.guestId));
+    return {
+      id: String(r._id),
+      propertyId: String(r.propertyId),
+      confirmationNo: r.confirmationNo,
+      status: r.status,
+      source: r.source,
+      guest: {
+        id: String(r.guestId),
+        name: g ? `${g.firstName} ${g.lastName}`.trim() : 'Deleted guest',
+        phone: g?.phone ?? '',
+        email: g?.email ?? '',
+        nationality: g?.nationality ?? '',
+        vip: g?.vip ?? false,
+        blacklisted: g?.blacklisted ?? false,
+      },
+      arrival: r.arrival,
+      departure: r.departure,
+      nights: r.nights,
+      units: r.units.map((u) => ({
+        lineId: String(u._id),
+        unitId: String(u.unitId),
+        unitName: unitMap.get(String(u.unitId)) ?? 'Removed unit',
+        unitTypeId: String(u.unitTypeId),
+        unitTypeName: typeMap.get(String(u.unitTypeId)) ?? '',
+        ratePlanId: u.ratePlanId ? String(u.ratePlanId) : null,
+        ratePlanName: u.ratePlanId ? planMap.get(String(u.ratePlanId)) ?? 'Removed plan' : 'Base rate',
+        adults: u.adults,
+        children: u.children,
+        customRate: u.customRate ?? null,
+      })),
+      extras: r.extras.map((e) => ({ name: e.name, quantity: e.quantity, unitPrice: e.unitPrice, mode: e.mode })),
+      discount: r.discount ? { type: r.discount.type, value: r.discount.value, reason: r.discount.reason ?? '' } : null,
+      pricing: r.pricing,
+      total: r.total,
+      paid: r.paid,
+      balance: r.balance,
+      deposit: { amount: r.depositAmount },
+      payments: r.payments.map((p) => ({ id: String(p._id), kind: p.kind, amount: p.amount, method: p.method, reference: p.reference ?? '', at: iso(p.at) })),
+      notes: r.notes ?? '',
+      groupName: r.groupName ?? '',
+      cancellation: r.cancellation
+        ? {
+            at: iso(r.cancellation.at),
+            reason: r.cancellation.reason,
+            kind: r.cancellation.kind,
+            penalty: r.cancellation.penalty,
+            waived: r.cancellation.waived,
+            refundDue: r.cancellation.refundDue,
+            settlement: r.cancellation.settlement,
+          }
+        : null,
+      terms: { policy: r.terms.policy, freeUntilDays: r.terms.freeUntilDays, penaltyNights: r.terms.penaltyNights },
+      createdAt: iso(r.createdAt),
+      updatedAt: iso(r.updatedAt),
+    };
+  });
+}
+
+export async function toListItems(rows: BookingRow[]): Promise<BookingListItem[]> {
+  const guestIds = [...new Set(rows.map((r) => String(r.guestId)))].map(oid);
+  const unitIds = [...new Set(rows.flatMap((r) => r.units.map((u) => String(u.unitId))))].map(oid);
+  const typeIds = [...new Set(rows.flatMap((r) => r.units.map((u) => String(u.unitTypeId))))].map(oid);
+  const [guests, units, types] = await Promise.all([
+    withDeleted(Guest.find({ _id: { $in: guestIds } })).select('firstName lastName phone').lean<{ _id: Types.ObjectId; firstName: string; lastName: string; phone: string }[]>(),
+    withDeleted(Unit.find({ _id: { $in: unitIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
+    withDeleted(UnitType.find({ _id: { $in: typeIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
+  ]);
+  const guestMap = new Map(guests.map((g) => [String(g._id), g]));
+  const unitMap = new Map(units.map((u) => [String(u._id), u.name]));
+  const typeMap = new Map(types.map((t) => [String(t._id), t.name]));
+  return rows.map((r) => {
+    const g = guestMap.get(String(r.guestId));
+    return {
+      id: String(r._id),
+      confirmationNo: r.confirmationNo,
+      status: r.status,
+      source: r.source,
+      guestId: String(r.guestId),
+      guestName: g ? `${g.firstName} ${g.lastName}`.trim() : 'Deleted guest',
+      guestPhone: g?.phone ?? '',
+      arrival: r.arrival,
+      departure: r.departure,
+      nights: r.nights,
+      unitNames: r.units.map((u) => unitMap.get(String(u.unitId)) ?? 'Removed unit'),
+      unitTypeNames: [...new Set(r.units.map((u) => typeMap.get(String(u.unitTypeId)) ?? ''))],
+      adults: r.adults,
+      children: r.children,
+      total: r.total,
+      paid: r.paid,
+      balance: r.balance,
+      groupName: r.groupName ?? '',
+      createdAt: iso(r.createdAt),
+    };
+  });
+}
+
+/** Lines of an existing booking in the shape the pricing flow takes. */
+export const stayOf = (b: Pick<BookingRow, 'arrival' | 'departure' | 'units' | 'extras' | 'discount'>): StayInput => ({
+  arrival: b.arrival,
+  departure: b.departure,
+  units: b.units.map((u) => ({ unitId: String(u.unitId), ratePlanId: u.ratePlanId ? String(u.ratePlanId) : null, adults: u.adults, children: u.children, customRate: u.customRate ?? null })),
+  extras: b.extras.map((e) => ({ name: e.name, quantity: e.quantity, unitPrice: e.unitPrice, mode: e.mode })),
+  discount: b.discount ? { type: b.discount.type, value: b.discount.value, reason: b.discount.reason } : null,
+});

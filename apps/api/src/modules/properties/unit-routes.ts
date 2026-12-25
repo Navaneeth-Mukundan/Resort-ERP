@@ -18,6 +18,7 @@ import { softDeleteDoc } from '../../tenancy/plugin';
 import { writeAudit } from '../audit/service';
 import { FileDoc } from '../files/model';
 import { receiveUpload } from '../files/upload';
+import { UnitNight } from '../bookings/models';
 import { Property } from '../identity/models';
 import { Unit, UnitBlock, UnitType } from './models';
 import type { UnitDoc } from './models';
@@ -281,6 +282,12 @@ export function unitRoutes(app: FastifyInstance): void {
     const unit = await loadUnit(propertyId, request.params.unitId);
     const body = createBlockSchema.parse(request.body);
     const doc = await UnitBlock.create({ ...body, propertyId, unitId: unit._id });
+    // A booking may be saved at the same moment: look for guests' nights after the block exists, so one of the two always notices the other.
+    const clash = await UnitNight.exists({ propertyId, unitId: unit._id, date: { $gte: body.from, $lte: body.to } });
+    if (clash) {
+      await UnitBlock.deleteOne({ _id: doc._id });
+      throw conflict('This unit has bookings in these dates. Move or cancel them first.');
+    }
     await writeAudit({
       action: 'unit.block',
       entity: 'unit',

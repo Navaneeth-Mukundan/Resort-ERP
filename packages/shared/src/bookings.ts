@@ -1,0 +1,308 @@
+import { z } from 'zod';
+import { DISCOUNT_TYPES, EXTRA_MODES } from './pricing';
+import type { CancellationCharge, CancellationTerms, PriceBreakdown, PriceExtraInput } from './pricing';
+import type { DateString, RateSource } from './rates';
+import type { MealPlan } from './units';
+
+export const BOOKING_STATUSES = ['confirmed', 'checked_in', 'checked_out', 'cancelled', 'no_show'] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** Statuses that hold the unit on the calendar. */
+export const ACTIVE_BOOKING_STATUSES: readonly BookingStatus[] = ['confirmed', 'checked_in', 'checked_out'];
+
+export const BOOKING_SOURCES = ['direct', 'website', 'phone', 'walk_in', 'booking_com', 'makemytrip', 'airbnb', 'expedia', 'agent', 'other'] as const;
+export type BookingSource = (typeof BOOKING_SOURCES)[number];
+
+export const PAYMENT_METHODS = ['cash', 'card', 'bank_transfer', 'online'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** Saved views of the booking list. */
+export const BOOKING_VIEWS = ['arrivals_today', 'in_house', 'departures_today', 'unpaid', 'cancelled'] as const;
+export type BookingView = (typeof BOOKING_VIEWS)[number];
+
+export const MAX_UNITS_PER_BOOKING = 20;
+
+const id24 = z.string().regex(/^[0-9a-f]{24}$/);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const fils = z.number().int().min(0).max(1_000_000_000);
+
+export const bookingUnitSchema = z.object({
+  unitId: id24,
+  /** Null: price from the unit type's base rate when it has no rate plan. */
+  ratePlanId: id24.nullable(),
+  adults: z.number().int().min(1).max(20),
+  children: z.number().int().min(0).max(20),
+  /** A rate agreed for this stay, per night. Null: use the plan and the rate calendar. */
+  customRate: fils.nullable().default(null),
+});
+
+export const bookingExtraSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  quantity: z.number().int().min(1).max(99),
+  unitPrice: fils,
+  mode: z.enum(EXTRA_MODES),
+});
+
+export const bookingDiscountSchema = z
+  .object({
+    type: z.enum(DISCOUNT_TYPES),
+    /** Basis points for `percent` (1000 = 10%), fils for `fixed`. */
+    value: z.number().int().min(0).max(1_000_000_000),
+    reason: z.string().trim().max(200).default(''),
+  })
+  .refine((v) => v.type !== 'percent' || v.value <= 10_000, { message: 'A discount cannot be above 100%', path: ['value'] });
+
+const stay = {
+  arrival: isoDate,
+  departure: isoDate,
+  units: z.array(bookingUnitSchema).min(1).max(MAX_UNITS_PER_BOOKING),
+  extras: z.array(bookingExtraSchema).max(30).default([]),
+  discount: bookingDiscountSchema.nullable().default(null),
+};
+
+const dateOrder = (v: { arrival?: string; departure?: string }): boolean => !v.arrival || !v.departure || v.arrival < v.departure;
+const dateOrderIssue = { message: 'The departure must be after the arrival', path: ['departure'] };
+
+/** A price quote needs only the stay. */
+export const quoteBookingSchema = z.object({ ...stay, excludeBookingId: id24.optional() }).refine(dateOrder, dateOrderIssue);
+
+export const createBookingSchema = z
+  .object({
+    ...stay,
+    guestId: id24,
+    source: z.enum(BOOKING_SOURCES).default('direct'),
+    /** Deposit to collect, and whether it was already received. */
+    deposit: z
+      .object({
+        amount: fils,
+        received: z.object({ method: z.enum(PAYMENT_METHODS), reference: z.string().trim().max(80).default('') }).nullable().default(null),
+      })
+      .default({ amount: 0, received: null }),
+    notes: z.string().trim().max(2000).default(''),
+    groupName: z.string().trim().max(80).default(''),
+    /** Must be true to book a guest who is on the blacklist. */
+    acknowledgeBlacklist: z.boolean().default(false),
+  })
+  .refine(dateOrder, dateOrderIssue);
+
+export const modifyBookingSchema = z
+  .object({
+    arrival: isoDate.optional(),
+    departure: isoDate.optional(),
+    units: stay.units.optional(),
+    extras: stay.extras.optional(),
+    discount: bookingDiscountSchema.nullable().optional(),
+    source: z.enum(BOOKING_SOURCES).optional(),
+    notes: z.string().trim().max(2000).optional(),
+    groupName: z.string().trim().max(80).optional(),
+  })
+  .refine(dateOrder, dateOrderIssue);
+
+export const cancelBookingSchema = z.object({
+  reason: z.string().trim().min(3).max(300),
+  /** Charge nothing even if the policy says otherwise (needs the cancel permission, logged). */
+  waivePenalty: z.boolean().default(false),
+  /** What happens to money already received beyond the penalty. */
+  settlement: z.enum(['refund', 'credit']).default('refund'),
+});
+
+export const noShowSchema = z.object({
+  reason: z.string().trim().max(300).default(''),
+  waivePenalty: z.boolean().default(false),
+});
+
+export const duplicateBookingSchema = z
+  .object({
+    arrival: isoDate,
+    departure: isoDate,
+    /** Move a line to another free unit of the same type when its own unit is taken. */
+    autoAssign: z.boolean().default(true),
+  })
+  .refine(dateOrder, dateOrderIssue);
+
+export const recordPaymentSchema = z.object({
+  kind: z.enum(['deposit', 'payment']).default('payment'),
+  amount: z.number().int().min(1).max(1_000_000_000),
+  method: z.enum(PAYMENT_METHODS),
+  reference: z.string().trim().max(80).default(''),
+});
+
+export type CreateBookingInput = z.input<typeof createBookingSchema>;
+export type QuoteBookingInput = z.input<typeof quoteBookingSchema>;
+export type ModifyBookingInput = z.input<typeof modifyBookingSchema>;
+export type CancelBookingInput = z.input<typeof cancelBookingSchema>;
+export type BookingUnitInput = z.input<typeof bookingUnitSchema>;
+export type BookingDiscount = z.output<typeof bookingDiscountSchema>;
+
+// ---------------------------------------------------------------------------
+// Records
+// ---------------------------------------------------------------------------
+
+export interface BookingUnitRecord {
+  lineId: string;
+  unitId: string;
+  unitName: string;
+  unitTypeId: string;
+  unitTypeName: string;
+  ratePlanId: string | null;
+  ratePlanName: string;
+  adults: number;
+  children: number;
+  customRate: number | null;
+}
+
+export interface BookingPaymentRecord {
+  id: string;
+  kind: 'deposit' | 'payment' | 'refund';
+  amount: number;
+  method: PaymentMethod;
+  reference: string;
+  at: string;
+}
+
+export interface BookingGuestSummary {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  nationality: string;
+  vip: boolean;
+  blacklisted: boolean;
+}
+
+export interface BookingCancellationRecord {
+  at: string;
+  reason: string;
+  /** `no_show` or `cancelled`. */
+  kind: 'cancelled' | 'no_show';
+  penalty: number;
+  waived: boolean;
+  /** Money received beyond the penalty, to give back or keep as credit. */
+  refundDue: number;
+  settlement: 'refund' | 'credit';
+}
+
+export interface BookingRecord {
+  id: string;
+  propertyId: string;
+  confirmationNo: string;
+  status: BookingStatus;
+  source: BookingSource;
+  guest: BookingGuestSummary;
+  arrival: DateString;
+  departure: DateString;
+  nights: number;
+  units: BookingUnitRecord[];
+  extras: PriceExtraInput[];
+  discount: BookingDiscount | null;
+  /** The price as agreed when the booking was made or last changed. */
+  pricing: PriceBreakdown;
+  total: number;
+  paid: number;
+  balance: number;
+  deposit: { amount: number };
+  payments: BookingPaymentRecord[];
+  notes: string;
+  groupName: string;
+  cancellation: BookingCancellationRecord | null;
+  /** Cancellation terms of the booking's rate plan (the strictest if the units differ). */
+  terms: CancellationTerms;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingListItem {
+  id: string;
+  confirmationNo: string;
+  status: BookingStatus;
+  source: BookingSource;
+  guestId: string;
+  guestName: string;
+  guestPhone: string;
+  arrival: DateString;
+  departure: DateString;
+  nights: number;
+  unitNames: string[];
+  unitTypeNames: string[];
+  adults: number;
+  children: number;
+  total: number;
+  paid: number;
+  balance: number;
+  groupName: string;
+  createdAt: string;
+}
+
+export interface AvailabilityUnit {
+  id: string;
+  name: string;
+  maxAdults: number;
+  maxChildren: number;
+  floor: string;
+}
+
+export interface AvailabilityPlan {
+  /** Null: the unit type has no rate plan, so its base rate applies. */
+  ratePlanId: string | null;
+  name: string;
+  mealPlan: MealPlan;
+  nightly: { date: DateString; rate: number; source: RateSource | 'type' | 'custom' }[];
+  roomTotal: number;
+  extraGuestTotal: number;
+  total: number;
+  /** False when the stay is shorter than the minimum or longer than the maximum. */
+  stayOk: boolean;
+  minStay: number;
+  maxStay: number | null;
+  cancellation: CancellationTerms;
+}
+
+export interface AvailabilityType {
+  unitTypeId: string;
+  name: string;
+  category: string;
+  occupancy: number;
+  totalUnits: number;
+  freeUnits: AvailabilityUnit[];
+  plans: AvailabilityPlan[];
+}
+
+export interface AvailabilityResult {
+  arrival: DateString;
+  departure: DateString;
+  nights: number;
+  types: AvailabilityType[];
+}
+
+export interface ModifyPreview {
+  before: PriceBreakdown;
+  after: PriceBreakdown;
+  /** Positive: the guest owes more. */
+  difference: number;
+  /** New balance after the change. */
+  balanceAfter: number;
+  /** Units that are not free for the new dates (the change cannot be saved while there are any). */
+  conflicts: { unitId: string; unitName: string; reason: 'booked' | 'blocked' }[];
+}
+
+export interface BookingViewCounts {
+  today: DateString;
+  counts: Record<BookingView, number>;
+}
+
+export interface CancellationPreview extends CancellationCharge {
+  terms: CancellationTerms;
+  paid: number;
+  /** Money to give back (or keep as credit) once the penalty is taken. */
+  refundDue: number;
+  /** Owed on top of what was paid, when the penalty is more than the payments. */
+  stillOwed: number;
+}
+
+export interface ActivityRecord {
+  id: string;
+  action: string;
+  at: string;
+  actor: string;
+  changes: { field: string; from: unknown; to: unknown }[];
+}

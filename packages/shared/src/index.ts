@@ -8,3 +8,5 @@ export * from './property';
 export * from './units';
 export * from './rates';
 export * from './guests';
+export * from './pricing';
+export * from './bookings';

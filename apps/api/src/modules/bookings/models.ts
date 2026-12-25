@@ -1,0 +1,192 @@
+import mongoose, { Schema } from 'mongoose';
+import { BOOKING_SOURCES, BOOKING_STATUSES, CANCELLATION_POLICIES, EXTRA_MODES, PAYMENT_METHODS, TAX_CATEGORIES, TAX_KINDS } from '@resort/shared';
+import type { BookingSource, BookingStatus, CancellationTerms, ExtraMode, PaymentMethod, PriceBreakdown, TaxConfigFields } from '@resort/shared';
+import { tenancyPlugin } from '../../tenancy/plugin';
+
+type Id = mongoose.Types.ObjectId;
+
+export interface TaxConfigDoc extends TaxConfigFields {
+  orgId?: Id;
+  propertyId?: Id;
+  /** Stable key of a default (vat, tourism_fee, …); null for taxes added by hand. */
+  code: string | null;
+}
+
+/** The property's tax rules. The pricing engine reads the enabled ones in `order`. */
+const taxConfigSchema = new Schema<TaxConfigDoc>({
+  code: { type: String, default: null },
+  name: { type: String, required: true, trim: true, maxlength: 60 },
+  kind: { type: String, enum: TAX_KINDS, required: true },
+  value: { type: Number, required: true, min: 0 },
+  inclusive: { type: Boolean, default: false },
+  compound: { type: Boolean, default: false },
+  order: { type: Number, default: 0 },
+  appliesTo: { type: [String], enum: TAX_CATEGORIES, default: ['accommodation', 'extras'] },
+  enabled: { type: Boolean, default: true },
+});
+taxConfigSchema.plugin(tenancyPlugin, { property: 'required', softDelete: true });
+taxConfigSchema.index({ orgId: 1, propertyId: 1, order: 1 });
+export const TaxConfig = mongoose.model<TaxConfigDoc>('TaxConfig', taxConfigSchema);
+
+export interface BookingLineDoc {
+  _id: Id;
+  unitId: Id;
+  unitTypeId: Id;
+  ratePlanId: Id | null;
+  adults: number;
+  children: number;
+  customRate: number | null;
+}
+
+export interface BookingPaymentDoc {
+  _id: Id;
+  kind: 'deposit' | 'payment' | 'refund';
+  amount: number;
+  method: PaymentMethod;
+  reference: string;
+  at: Date;
+}
+
+export interface BookingDoc {
+  orgId?: Id;
+  propertyId?: Id;
+  confirmationNo: string;
+  year: number;
+  sequence: number;
+  status: BookingStatus;
+  source: BookingSource;
+  guestId: Id;
+  arrival: string;
+  departure: string;
+  nights: number;
+  units: BookingLineDoc[];
+  extras: { name: string; quantity: number; unitPrice: number; mode: ExtraMode }[];
+  discount: { type: 'percent' | 'fixed'; value: number; reason: string } | null;
+  /** The agreed price, as the engine calculated it. */
+  pricing: PriceBreakdown;
+  total: number;
+  paid: number;
+  balance: number;
+  depositAmount: number;
+  payments: BookingPaymentDoc[];
+  notes: string;
+  groupName: string;
+  adults: number;
+  children: number;
+  terms: CancellationTerms;
+  cancellation: {
+    at: Date;
+    reason: string;
+    kind: 'cancelled' | 'no_show';
+    penalty: number;
+    waived: boolean;
+    refundDue: number;
+    settlement: 'refund' | 'credit';
+  } | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const lineSchema = new Schema(
+  {
+    unitId: { type: Schema.Types.ObjectId, required: true },
+    unitTypeId: { type: Schema.Types.ObjectId, required: true },
+    ratePlanId: { type: Schema.Types.ObjectId, default: null },
+    adults: { type: Number, required: true, min: 1 },
+    children: { type: Number, default: 0, min: 0 },
+    customRate: { type: Number, default: null },
+  },
+);
+
+const bookingSchema = new Schema<BookingDoc>(
+  {
+    confirmationNo: { type: String, required: true },
+    year: { type: Number, required: true },
+    sequence: { type: Number, required: true },
+    status: { type: String, enum: BOOKING_STATUSES, default: 'confirmed' },
+    source: { type: String, enum: BOOKING_SOURCES, default: 'direct' },
+    guestId: { type: Schema.Types.ObjectId, required: true, index: true },
+    arrival: { type: String, required: true },
+    departure: { type: String, required: true },
+    nights: { type: Number, required: true, min: 1 },
+    units: { type: [lineSchema], default: [] },
+    extras: {
+      type: [new Schema({ name: String, quantity: Number, unitPrice: Number, mode: { type: String, enum: EXTRA_MODES } }, { _id: false })],
+      default: [],
+    },
+    discount: { type: new Schema({ type: String, value: Number, reason: { type: String, default: '' } }, { _id: false }), default: null },
+    pricing: { type: Schema.Types.Mixed, required: true },
+    total: { type: Number, required: true, min: 0 },
+    paid: { type: Number, default: 0, min: 0 },
+    balance: { type: Number, required: true },
+    depositAmount: { type: Number, default: 0, min: 0 },
+    payments: {
+      type: [
+        new Schema({
+          kind: { type: String, enum: ['deposit', 'payment', 'refund'], required: true },
+          amount: { type: Number, required: true },
+          method: { type: String, enum: PAYMENT_METHODS, required: true },
+          reference: { type: String, default: '' },
+          at: { type: Date, default: () => new Date() },
+        }),
+      ],
+      default: [],
+    },
+    notes: { type: String, default: '' },
+    groupName: { type: String, default: '' },
+    adults: { type: Number, default: 1 },
+    children: { type: Number, default: 0 },
+    terms: {
+      policy: { type: String, enum: CANCELLATION_POLICIES, default: 'flexible' },
+      freeUntilDays: { type: Number, default: 2 },
+      penaltyNights: { type: Number, default: 1 },
+    },
+    cancellation: { type: Schema.Types.Mixed, default: null },
+  },
+  { minimize: false },
+);
+bookingSchema.plugin(tenancyPlugin, { property: 'required' });
+bookingSchema.index({ orgId: 1, propertyId: 1, confirmationNo: 1 }, { unique: true });
+bookingSchema.index({ orgId: 1, propertyId: 1, arrival: 1 });
+bookingSchema.index({ orgId: 1, propertyId: 1, departure: 1 });
+bookingSchema.index({ orgId: 1, propertyId: 1, status: 1 });
+export const Booking = mongoose.model<BookingDoc>('Booking', bookingSchema);
+
+export interface UnitNightDoc {
+  orgId?: Id;
+  propertyId?: Id;
+  unitId: Id;
+  /** The night starting on this day. */
+  date: string;
+  bookingId: Id;
+  /** Groups the rows one request inserted, so a failed attempt can take back exactly its own rows. */
+  lockId: Id;
+}
+
+/**
+ * One row per booked unit and night. The unique index is what makes double booking impossible: two requests that
+ * want the same unit on the same night cannot both insert, whatever order they run in. Cancelled and no-show bookings
+ * give their rows back.
+ */
+const unitNightSchema = new Schema<UnitNightDoc>({
+  unitId: { type: Schema.Types.ObjectId, required: true },
+  date: { type: String, required: true },
+  bookingId: { type: Schema.Types.ObjectId, required: true, index: true },
+  lockId: { type: Schema.Types.ObjectId, required: true, index: true },
+});
+unitNightSchema.plugin(tenancyPlugin, { property: 'required' });
+unitNightSchema.index({ propertyId: 1, unitId: 1, date: 1 }, { unique: true });
+export const UnitNight = mongoose.model<UnitNightDoc>('UnitNight', unitNightSchema);
+
+export interface CounterDoc {
+  orgId?: Id;
+  propertyId?: Id;
+  key: string;
+  seq: number;
+}
+
+/** Sequence counters per property, for confirmation numbers. Incremented atomically. */
+const counterSchema = new Schema<CounterDoc>({ key: { type: String, required: true }, seq: { type: Number, default: 0 } });
+counterSchema.plugin(tenancyPlugin, { property: 'required' });
+counterSchema.index({ orgId: 1, propertyId: 1, key: 1 }, { unique: true });
+export const Counter = mongoose.model<CounterDoc>('Counter', counterSchema);

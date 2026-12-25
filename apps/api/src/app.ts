@@ -23,6 +23,7 @@ import { rateRoutes } from './modules/properties/rate-routes';
 import { organizationRoutes } from './modules/properties/org-routes';
 import { propertyRoutes } from './modules/properties/routes';
 import { guestRoutes } from './modules/guests/routes';
+import { bookingRoutes } from './modules/bookings/routes';
 import { unitRoutes } from './modules/properties/unit-routes';
 import { ConsoleMailer } from './modules/mail/mailer';
 import type { Mailer } from './modules/mail/mailer';
@@ -82,6 +83,7 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     importRoutes(scope);
     rateRoutes(scope);
     guestRoutes(scope);
+    bookingRoutes(scope);
     organizationRoutes(scope);
   });
   return app;
