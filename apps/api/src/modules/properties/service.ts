@@ -1,0 +1,156 @@
+import { Types } from 'mongoose';
+import type { FastifyInstance } from 'fastify';
+import { SETUP_STEPS } from '@resort/shared';
+import type { PropertyRecord, PropertyStats, UnitTypeRecord, UnitRecord } from '@resort/shared';
+import { requireOrgContext } from '../../tenancy/context';
+import { withDeleted } from '../../tenancy/plugin';
+import { FileDoc } from '../files/model';
+import { signFileUrl } from '../files/signing';
+import { Property } from '../identity/models';
+import type { PropertyDoc } from '../identity/models';
+import { Unit, UnitType } from './models';
+import type { UnitDoc, UnitTypeDoc } from './models';
+
+type Row<T> = T & { _id: Types.ObjectId };
+
+export const slugify = (name: string): string =>
+  name
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/[^a-z0-9-]/gi, '')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+    .slice(0, 36) || 'property';
+
+/** A short code for confirmation numbers, e.g. "Saadiyat Beach Villas" → SBV. */
+export function codeFrom(name: string): string {
+  const letters = name
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+  return (letters.length >= 2 ? letters : name.replace(/[^A-Za-z0-9]/g, '').toUpperCase()).slice(0, 3).padEnd(2, 'X');
+}
+
+/** Picks a slug and code no other property of the organization uses (including archived ones). */
+export async function uniqueIdentity(name: string): Promise<{ slug: string; code: string }> {
+  const taken = await withDeleted(Property.find({}).select('slug code').lean());
+  const slugs = new Set(taken.map((r) => r.slug));
+  const codes = new Set(taken.map((r) => r.code));
+  const base = slugify(name);
+  let slug = base;
+  for (let i = 2; slugs.has(slug); i++) slug = `${base}-${i}`;
+  const prefix = codeFrom(name);
+  let code = prefix;
+  for (let i = 2; codes.has(code); i++) code = `${prefix.slice(0, 4)}${i}`.slice(0, 5);
+  return { slug, code };
+}
+
+export async function toPropertyRecord(
+  app: FastifyInstance,
+  doc: Row<PropertyDoc>,
+  counts?: { unitTypes: number; units: number },
+): Promise<PropertyRecord> {
+  const ids = (doc.photoIds ?? []).map(String);
+  // Photos that were deleted from the file store simply drop out.
+  const files = ids.length
+    ? await FileDoc.find({ _id: { $in: ids.map((id) => new Types.ObjectId(id)) } }).select('_id').lean()
+    : [];
+  const alive = new Set(files.map((f) => String(f._id)));
+  const photos = ids
+    .filter((id) => alive.has(id))
+    .map((id, index) => ({ id, url: signFileUrl(app, id).url, isCover: index === 0 }));
+  return {
+    id: String(doc._id),
+    slug: doc.slug,
+    code: doc.code ?? '',
+    name: doc.name,
+    type: doc.type ?? 'resort',
+    status: doc.status ?? 'active',
+    setupStep: doc.setupStep ?? SETUP_STEPS[0],
+    address: {
+      line1: doc.address?.line1 ?? '',
+      line2: doc.address?.line2 ?? '',
+      city: doc.address?.city ?? '',
+      emirate: doc.address?.emirate ?? 'abu_dhabi',
+    },
+    location: doc.location ?? '',
+    geo: doc.geo ? { lat: doc.geo.lat, lng: doc.geo.lng } : null,
+    contact: { phone: doc.contact?.phone ?? '', email: doc.contact?.email ?? '', website: doc.contact?.website ?? '' },
+    checkInTime: doc.checkInTime ?? '14:00',
+    checkOutTime: doc.checkOutTime ?? '11:00',
+    timezone: doc.timezone ?? 'Asia/Dubai',
+    currency: doc.currency ?? 'AED',
+    taxProfile: {
+      vatRegistered: doc.taxProfile?.vatRegistered ?? false,
+      trn: doc.taxProfile?.trn ?? '',
+      notes: doc.taxProfile?.notes ?? '',
+    },
+    invoiceSettings: {
+      legalName: doc.invoiceSettings?.legalName ?? '',
+      prefix: doc.invoiceSettings?.prefix ?? '',
+      footerNote: doc.invoiceSettings?.footerNote ?? '',
+      paymentTermsDays: doc.invoiceSettings?.paymentTermsDays ?? 0,
+    },
+    photos,
+    coverUrl: photos[0]?.url ?? null,
+    unitTypeCount: counts?.unitTypes ?? 0,
+    unitCount: counts?.units ?? 0,
+  };
+}
+
+export const toUnitTypeRecord = (doc: Row<UnitTypeDoc>, unitCount: number): UnitTypeRecord => ({
+  id: String(doc._id),
+  propertyId: String(doc.propertyId),
+  name: doc.name,
+  category: doc.category,
+  defaultOccupancy: doc.defaultOccupancy,
+  baseRate: doc.baseRate,
+  description: doc.description ?? '',
+  unitCount,
+});
+
+export const toUnitRecord = (doc: Row<UnitDoc>): UnitRecord => ({
+  id: String(doc._id),
+  propertyId: String(doc.propertyId),
+  unitTypeId: String(doc.unitTypeId),
+  name: doc.name,
+  status: doc.status,
+});
+
+/** How many unit types and units each of the given properties has (tenant-scoped aggregation). */
+export async function countsByProperty(propertyIds: Types.ObjectId[]): Promise<Map<string, { unitTypes: number; units: number }>> {
+  const match = { propertyId: { $in: propertyIds } };
+  const [types, units] = await Promise.all([
+    UnitType.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: match }, { $group: { _id: '$propertyId', n: { $sum: 1 } } }]),
+    Unit.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: match }, { $group: { _id: '$propertyId', n: { $sum: 1 } } }]),
+  ]);
+  const out = new Map<string, { unitTypes: number; units: number }>();
+  for (const id of propertyIds) out.set(String(id), { unitTypes: 0, units: 0 });
+  for (const t of types) out.get(String(t._id))!.unitTypes = t.n;
+  for (const u of units) out.get(String(u._id))!.units = u.n;
+  return out;
+}
+
+/**
+ * Today's numbers per property. Bookings arrive in a later step, so everything derived from them is zero
+ * and `hasBookings` is false: the web shows an empty state instead of presenting zeros as results.
+ * Money is `null` for callers without financial access.
+ */
+export async function propertyStats(propertyIds: Types.ObjectId[], canSeeMoney: boolean): Promise<PropertyStats[]> {
+  requireOrgContext();
+  const counts = await countsByProperty(propertyIds);
+  return propertyIds.map((id) => ({
+    propertyId: String(id),
+    units: counts.get(String(id))?.units ?? 0,
+    occupiedUnits: 0,
+    occupancyRate: 0,
+    arrivalsToday: 0,
+    departuresToday: 0,
+    inHouse: 0,
+    revenueMonth: canSeeMoney ? 0 : null,
+    outstanding: canSeeMoney ? 0 : null,
+    hasBookings: false,
+  }));
+}

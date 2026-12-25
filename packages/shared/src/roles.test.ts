@@ -54,3 +54,14 @@ describe('granting roles', () => {
     expect(highestRole(['viewer', 'accountant'])).toBe('accountant');
   });
 });
+
+describe('property permissions', () => {
+  it('lets everyone view properties but only owners and managers create or edit them', async () => {
+    const { ROLES, roleHasPermission } = await import('./roles');
+    for (const role of ROLES) expect(roleHasPermission(role, 'properties.view')).toBe(true);
+    for (const role of ROLES.filter((r) => r !== 'owner' && r !== 'general-manager')) {
+      expect(roleHasPermission(role, 'properties.manage')).toBe(false);
+    }
+    expect(roleHasPermission('general-manager', 'properties.manage')).toBe(true);
+  });
+});

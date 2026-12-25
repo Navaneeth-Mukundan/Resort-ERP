@@ -11,6 +11,9 @@ export const PERMISSIONS = [
   'guests.view',
   'guests.manage',
   'guests.idDocuments.view',
+  // Properties
+  'properties.view',
+  'properties.manage',
   // Units, rates, housekeeping
   'units.view',
   'units.manage',

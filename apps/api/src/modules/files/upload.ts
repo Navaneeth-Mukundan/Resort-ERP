@@ -38,6 +38,8 @@ export interface UploadOptions {
   mimeTypes?: readonly string[];
   /** Skip the property field and store the file org-wide (the caller has decided this is allowed). */
   orgWide?: boolean;
+  /** Store against this property (already authorised by the route), instead of reading a form field. */
+  propertyId?: string;
   auditAction?: string;
 }
 
@@ -58,7 +60,9 @@ export async function receiveUpload(app: FastifyInstance, request: FastifyReques
   }
 
   let propertyId: Types.ObjectId | null = null;
-  if (!options.orgWide) {
+  if (options.propertyId) {
+    propertyId = new Types.ObjectId(options.propertyId);
+  } else if (!options.orgWide) {
     const field = part.fields.propertyId;
     const raw = field && !Array.isArray(field) && 'value' in field ? String(field.value) : '';
     if (raw) {

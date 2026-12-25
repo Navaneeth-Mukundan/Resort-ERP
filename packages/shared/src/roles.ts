@@ -19,6 +19,7 @@ export function isRole(value: string): value is Role {
 const view = (...keys: Permission[]) => keys;
 
 const viewerKeys = view(
+  'properties.view',
   'bookings.view',
   'guests.view',
   'units.view',
@@ -59,6 +60,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'files.upload',
   ],
   hr: [
+    'properties.view',
     'employees.view',
     'employees.manage',
     'payroll.view',
@@ -68,7 +70,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'files.view',
     'files.upload',
   ],
-  housekeeping: ['units.view', 'housekeeping.view', 'housekeeping.manage', 'bookings.view'],
+  housekeeping: ['properties.view', 'units.view', 'housekeeping.view', 'housekeeping.manage', 'bookings.view'],
   viewer: viewerKeys,
 };
 

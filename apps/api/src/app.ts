@@ -18,6 +18,9 @@ import { fileRoutes } from './modules/files/routes';
 import { LocalDiskStorage } from './modules/files/local-storage';
 import type { FileStorage } from './modules/files/storage';
 import { healthRoutes } from './modules/health/routes';
+import { organizationRoutes } from './modules/properties/org-routes';
+import { propertyRoutes } from './modules/properties/routes';
+import { unitRoutes } from './modules/properties/unit-routes';
 import { ConsoleMailer } from './modules/mail/mailer';
 import type { Mailer } from './modules/mail/mailer';
 
@@ -71,6 +74,9 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     inviteRoutes(scope);
     auditRoutes(scope);
     fileRoutes(scope);
+    propertyRoutes(scope);
+    unitRoutes(scope);
+    organizationRoutes(scope);
   });
   return app;
 }

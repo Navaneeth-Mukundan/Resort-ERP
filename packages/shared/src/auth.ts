@@ -73,6 +73,10 @@ export interface SessionProperty {
   id: string;
   slug: string;
   name: string;
+  /** City or area, for the switcher and picker. */
+  location: string;
+  /** Only `active` properties are switchable; drafts are finished from /properties. */
+  status: 'draft' | 'active' | 'archived';
 }
 
 /** What `/auth/login`, `/auth/refresh` and `GET /me` tell the web app. */

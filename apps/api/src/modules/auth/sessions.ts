@@ -117,6 +117,6 @@ export async function buildSessionInfo(app: FastifyInstance, userId: string, org
     org: { id: String(org._id), name: org.name },
     role: highestRole(roles),
     permissions: [...permissionsForRoles(roles)],
-    properties: properties.map((p) => ({ id: String(p._id), slug: p.slug, name: p.name })),
+    properties: properties.map((p) => ({ id: String(p._id), slug: p.slug, name: p.name, location: p.location ?? '', status: p.status ?? 'active' })),
   };
 }

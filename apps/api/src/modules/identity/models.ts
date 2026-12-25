@@ -1,5 +1,14 @@
 import mongoose, { Schema } from 'mongoose';
-import { DENSITIES, LOCALES, ROLES, THEMES } from '@resort/shared';
+import {
+  DENSITIES,
+  EMIRATES,
+  LOCALES,
+  PROPERTY_STATUSES,
+  PROPERTY_TYPES,
+  ROLES,
+  SETUP_STEPS,
+  THEMES,
+} from '@resort/shared';
 import type { Role } from '@resort/shared';
 import { tenancyPlugin } from '../../tenancy/plugin';
 
@@ -45,6 +54,11 @@ const organizationSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    legalName: { type: String, default: '', trim: true },
+    trn: { type: String, default: '', trim: true },
+    address: { type: String, default: '', trim: true },
+    currency: { type: String, default: 'AED' },
+    timezone: { type: String, default: 'Asia/Dubai' },
   },
   { timestamps: true },
 );
@@ -72,21 +86,64 @@ export interface PropertyDoc {
   orgId?: mongoose.Types.ObjectId;
   name: string;
   slug: string;
+  code: string;
+  type: (typeof PROPERTY_TYPES)[number];
+  status: (typeof PROPERTY_STATUSES)[number];
+  /** Where the add-property wizard stopped, so the owner can leave and come back. */
+  setupStep: (typeof SETUP_STEPS)[number];
+  address: { line1: string; line2: string; city: string; emirate: (typeof EMIRATES)[number] };
+  /** Short place name for cards and the switcher. */
   location: string;
+  geo: { lat: number; lng: number } | null;
+  contact: { phone: string; email: string; website: string };
+  checkInTime: string;
+  checkOutTime: string;
   timezone: string;
   currency: string;
+  taxProfile: { vatRegistered: boolean; trn: string; notes: string };
+  invoiceSettings: { legalName: string; prefix: string; footerNote: string; paymentTermsDays: number };
+  /** File ids, in display order; the first is the cover. */
+  photoIds: mongoose.Types.ObjectId[];
 }
 
-/** A hotel, resort or villa group site. The full settings arrive with the property step. */
+/** A hotel, resort or villa compound. Rows created before step 6 lack the newer fields, which default on read. */
+const text = (extra: Record<string, unknown> = {}) => ({ type: String, default: '', trim: true, ...extra });
 const propertySchema = new Schema<PropertyDoc>({
   name: { type: String, required: true, trim: true },
   slug: { type: String, required: true, lowercase: true, trim: true },
-  location: { type: String, default: '', trim: true },
+  code: { type: String, required: true, uppercase: true, trim: true },
+  type: { type: String, enum: PROPERTY_TYPES, default: 'resort' },
+  status: { type: String, enum: PROPERTY_STATUSES, default: 'active' },
+  setupStep: { type: String, enum: SETUP_STEPS, default: 'details' },
+  address: {
+    line1: text(),
+    line2: text(),
+    city: text(),
+    emirate: { type: String, enum: EMIRATES, default: 'abu_dhabi' },
+  },
+  location: text(),
+  geo: { type: new Schema({ lat: Number, lng: Number }, { _id: false }), default: null },
+  contact: { phone: text(), email: text({ lowercase: true }), website: text() },
+  checkInTime: { type: String, default: '14:00' },
+  checkOutTime: { type: String, default: '11:00' },
   timezone: { type: String, default: 'Asia/Dubai' },
   currency: { type: String, default: 'AED' },
+  taxProfile: {
+    vatRegistered: { type: Boolean, default: false },
+    trn: text(),
+    notes: text(),
+  },
+  invoiceSettings: {
+    legalName: text(),
+    prefix: text({ uppercase: true }),
+    footerNote: text(),
+    paymentTermsDays: { type: Number, default: 0 },
+  },
+  photoIds: { type: [Schema.Types.ObjectId], default: [] },
 });
 propertySchema.plugin(tenancyPlugin, { softDelete: true });
 propertySchema.index({ orgId: 1, slug: 1 }, { unique: true });
+propertySchema.index({ orgId: 1, code: 1 }, { unique: true });
 export const Property = mongoose.model<PropertyDoc>('Property', propertySchema);
 
 export interface InviteDoc {

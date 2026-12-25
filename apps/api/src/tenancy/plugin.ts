@@ -34,6 +34,11 @@ const ESCAPING_STAGES = ['$lookup', '$graphLookup', '$unionWith', '$out', '$merg
 const SHOW_DELETED = Symbol('showDeleted');
 
 /** Include soft-deleted rows in a query (they are hidden by default). */
+/** Soft-deletes a document of a model registered with `softDelete: true`. */
+export function softDeleteDoc(doc: object): Promise<unknown> {
+  return (doc as unknown as { softDelete(): Promise<unknown> }).softDelete();
+}
+
 export function withDeleted<Q extends object>(query: Q): Q {
   (query as unknown as Record<symbol, boolean>)[SHOW_DELETED] = true;
   return query;
