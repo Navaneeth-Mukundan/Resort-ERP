@@ -8,6 +8,8 @@ import { chartColors } from '@/lib/theme/tokens';
 export interface DonutDatum {
   name: string;
   value: number;
+  /** CSS color (token variable). Falls back to the chart palette by index. */
+  color?: string;
 }
 
 export interface DonutChartProps {
@@ -31,8 +33,8 @@ export function DonutChart({ data, center }: DonutChartProps) {
               nameKey="name"
               innerRadius="68%"
               outerRadius="100%"
-              paddingAngle={4}
-              cornerRadius={11}
+              paddingAngle={2}
+              cornerRadius={4}
               stroke="none"
               startAngle={90}
               endAngle={-270}
@@ -40,7 +42,7 @@ export function DonutChart({ data, center }: DonutChartProps) {
               animationDuration={300}
             >
               {data.map((d, i) => (
-                <Cell key={d.name} fill={chartColors[i % chartColors.length]} />
+                <Cell key={d.name} fill={d.color ?? chartColors[i % chartColors.length]} />
               ))}
             </Pie>
           </PieChart>
@@ -57,7 +59,7 @@ export function DonutChart({ data, center }: DonutChartProps) {
             <span
               aria-hidden
               className="size-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: chartColors[i % chartColors.length] }}
+              style={{ backgroundColor: d.color ?? chartColors[i % chartColors.length] }}
             />
             <span className="truncate">{d.name}</span>
             <span className="ms-auto tabular-nums text-ink">{Math.round((d.value / total) * 100)}%</span>
