@@ -20,7 +20,10 @@ export function registerErrorHandling(app: FastifyInstance): void {
   });
 
   app.setErrorHandler((error: FastifyError | Error, request, reply) => {
-    const send = (e: AppError) => reply.status(e.statusCode).send(e.toBody());
+    const send = (e: AppError) => {
+      if (e.retryAfterSeconds !== undefined) void reply.header('retry-after', String(e.retryAfterSeconds));
+      return reply.status(e.statusCode).send(e.toBody());
+    };
 
     if (error instanceof AppError) return send(error);
     if (error instanceof ZodError) {
@@ -51,7 +54,10 @@ export function registerErrorHandling(app: FastifyInstance): void {
       return send(new AppError('payload_too_large', 'The upload is too large'));
     }
     if (status === 415) return send(new AppError('unsupported_media_type', 'Unsupported content type'));
-    if (status === 429) return send(new AppError('rate_limited', 'Too many requests, try again shortly'));
+    if (status === 429) {
+      const wait = Number(reply.getHeader('retry-after'));
+      return send(new AppError('rate_limited', 'Too many requests, try again shortly', undefined, Number.isFinite(wait) ? wait : undefined));
+    }
     if (status >= 400 && status < 500) {
       return send(new AppError('validation_failed', 'The request could not be understood'));
     }

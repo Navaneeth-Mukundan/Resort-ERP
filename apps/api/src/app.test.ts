@@ -115,7 +115,7 @@ describe('permissions are enforced', () => {
   it('refuses to boot when a route declares no permission', () => {
     const app = Fastify();
     registerSecurity(app, createTokens(TEST_SECRET));
-    expect(() => app.get('/open-by-accident', async () => 'oops')).toThrow(/must declare config.permission or config.public/);
+    expect(() => app.get('/open-by-accident', async () => 'oops')).toThrow(/must declare config.permission, config.public or config.self/);
   });
 
   it('builds the real app only with a strong secret', () => {

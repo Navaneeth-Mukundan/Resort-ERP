@@ -43,3 +43,14 @@ describe('list query contract', () => {
     expect(() => listQuerySchema.parse({ page: '0' })).toThrow();
   });
 });
+
+describe('granting roles', () => {
+  it('only lets people hand out what they hold', async () => {
+    const { canGrantRole, highestRole } = await import('./roles');
+    expect(canGrantRole(['owner'], 'owner')).toBe(true);
+    expect(canGrantRole(['general-manager'], 'owner')).toBe(false);
+    expect(canGrantRole(['general-manager'], 'front-office')).toBe(true);
+    expect(canGrantRole(['front-office'], 'accountant')).toBe(false);
+    expect(highestRole(['viewer', 'accountant'])).toBe('accountant');
+  });
+});

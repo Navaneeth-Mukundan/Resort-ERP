@@ -81,3 +81,19 @@ export function roleHasPermission(role: Role, permission: Permission): boolean {
 export function permissionsForRoles(roles: readonly Role[]): Set<Permission> {
   return new Set(roles.flatMap((r) => ROLE_PERMISSIONS[r]));
 }
+
+/** Display order: the first match wins when someone holds several roles. */
+export const ROLE_RANK: readonly Role[] = ROLES;
+
+export function highestRole(roles: readonly Role[]): Role {
+  return ROLE_RANK.find((r) => roles.includes(r)) ?? 'viewer';
+}
+
+/**
+ * Whether someone holding `held` may hand out `role`: they may only grant what they hold themselves,
+ * so a manager can never create an owner.
+ */
+export function canGrantRole(held: readonly Role[], role: Role): boolean {
+  const mine = permissionsForRoles(held);
+  return ROLE_PERMISSIONS[role].every((p) => mine.has(p));
+}

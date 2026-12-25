@@ -14,6 +14,8 @@ declare module 'fastify' {
     permission?: Permission;
     /** Route that needs no sign-in (health, signed file links). Must be said out loud. */
     public?: boolean;
+    /** Needs a valid session but no permission key: the caller's own profile and password. */
+    self?: boolean;
     /** Name of the route param holding the property id. Defaults to `propertyId`. */
     propertyParam?: string;
   }
@@ -58,9 +60,9 @@ async function loadAuth(tokens: Tokens, request: FastifyRequest): Promise<AuthCo
 export function registerSecurity(app: FastifyInstance, tokens: Tokens): void {
   app.addHook('onRoute', (route) => {
     if (route.method === 'OPTIONS' || route.url === '*') return; // CORS preflight and the 404 catch-all
-    const config = (route.config ?? {}) as { permission?: Permission; public?: boolean };
-    if (!config.permission && !config.public) {
-      throw new Error(`Route ${String(route.method)} ${route.url} must declare config.permission or config.public`);
+    const config = (route.config ?? {}) as { permission?: Permission; public?: boolean; self?: boolean };
+    if (!config.permission && !config.public && !config.self) {
+      throw new Error(`Route ${String(route.method)} ${route.url} must declare config.permission, config.public or config.self`);
     }
   });
 
@@ -74,8 +76,14 @@ export function registerSecurity(app: FastifyInstance, tokens: Tokens): void {
   app.addHook('preHandler', (request, _reply, done) => {
     const config = request.routeOptions.config;
     const auth = request.auth;
-    if (!config || config.public || !config.permission) return done();
+    if (!config || config.public) return done();
     if (!auth) return done(unauthenticated());
+    if (config.self && !config.permission) {
+      // Own-account routes: a context that sees no property data unless the handler deliberately elevates.
+      tenantStorage.run({ orgId: auth.orgId, userId: auth.userId, allowedPropertyIds: [], system: false }, done);
+      return;
+    }
+    if (!config.permission) return done(); // the 404 catch-all: boot-time checks guarantee real routes never get here
 
     const params = (request.params ?? {}) as Record<string, string | undefined>;
     const propertyId = params[config.propertyParam ?? 'propertyId'];
