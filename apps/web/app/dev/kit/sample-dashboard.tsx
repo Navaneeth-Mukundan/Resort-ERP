@@ -35,6 +35,7 @@ import {
   StatCard,
   StatusBadge,
   Tooltip,
+  UnitStatusStrip,
   presetRange,
   ChartCard,
 } from '@/components/kit';
@@ -42,7 +43,7 @@ import type { DataTableColumn, DateRange } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { occupancyByType, revenueBars, sampleBookings, samplePayments, sourceMix } from './sample-data';
+import { occupancyByType, revenueBars, sampleBookings, samplePayments, sourceMix, unitsNow } from './sample-data';
 import type { SampleBooking, SamplePayment } from './sample-data';
 
 const railItems = [
@@ -62,7 +63,7 @@ function MockRail() {
       <ul className="flex flex-col items-center gap-2">
         {railItems.map(({ label, icon: Icon, active }) => (
           <li key={label} className="relative">
-            {active ? <span aria-hidden className="absolute -start-4 top-2 h-6 w-0.75 rounded-full bg-accent" /> : null}
+            {active ? <span aria-hidden className="absolute -start-3 top-2 h-6 w-0.75 rounded-full bg-accent" /> : null}
             <Tooltip content={label} side="end">
               <button
                 type="button"
@@ -181,7 +182,7 @@ export function SampleDashboard() {
               label="Revenue this month"
               value="AED 702,000"
               delta={12.4}
-              progress={{ value: 78, label: 'Progress to monthly target' }}
+              progress={{ value: 78, label: '78% of monthly target' }}
               subStats={[{ label: 'ADR', value: 'AED 1,140' }, { label: 'RevPAR', value: 'AED 935' }]}
             />
             <StatCard
@@ -189,7 +190,7 @@ export function SampleDashboard() {
               label="Occupancy today"
               value="82%"
               delta={4.2}
-              progress={{ value: 82, label: 'Occupancy' }}
+              progress={{ value: 82, label: '23 of 28 units occupied' }}
               subStats={[{ label: 'Arrivals', value: '14' }, { label: 'Departures', value: '9' }]}
             />
             <StatCard
@@ -198,6 +199,7 @@ export function SampleDashboard() {
               value="AED 38,400"
               delta={-6.3}
               deltaLabel="vs last month"
+              goodWhen="down"
               subStats={[{ label: 'Unpaid at departure', value: '5' }, { label: 'Overdue', value: '2' }]}
             />
 
@@ -244,7 +246,7 @@ export function SampleDashboard() {
                 })}
               </ul>
             </Card>
-            <Card className="lg:col-span-6">
+            <Card className="flex flex-col lg:col-span-6">
               <div className="mb-4 flex items-center justify-between">
                 <CardTitle>Occupancy by unit type</CardTitle>
                 <Button variant="ghost" size="sm">Details</Button>
@@ -260,6 +262,10 @@ export function SampleDashboard() {
                   </li>
                 ))}
               </ul>
+              <div className="mt-auto pt-6">
+                <h3 className="mb-3 text-h2 text-ink">Units now</h3>
+                <UnitStatusStrip items={[...unitsNow]} />
+              </div>
             </Card>
 
             <div className="lg:col-span-12">

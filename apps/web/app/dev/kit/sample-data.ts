@@ -1,4 +1,6 @@
-import type { BookingSource, BookingStatus } from '@/components/kit';
+import type { BookingStatus } from '@/components/kit';
+import { sourceMeta } from '@/lib/theme/sources';
+import type { BookingSource } from '@/lib/theme/sources';
 
 export interface SampleBooking {
   id: string;
@@ -36,14 +38,21 @@ export const revenueBars = [
   { label: 'Dec', value: 702 },
 ];
 
-export const sourceMix = [
-  { name: 'Direct', value: 38 },
-  { name: 'Booking.com', value: 24 },
-  { name: 'Website', value: 17 },
-  { name: 'MakeMyTrip', value: 11 },
-  { name: 'Walk-in', value: 6 },
-  { name: 'Phone', value: 4 },
+const mix: [BookingSource, number][] = [
+  ['direct', 38],
+  ['booking-com', 24],
+  ['website', 17],
+  ['makemytrip', 11],
+  ['walk-in', 6],
+  ['phone', 4],
 ];
+
+/** Booking-source mix; names and colors come from the shared source map. */
+export const sourceMix = mix.map(([source, value]) => ({
+  name: sourceMeta[source].label,
+  value,
+  color: sourceMeta[source].color,
+}));
 
 export interface SamplePayment {
   id: string;
@@ -67,4 +76,11 @@ export const occupancyByType = [
   { id: 'o2', name: 'Deluxe rooms', detail: '10 of 12 units', value: 86, tone: 'lavender' },
   { id: 'o3', name: 'Suites', detail: '4 of 6 units', value: 72, tone: 'coral' },
   { id: 'o4', name: 'Apartments', detail: '2 of 4 units', value: 58, tone: 'mint' },
+] as const;
+
+export const unitsNow = [
+  { status: 'occupied', label: 'Occupied', count: 23 },
+  { status: 'vacant-clean', label: 'Vacant clean', count: 3 },
+  { status: 'vacant-dirty', label: 'Vacant dirty', count: 1 },
+  { status: 'out-of-order', label: 'Out of order', count: 1 },
 ] as const;
