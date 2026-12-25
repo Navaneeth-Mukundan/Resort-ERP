@@ -92,6 +92,7 @@ All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, d
 | `POST /bookings/:id/duplicate` | `bookings.create` | Copies a booking to new dates, re-priced and re-checked |
 | `POST /bookings/:id/payments` | `payments.record` | Deposit or payment. A cancelled or no-show booking accepts payments up to its open fee |
 | `POST /bookings/:id/write-off` | `payments.refund` | `{ reason }` gives up the unpaid fee of a cancelled or no-show booking; logged |
+| `GET /properties/:id/calendar?from=YYYY-MM-DD&days=1..62` | `bookings.view` | Tape chart data: units grouped by unit type (natural order), one bar per unit stay with its own dates, status and source, and out-of-order blocks. Moves and resizes use `preview-change` and `PATCH /bookings/:id` |
 
 **Double booking.** Every booked night of a unit is one `UnitNight` row with a unique index on (property, unit, date). A booking inserts all its rows tagged with a lock id; if any insert hits the index, only the rows of that attempt are removed and the request returns 409. Unit blocks are checked before and after locking, and creating a block over booked nights is refused, so order of arrival does not matter.
 
