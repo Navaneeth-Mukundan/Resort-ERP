@@ -10,11 +10,25 @@ const schema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   APP_URL: z.string().url().default('http://localhost:3000'),
   API_URL: z.string().url().default('http://localhost:4000'),
-  // Required from step 4 onward; optional while the API is only a health check.
   MONGODB_URI: optionalString,
   REDIS_URL: optionalString,
+  /** HS256 signing key for access tokens and signed file links. At least 32 characters. */
   JWT_SECRET: optionalString,
   COOKIE_SECRET: optionalString,
+  /** Local disk root for uploads (the S3 adapter replaces this later). */
+  UPLOAD_DIR: z.string().min(1).default('./uploads'),
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
+  FILE_URL_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
+  // S3 settings are read by the S3 adapter once it exists.
+  S3_ENDPOINT: optionalString,
+  S3_REGION: optionalString,
+  S3_BUCKET: optionalString,
+  S3_ACCESS_KEY_ID: optionalString,
+  S3_SECRET_ACCESS_KEY: optionalString,
+  /** `console` logs mail instead of sending it. `resend` is not built yet and falls back to console. */
+  MAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
+  MAIL_API_KEY: optionalString,
+  MAIL_FROM: z.string().default('Resort OS <no-reply@localhost>'),
 });
 
 export type Env = z.infer<typeof schema>;

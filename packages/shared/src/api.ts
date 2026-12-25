@@ -66,7 +66,7 @@ export const listQuerySchema = z.object({
 export type ListQuery = z.infer<typeof listQuerySchema>;
 
 export interface HealthStatus {
-  status: 'ok' | 'degraded';
+  status: 'ok';
   product: string;
   db: { ok: boolean; latencyMs?: number };
 }
