@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { RatePlansPage } from '@/components/rates/rate-plans-page';
 
 export default function Page() {
-  return <PlaceholderPage slug="rates" />;
+  return <RatePlansPage />;
 }
