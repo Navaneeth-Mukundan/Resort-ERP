@@ -69,7 +69,7 @@ export function Toaster() {
           <div
             key={t.id}
             role="status"
-            className="pointer-events-auto flex w-full animate-fade-up items-start gap-3 rounded-md bg-surface p-4 shadow-overlay"
+            className="pointer-events-auto flex w-full animate-fade-up items-start gap-3 rounded-panel bg-surface-2 p-4 shadow-overlay"
           >
             <Icon className={cn('mt-0.5 size-5 shrink-0', className)} aria-hidden />
             <div className="min-w-0 flex-1">
@@ -93,7 +93,7 @@ export function Toaster() {
               type="button"
               aria-label="Dismiss"
               onClick={() => dismissToast(t.id)}
-              className="rounded-sm p-1 text-faint transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
+              className="rounded-full p-1.5 text-faint transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
             >
               <X className="size-4" aria-hidden />
             </button>

@@ -7,7 +7,7 @@ export interface SparklineProps {
   label?: string;
 }
 
-/** Tiny dependency-free trend line drawn with currentColor-free token strokes. */
+/** Tiny dependency-free trend line in token colors. */
 export function Sparkline({ data, className, label }: SparklineProps) {
   if (data.length < 2) return null;
   const w = 96;
@@ -22,7 +22,6 @@ export function Sparkline({ data, className, label }: SparklineProps) {
     return [x, y] as const;
   });
   const line = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  const area = `${line} L${pts.at(-1)![0].toFixed(1)},${h} L${pts[0]![0].toFixed(1)},${h} Z`;
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
@@ -31,8 +30,7 @@ export function Sparkline({ data, className, label }: SparklineProps) {
       aria-hidden={label ? undefined : true}
       className={cn('h-8 w-20 shrink-0 overflow-visible', className)}
     >
-      <path d={area} className="fill-primary-soft" />
-      <path d={line} fill="none" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="stroke-primary" />
+      <path d={line} fill="none" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="stroke-accent" />
     </svg>
   );
 }

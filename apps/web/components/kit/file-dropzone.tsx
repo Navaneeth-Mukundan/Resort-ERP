@@ -43,12 +43,12 @@ export function FileDropzone({
       onDragLeave={() => setOver(false)}
       onDrop={handleDrop}
       className={cn(
-        'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-strong bg-surface-2 px-6 py-8 text-center transition-colors duration-fast ease-standard hover:border-primary hover:bg-primary-soft',
-        over && 'border-primary bg-primary-soft',
+        'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-panel border border-dashed border-strong bg-surface-2 px-6 py-8 text-center transition-colors duration-fast ease-standard hover:border-accent hover:bg-surface-3',
+        over && 'border-accent bg-surface-3',
         className,
       )}
     >
-      <FileUp className="size-6 text-primary" aria-hidden />
+      <FileUp className="size-6 text-ink" aria-hidden />
       <span className="text-body-strong text-ink">{label}</span>
       {hint ? <span className="text-caption text-faint">{hint}</span> : null}
       <input

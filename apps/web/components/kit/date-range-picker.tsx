@@ -65,8 +65,8 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="secondary" className={cn('tabular-nums', className)}>
-          <CalendarDays className="size-4 text-muted" aria-hidden />
+        <Button variant={open ? 'accent' : 'secondary'} className={cn('tabular-nums', className)}>
+          <CalendarDays className="size-4" aria-hidden />
           {active ? active.label : `${value.from} → ${value.to}`}
         </Button>
       </PopoverTrigger>
@@ -76,7 +76,7 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
             <Button
               key={p.id}
               size="sm"
-              variant={active?.id === p.id ? 'primary' : 'secondary'}
+              variant={active?.id === p.id ? 'accent' : 'secondary'}
               onClick={() => {
                 onChange(presetRange(p.id));
                 setOpen(false);
@@ -87,7 +87,7 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
           ))}
         </div>
         <div className="space-y-2 border-t border-default pt-4">
-          <p className="text-overline uppercase text-faint">Custom</p>
+          <p className="text-caption text-faint">Custom range</p>
           <div className="grid grid-cols-2 gap-2">
             <Input
               type="date"

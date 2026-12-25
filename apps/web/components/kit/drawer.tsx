@@ -23,13 +23,13 @@ export function Drawer({ open, onOpenChange, title, description, children, foote
         <DialogPrimitive.Overlay className="fixed inset-0 z-overlay animate-fade-in bg-scrim" />
         <DialogPrimitive.Content
           className={cn(
-            'fixed inset-y-0 end-0 z-modal flex w-full max-w-md animate-slide-in-end flex-col bg-surface shadow-overlay',
+            'fixed inset-y-3 end-3 z-modal flex w-full max-w-md animate-slide-in-end flex-col overflow-hidden rounded-card bg-surface shadow-overlay',
             className,
           )}
         >
           <header className="flex items-start justify-between gap-4 border-b border-default p-6">
             <div>
-              <DialogPrimitive.Title className="text-h2 text-ink">{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="text-h1 text-ink">{title}</DialogPrimitive.Title>
               {description ? (
                 <DialogPrimitive.Description className="mt-1 text-small text-muted">
                   {description}
@@ -40,7 +40,7 @@ export function Drawer({ open, onOpenChange, title, description, children, foote
             </div>
             <DialogPrimitive.Close
               aria-label="Close"
-              className="rounded-sm p-1.5 text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
+              className="rounded-full p-2 text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
             >
               <X className="size-4" aria-hidden />
             </DialogPrimitive.Close>

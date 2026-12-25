@@ -21,7 +21,7 @@ export function Timeline({ entries, className }: { entries: TimelineEntry[]; cla
           ) : null}
           <span
             aria-hidden
-            className="absolute start-0 top-1 size-4 rounded-full border-2 border-primary bg-surface"
+            className="absolute start-0 top-1 size-4 rounded-full border-2 border-accent bg-surface"
           />
           <p className="text-small text-ink">{e.title}</p>
           {e.detail ? <p className="text-small text-muted">{e.detail}</p> : null}

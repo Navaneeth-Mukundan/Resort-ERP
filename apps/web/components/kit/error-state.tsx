@@ -21,10 +21,10 @@ export function ErrorState({
   const Icon = variant === 'forbidden' ? Lock : AlertTriangle;
   return (
     <div role="alert" className={cn('flex flex-col items-center gap-3 px-6 py-12 text-center', className)}>
-      <span className="flex size-14 items-center justify-center rounded-full bg-danger-soft text-danger">
+      <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-danger">
         <Icon className="size-6" aria-hidden />
       </span>
-      <p className="text-h3 text-ink">{title}</p>
+      <p className="text-h2 text-ink">{title}</p>
       {description ? <p className="max-w-md text-small text-muted">{description}</p> : null}
       {action}
     </div>

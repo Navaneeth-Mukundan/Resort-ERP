@@ -6,18 +6,19 @@ export interface EmptyStateProps {
   icon: LucideIcon;
   /** One line. */
   title: string;
+  /** One pill button. */
   action?: ReactNode;
   className?: string;
 }
 
-/** Friendly empty state: icon, one line, a clear next action. */
+/** 48px round icon on surface-2, one line, one action. No illustrations. */
 export function EmptyState({ icon: Icon, title, action, className }: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center gap-4 px-6 py-12 text-center', className)}>
-      <span className="flex size-14 items-center justify-center rounded-full bg-primary-soft text-primary">
-        <Icon className="size-6" aria-hidden />
+      <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-ink">
+        <Icon className="size-5" aria-hidden />
       </span>
-      <p className="text-h3 text-ink">{title}</p>
+      <p className="text-h2 text-ink">{title}</p>
       {action}
     </div>
   );

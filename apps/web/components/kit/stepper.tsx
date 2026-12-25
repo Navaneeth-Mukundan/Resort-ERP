@@ -20,8 +20,8 @@ export function Stepper({ steps, current, className }: StepperProps) {
             <span
               className={cn(
                 'flex size-7 shrink-0 items-center justify-center rounded-full text-caption',
-                done && 'bg-primary text-primary-fg',
-                active && 'border-2 border-accent bg-surface text-ink',
+                done && 'bg-ink text-bg',
+                active && 'bg-accent text-accent-fg',
                 !done && !active && 'bg-surface-3 text-muted',
               )}
             >

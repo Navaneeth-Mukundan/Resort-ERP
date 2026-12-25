@@ -14,8 +14,8 @@ export const BOOKING_STATUSES = [
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 const config: Record<BookingStatus, { label: string; icon: LucideIcon; className: string }> = {
-  confirmed: { label: 'Confirmed', icon: CheckCircle2, className: 'bg-primary-soft text-primary' },
-  tentative: { label: 'Tentative', icon: CircleDashed, className: 'bg-info-soft text-info' },
+  confirmed: { label: 'Confirmed', icon: CheckCircle2, className: 'bg-accent-soft text-accent-text' },
+  tentative: { label: 'Tentative', icon: CircleDashed, className: 'bg-lavender-soft text-lavender' },
   'checked-in': { label: 'Checked in', icon: DoorOpen, className: 'bg-success-soft text-success' },
   'checked-out': { label: 'Checked out', icon: DoorClosed, className: 'bg-surface-3 text-muted' },
   'no-show': { label: 'No-show', icon: EyeOff, className: 'bg-warning-soft text-warning' },
@@ -23,17 +23,11 @@ const config: Record<BookingStatus, { label: string; icon: LucideIcon; className
   blocked: { label: 'Out of order', icon: Wrench, className: 'bg-hatched text-muted' },
 };
 
-/** Booking status: color is always paired with an icon and a label. */
+/** Booking status: soft background + strong text + icon, never color alone. */
 export function StatusBadge({ status, className }: { status: BookingStatus; className?: string }) {
   const { label, icon: Icon, className: tone } = config[status];
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption',
-        tone,
-        className,
-      )}
-    >
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-caption', tone, className)}>
       <Icon className="size-3.5 shrink-0" aria-hidden />
       {label}
     </span>

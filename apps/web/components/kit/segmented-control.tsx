@@ -29,13 +29,13 @@ export function SegmentedControl<T extends string>({
       value={value}
       onValueChange={(next) => next && onValueChange(next as T)}
       aria-label={rest['aria-label']}
-      className={cn('inline-flex rounded-sm bg-surface-2 p-1', className)}
+      className={cn('inline-flex rounded-full bg-surface-2 p-1', className)}
     >
       {options.map((o) => (
         <ToggleGroup.Item
           key={o.value}
           value={o.value}
-          className="rounded-xs px-3 py-1.5 text-small text-muted transition-colors duration-fast ease-standard hover:text-ink data-[state=on]:bg-surface data-[state=on]:text-ink data-[state=on]:shadow-card"
+          className="rounded-full px-4 py-1.5 text-small text-muted transition-colors duration-fast ease-standard hover:text-ink data-[state=on]:bg-ink data-[state=on]:text-bg"
         >
           {o.label}
         </ToggleGroup.Item>

@@ -40,7 +40,7 @@ function Slot({
     <div className="space-y-2">
       <p className="text-caption text-muted">{label}</p>
       {file && preview ? (
-        <div className="relative overflow-hidden rounded-md border border-default bg-surface-2">
+        <div className="relative overflow-hidden rounded-panel border border-default bg-surface-2">
           <img src={preview} alt={label} className="h-40 w-full object-cover" />
           <button
             type="button"

@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-const sizes = { sm: 'size-8 text-caption', md: 'size-10 text-small', lg: 'size-14 text-h3' } as const;
+const sizes = { sm: 'size-8 text-caption', md: 'size-10 text-small', lg: 'size-14 text-h2' } as const;
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -18,16 +18,12 @@ export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-soft text-body-strong text-primary',
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-body-strong text-ink',
         sizes[size],
         className,
       )}
     >
-      {src ? (
-        <img src={src} alt={name} className="size-full object-cover" />
-      ) : (
-        <span aria-label={name}>{initials(name)}</span>
-      )}
+      {src ? <img src={src} alt={name} className="size-full object-cover" /> : <span aria-label={name}>{initials(name)}</span>}
     </span>
   );
 }

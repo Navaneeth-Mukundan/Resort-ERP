@@ -27,21 +27,21 @@ export function FilterBar({
   return (
     <div className={cn('flex flex-wrap items-center gap-3', className)}>
       <div className="relative min-w-56 flex-1 sm:max-w-xs">
-        <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-faint" aria-hidden />
+        <Search className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-faint" aria-hidden />
         <Input
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={searchPlaceholder}
           aria-label={searchPlaceholder}
-          className="ps-9 pe-9"
+          className="rounded-full ps-10 pe-10"
         />
         {search ? (
           <button
             type="button"
             aria-label="Clear search"
             onClick={() => onSearchChange('')}
-            className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-faint hover:text-ink"
+            className="absolute end-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-faint hover:text-ink"
           >
             <X className="size-3.5" aria-hidden />
           </button>

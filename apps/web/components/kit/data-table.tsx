@@ -204,13 +204,13 @@ export function DataTable<TData extends RowData>({
       </FilterBar>
 
       {selectable && selectedIds.length > 0 && bulkActions ? (
-        <div className="flex items-center gap-3 rounded-md bg-primary-soft px-4 py-2 text-small animate-fade-in">
-          <span className="text-body-strong text-primary">{selectedIds.length} selected</span>
+        <div className="flex items-center gap-3 rounded-panel bg-surface-2 px-4 py-2 text-small animate-fade-in">
+          <span className="text-body-strong text-ink">{selectedIds.length} selected</span>
           {bulkActions(selectedIds)}
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-lg bg-surface shadow-card">
+      <div className="overflow-hidden rounded-card bg-surface shadow-card">
         {/* Table: sm and up */}
         <div className="hidden overflow-x-auto sm:block">
           <table className="w-full border-collapse text-start text-small">
@@ -241,7 +241,7 @@ export function DataTable<TData extends RowData>({
                         key={header.id}
                         aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
                         className={cn(
-                          'h-11 px-cell-x text-overline uppercase text-muted',
+                          'h-11 px-cell-x text-start text-caption text-muted',
                           meta?.numeric && 'text-end',
                           meta?.pinned && 'sticky start-0 z-sticky bg-surface-2',
                         )}
@@ -250,13 +250,13 @@ export function DataTable<TData extends RowData>({
                           <button
                             type="button"
                             onClick={col.getToggleSortingHandler()}
-                            className="inline-flex items-center gap-1.5 uppercase hover:text-ink"
+                            className="inline-flex items-center gap-1.5 hover:text-ink"
                           >
                             <table.FlexRender header={header} />
                             {sorted === 'asc' ? (
-                              <ArrowUp className="size-3.5 text-primary" aria-hidden />
+                              <ArrowUp className="size-3.5 text-accent-text" aria-hidden />
                             ) : sorted === 'desc' ? (
-                              <ArrowDown className="size-3.5 text-primary" aria-hidden />
+                              <ArrowDown className="size-3.5 text-accent-text" aria-hidden />
                             ) : (
                               <ArrowUpDown className="size-3.5 text-faint" aria-hidden />
                             )}
