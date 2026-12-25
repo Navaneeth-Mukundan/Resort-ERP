@@ -1,9 +1,11 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import { SETUP_STEPS } from '@resort/shared';
-import type { PropertyRecord, PropertyStats } from '@resort/shared';
+import { SETUP_STEPS, daysBetween } from '@resort/shared';
+import type { OverviewResult, PropertyRecord, PropertyStats } from '@resort/shared';
 import { requireOrgContext } from '../../tenancy/context';
 import { withDeleted } from '../../tenancy/plugin';
+import { Booking } from '../bookings/models';
+import { periodMetrics, todayCounts } from '../bookings/metrics';
 import { FileDoc } from '../files/model';
 import { signFileUrl } from '../files/signing';
 import { Property } from '../identity/models';
@@ -113,24 +115,83 @@ export async function countsByProperty(propertyIds: Types.ObjectId[]): Promise<M
   return out;
 }
 
+/** The calendar day of `instant` at the property (YYYY-MM-DD). */
+const dayIn = (timeZone: string, instant: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+
+async function timezones(propertyIds: Types.ObjectId[]): Promise<Map<string, string>> {
+  const rows = await Property.find({ _id: { $in: propertyIds } }).select('timezone').lean<{ _id: Types.ObjectId; timezone?: string }[]>();
+  return new Map(rows.map((r) => [String(r._id), r.timezone || 'Asia/Dubai']));
+}
+
 /**
- * Today's numbers per property. Bookings arrive in a later step, so everything derived from them is zero
- * and `hasBookings` is false: the web shows an empty state instead of presenting zeros as results.
- * Money is `null` for callers without financial access.
+ * Today's numbers per property, from the bookings. A property without bookings reports `hasBookings: false`, so the
+ * web shows an empty state instead of presenting zeros as results. Revenue is the month so far (room nights and extras
+ * before tax); money is `null` for callers without financial access.
  */
-export async function propertyStats(propertyIds: Types.ObjectId[], canSeeMoney: boolean): Promise<PropertyStats[]> {
+export async function propertyStats(propertyIds: Types.ObjectId[], canSeeMoney: boolean, now = new Date()): Promise<PropertyStats[]> {
   requireOrgContext();
-  const counts = await countsByProperty(propertyIds);
-  return propertyIds.map((id) => ({
-    propertyId: String(id),
-    units: counts.get(String(id))?.units ?? 0,
-    occupiedUnits: 0,
-    occupancyRate: 0,
-    arrivalsToday: 0,
-    departuresToday: 0,
-    inHouse: 0,
-    revenueMonth: canSeeMoney ? 0 : null,
-    outstanding: canSeeMoney ? 0 : null,
-    hasBookings: false,
-  }));
+  const [counts, zones] = await Promise.all([countsByProperty(propertyIds), timezones(propertyIds)]);
+  return Promise.all(
+    propertyIds.map(async (id) => {
+      const today = dayIn(zones.get(String(id)) ?? 'Asia/Dubai', now);
+      const units = counts.get(String(id))?.units ?? 0;
+      const [day, month] = await Promise.all([todayCounts(id, today), canSeeMoney ? periodMetrics(id, `${today.slice(0, 8)}01`, today) : Promise.resolve(null)]);
+      return {
+        propertyId: String(id),
+        units,
+        occupiedUnits: day.occupiedUnits,
+        occupancyRate: units > 0 ? Math.min(1, day.occupiedUnits / units) : 0,
+        arrivalsToday: day.arrivalsToday,
+        departuresToday: day.departuresToday,
+        inHouse: day.inHouse,
+        revenueMonth: month ? month.roomRevenue + month.extrasRevenue : null,
+        outstanding: canSeeMoney ? day.outstanding : null,
+        hasBookings: day.hasBookings,
+      };
+    }),
+  );
+}
+
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/**
+ * Per-property and combined figures for a period (days, both included): revenue, occupancy, ADR (room revenue per night
+ * sold) and RevPAR (room revenue per available night). Expenses arrive with the expense module, so they are zero.
+ */
+export async function propertyOverview(
+  rows: { _id: Types.ObjectId; name: string; timezone?: string | undefined }[],
+  period: { from: Date | string; to: Date | string },
+): Promise<OverviewResult> {
+  requireOrgContext();
+  const counts = await countsByProperty(rows.map((r) => r._id));
+  const perRow = await Promise.all(
+    rows.map(async (r) => {
+      const zone = r.timezone || 'Asia/Dubai';
+      const from = isDay(period.from) ? period.from : dayIn(zone, new Date(period.from));
+      const to = isDay(period.to) ? period.to : dayIn(zone, new Date(period.to));
+      const days = Math.max(1, daysBetween(from, to) + 1);
+      const m = await periodMetrics(r._id, from, to);
+      const available = (counts.get(String(r._id))?.units ?? 0) * days;
+      const any = await Booking.exists({ propertyId: r._id });
+      return { r, m, available, any: Boolean(any) };
+    }),
+  );
+  const figures = (m: { soldNights: number; roomRevenue: number; extrasRevenue: number }, available: number) => {
+    const revenue = m.roomRevenue + m.extrasRevenue;
+    return {
+      revenue,
+      expenses: 0,
+      profit: revenue,
+      occupancyRate: available > 0 ? m.soldNights / available : 0,
+      adr: m.soldNights > 0 ? Math.round(m.roomRevenue / m.soldNights) : 0,
+      revpar: available > 0 ? Math.round(m.roomRevenue / available) : 0,
+    };
+  };
+  const total = perRow.reduce((a, x) => ({ soldNights: a.soldNights + x.m.soldNights, roomRevenue: a.roomRevenue + x.m.roomRevenue, extrasRevenue: a.extrasRevenue + x.m.extrasRevenue, available: a.available + x.available }), { soldNights: 0, roomRevenue: 0, extrasRevenue: 0, available: 0 });
+  return {
+    period: { from: new Date(period.from).toISOString(), to: new Date(period.to).toISOString() },
+    hasData: perRow.some((x) => x.any),
+    totals: figures(total, total.available),
+    properties: perRow.map((x) => ({ propertyId: String(x.r._id), name: x.r.name, ...figures(x.m, x.available) })),
+  };
 }

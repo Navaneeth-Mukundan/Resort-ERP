@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
 import { createPropertySchema, updatePropertySchema } from '@resort/shared';
-import type { OverviewResult, OverviewRow, PropertyRecord } from '@resort/shared';
+import type { PropertyRecord } from '@resort/shared';
 import { z } from 'zod';
 import { hasPermission } from '../../auth/access';
 import { conflict, forbidden, invalid, notFound } from '../../core/errors';
@@ -13,7 +13,7 @@ import { FileDoc } from '../files/model';
 import { receiveUpload } from '../files/upload';
 import { Property } from '../identity/models';
 import type { PropertyDoc } from '../identity/models';
-import { countsByProperty, propertyStats, toPropertyRecord, uniqueIdentity } from './service';
+import { countsByProperty, propertyOverview, propertyStats, toPropertyRecord, uniqueIdentity } from './service';
 
 type Row = PropertyDoc & { _id: Types.ObjectId };
 
@@ -89,31 +89,22 @@ export function propertyRoutes(app: FastifyInstance): void {
     return ok(await propertyStats(rows.map((r) => r._id), money));
   });
 
-  // Combined and per-property figures for a period. Without bookings and expenses everything is zero and
-  // `hasData` is false, so the screen shows an empty state.
+  // Combined and per-property figures for a period (default: the month so far), worked out from the bookings.
   app.get('/api/v1/properties/overview', { config: { permission: 'reports.financial.view' } }, async (request) => {
     const ctx = requireOrgContext();
-    const query = z
-      .object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() })
-      .safeParse(request.query);
+    const raw = request.query as { from?: string; to?: string };
+    const date = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.coerce.date()]);
+    const query = z.object({ from: date.optional(), to: date.optional() }).safeParse(raw);
     if (!query.success) throw invalid({ from: 'Use ISO dates for from and to' });
     const now = new Date();
     const from = query.data.from ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const to = query.data.to ?? now;
-    if (from > to) throw invalid({ from: 'The start must be before the end' });
+    if (new Date(from) > new Date(to)) throw invalid({ from: 'The start must be before the end' });
 
     const where: Record<string, unknown> = { status: 'active' };
     if (ctx.allowedPropertyIds) where._id = { $in: ctx.allowedPropertyIds.map((id) => new Types.ObjectId(id)) };
-    const rows = await Property.find(where).sort({ name: 1 }).select('name').lean<{ _id: Types.ObjectId; name: string }[]>();
-    const zero = { revenue: 0, expenses: 0, profit: 0, occupancyRate: 0, adr: 0, revpar: 0 };
-    const properties: OverviewRow[] = rows.map((r) => ({ propertyId: String(r._id), name: r.name, ...zero }));
-    const result: OverviewResult = {
-      period: { from: from.toISOString(), to: to.toISOString() },
-      hasData: false,
-      totals: { ...zero },
-      properties,
-    };
-    return ok(result);
+    const rows = await Property.find(where).sort({ name: 1 }).select('name timezone').lean<{ _id: Types.ObjectId; name: string; timezone?: string }[]>();
+    return ok(await propertyOverview(rows, { from, to }));
   });
 
   // Starts the wizard: a draft with a generated slug and code, finished (or abandoned) later.

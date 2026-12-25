@@ -195,7 +195,7 @@ describe('photos', () => {
 });
 
 describe('stats and overview', () => {
-  it('returns real zeros with hasBookings false, and hides money from non-financial roles', async () => {
+  it('shows the empty state for properties without bookings, and hides money from non-financial roles', async () => {
     const asOwner = (await call('GET', '/api/v1/properties/stats', owner.headers)).json().data as Record<string, unknown>[];
     expect(asOwner.length).toBeGreaterThan(0);
     for (const s of asOwner) expect(s).toMatchObject({ arrivalsToday: 0, departuresToday: 0, occupancyRate: 0, revenueMonth: 0, outstanding: 0, hasBookings: false });
