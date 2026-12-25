@@ -1,0 +1,59 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { ChevronRight } from 'lucide-react';
+import { findNavItem } from '@/lib/shell/nav';
+import { PROPERTIES_PATH, parsePath, propertyPath } from '@/lib/shell/paths';
+import { findProperty } from '@/lib/shell/properties';
+
+interface Crumb {
+  label: string;
+  href?: string;
+}
+
+/** Properties › Property › Page, derived from the URL. */
+export function Breadcrumbs() {
+  const t = useTranslations();
+  const pathname = usePathname();
+  const parsed = parsePath(pathname);
+
+  const crumbs: Crumb[] = [];
+  if (parsed.kind === 'property') {
+    crumbs.push({ label: t('breadcrumbs.properties'), href: PROPERTIES_PATH });
+    const property = findProperty(parsed.propertyId);
+    crumbs.push({ label: property?.name ?? parsed.propertyId, href: propertyPath(parsed.propertyId, 'dashboard') });
+    const item = findNavItem(parsed.slug);
+    if (item) crumbs.push({ label: t(`nav.items.${item.slug}`) });
+  } else if (parsed.kind === 'properties') {
+    crumbs.push({ label: t('breadcrumbs.properties') });
+  } else if (parsed.kind === 'org') {
+    crumbs.push({ label: t('breadcrumbs.organization') });
+  }
+  if (crumbs.length === 0) return null;
+
+  return (
+    <nav aria-label={t('breadcrumbs.label')} className="mb-3">
+      <ol className="flex flex-wrap items-center gap-1.5 text-small text-muted">
+        {crumbs.map((c, i) => {
+          const last = i === crumbs.length - 1;
+          return (
+            <li key={`${c.label}-${i}`} className="flex items-center gap-1.5">
+              {c.href && !last ? (
+                <Link href={c.href} className="rounded-xs hover:text-ink">
+                  {c.label}
+                </Link>
+              ) : (
+                <span aria-current={last ? 'page' : undefined} className={last ? 'text-ink' : undefined}>
+                  {c.label}
+                </span>
+              )}
+              {!last ? <ChevronRight className="size-3.5 text-faint rtl:rotate-180" aria-hidden /> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
