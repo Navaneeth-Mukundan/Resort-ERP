@@ -112,3 +112,4 @@ export interface InviteRecord {
   expiresAt: string;
   createdAt: string;
 }
+export type UpdateProfileInput = z.input<typeof updateProfileSchema>;

@@ -25,8 +25,7 @@ export const newToken = (): string => randomBytes(32).toString('base64url');
 export function cookieOptions(env: Env, remember: boolean) {
   return {
     httpOnly: true,
-    // Secure everywhere except plain-http local development.
-    secure: env.NODE_ENV === 'production' || env.API_URL.startsWith('https:'),
+    secure: env.COOKIE_SECURE ?? env.NODE_ENV !== 'test',
     sameSite: 'lax' as const,
     path: COOKIE_PATH,
     ...(remember ? { maxAge: REMEMBER_TTL_MS / 1000 } : {}),

@@ -27,7 +27,7 @@ let B: TestOrg;
 
 beforeAll(async () => {
   await connectTestDb();
-  ctx = await testApp({ env: { API_URL: 'https://api.test' } });
+  ctx = await testApp({ env: { API_URL: 'https://api.test', COOKIE_SECURE: 'true' } });
   A = await createOrg('Alpha');
   B = await createOrg('Bravo');
 });

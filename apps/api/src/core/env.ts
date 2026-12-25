@@ -19,6 +19,8 @@ const schema = z.object({
   UPLOAD_DIR: z.string().min(1).default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
   FILE_URL_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
+  /** Refresh cookie `Secure` flag. On by default everywhere (browsers allow it on http://localhost); set false only for plain-http non-localhost dev. */
+  COOKIE_SECURE: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
   /** Turn off only in tests that are not about rate limiting. */
   RATE_LIMIT_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   // S3 settings are read by the S3 adapter once it exists.

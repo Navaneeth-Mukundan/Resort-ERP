@@ -53,6 +53,7 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
   void app.register(cors, {
     origin: [env.APP_URL],
     credentials: true,
+    exposedHeaders: ['retry-after'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
   void app.register(cookie);
