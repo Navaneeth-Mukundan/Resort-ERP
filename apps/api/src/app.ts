@@ -18,6 +18,8 @@ import { fileRoutes } from './modules/files/routes';
 import { LocalDiskStorage } from './modules/files/local-storage';
 import type { FileStorage } from './modules/files/storage';
 import { healthRoutes } from './modules/health/routes';
+import { importRoutes } from './modules/properties/import-routes';
+import { rateRoutes } from './modules/properties/rate-routes';
 import { organizationRoutes } from './modules/properties/org-routes';
 import { propertyRoutes } from './modules/properties/routes';
 import { unitRoutes } from './modules/properties/unit-routes';
@@ -76,6 +78,8 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     fileRoutes(scope);
     propertyRoutes(scope);
     unitRoutes(scope);
+    importRoutes(scope);
+    rateRoutes(scope);
     organizationRoutes(scope);
   });
   return app;

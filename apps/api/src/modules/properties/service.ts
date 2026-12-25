@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
 import { SETUP_STEPS } from '@resort/shared';
-import type { PropertyRecord, PropertyStats, UnitTypeRecord, UnitRecord } from '@resort/shared';
+import type { PropertyRecord, PropertyStats } from '@resort/shared';
 import { requireOrgContext } from '../../tenancy/context';
 import { withDeleted } from '../../tenancy/plugin';
 import { FileDoc } from '../files/model';
@@ -9,7 +9,6 @@ import { signFileUrl } from '../files/signing';
 import { Property } from '../identity/models';
 import type { PropertyDoc } from '../identity/models';
 import { Unit, UnitType } from './models';
-import type { UnitDoc, UnitTypeDoc } from './models';
 
 type Row<T> = T & { _id: Types.ObjectId };
 
@@ -99,25 +98,6 @@ export async function toPropertyRecord(
     unitCount: counts?.units ?? 0,
   };
 }
-
-export const toUnitTypeRecord = (doc: Row<UnitTypeDoc>, unitCount: number): UnitTypeRecord => ({
-  id: String(doc._id),
-  propertyId: String(doc.propertyId),
-  name: doc.name,
-  category: doc.category,
-  defaultOccupancy: doc.defaultOccupancy,
-  baseRate: doc.baseRate,
-  description: doc.description ?? '',
-  unitCount,
-});
-
-export const toUnitRecord = (doc: Row<UnitDoc>): UnitRecord => ({
-  id: String(doc._id),
-  propertyId: String(doc.propertyId),
-  unitTypeId: String(doc.unitTypeId),
-  name: doc.name,
-  status: doc.status,
-});
 
 /** How many unit types and units each of the given properties has (tenant-scoped aggregation). */
 export async function countsByProperty(propertyIds: Types.ObjectId[]): Promise<Map<string, { unitTypes: number; units: number }>> {

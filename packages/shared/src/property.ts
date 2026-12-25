@@ -3,8 +3,6 @@ import { z } from 'zod';
 export const PROPERTY_TYPES = ['resort', 'villa_compound', 'hotel'] as const;
 export const PROPERTY_STATUSES = ['draft', 'active', 'archived'] as const;
 export const EMIRATES = ['abu_dhabi', 'dubai', 'sharjah', 'ajman', 'umm_al_quwain', 'ras_al_khaimah', 'fujairah'] as const;
-export const UNIT_CATEGORIES = ['room', 'suite', 'villa', 'apartment'] as const;
-export const UNIT_STATUSES = ['vacant_clean', 'vacant_dirty', 'occupied', 'out_of_order'] as const;
 
 /** Wizard steps in order. The saved step lets an owner leave and resume. */
 export const SETUP_STEPS = ['details', 'photos', 'hours', 'taxes', 'types', 'units', 'staff'] as const;
@@ -66,24 +64,6 @@ export const updatePropertySchema = z
   .partial();
 export type UpdatePropertyInput = z.input<typeof updatePropertySchema>;
 
-export const unitTypeSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-  category: z.enum(UNIT_CATEGORIES),
-  defaultOccupancy: z.number().int().min(1).max(20),
-  /** Integer fils per night (display only until rate plans arrive in step 7). */
-  baseRate: z.number().int().min(0).max(100_000_000),
-  description: optionalText(500).default(''),
-});
-export const updateUnitTypeSchema = unitTypeSchema.partial();
-
-export const createUnitsSchema = z.object({
-  unitTypeId: z.string().regex(/^[0-9a-f]{24}$/),
-  names: z.array(z.string().trim().min(1).max(60)).min(1).max(500),
-});
-export const updateUnitSchema = z
-  .object({ name: z.string().trim().min(1).max(60), unitTypeId: z.string().regex(/^[0-9a-f]{24}$/) })
-  .partial();
-
 export const updateOrganizationSchema = z
   .object({
     name: z.string().trim().min(2).max(100),
@@ -121,25 +101,6 @@ export interface PropertyRecord {
   coverUrl: string | null;
   unitTypeCount: number;
   unitCount: number;
-}
-
-export interface UnitTypeRecord {
-  id: string;
-  propertyId: string;
-  name: string;
-  category: (typeof UNIT_CATEGORIES)[number];
-  defaultOccupancy: number;
-  baseRate: number;
-  description: string;
-  unitCount: number;
-}
-
-export interface UnitRecord {
-  id: string;
-  propertyId: string;
-  unitTypeId: string;
-  name: string;
-  status: (typeof UNIT_STATUSES)[number];
 }
 
 /** Today's numbers for one property. Money is null when the caller may not see financials. */
