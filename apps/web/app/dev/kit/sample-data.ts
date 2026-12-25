@@ -26,13 +26,14 @@ export const sampleBookings: SampleBooking[] = [
   { id: '10', ref: 'ABC-2026-00051', guest: 'Chen Wei', unit: 'Deluxe 104', arrival: '2026-12-29', nights: 2, source: 'booking-com', status: 'confirmed', total: 112000 },
 ];
 
-export const revenueSeries = [
-  { month: 'Jul', revenue: 412, expenses: 301 },
-  { month: 'Aug', revenue: 388, expenses: 296 },
-  { month: 'Sep', revenue: 455, expenses: 312 },
-  { month: 'Oct', revenue: 561, expenses: 334 },
-  { month: 'Nov', revenue: 648, expenses: 351 },
-  { month: 'Dec', revenue: 702, expenses: 372 },
+/** AED thousands per month. */
+export const revenueBars = [
+  { label: 'Jul', value: 412 },
+  { label: 'Aug', value: 388 },
+  { label: 'Sep', value: 455 },
+  { label: 'Oct', value: 561 },
+  { label: 'Nov', value: 648 },
+  { label: 'Dec', value: 702 },
 ];
 
 export const sourceMix = [
@@ -43,3 +44,27 @@ export const sourceMix = [
   { name: 'Walk-in', value: 6 },
   { name: 'Phone', value: 4 },
 ];
+
+export interface SamplePayment {
+  id: string;
+  title: string;
+  subtitle: string;
+  /** Integer fils; positive = incoming. */
+  amount: number;
+  kind: 'card' | 'cash' | 'transfer';
+}
+
+export const samplePayments: SamplePayment[] = [
+  { id: 'p1', title: 'Layla Al Mansoori', subtitle: 'Deposit · Pool Villa 7 · 14:10', amount: 500000, kind: 'card' },
+  { id: 'p2', title: 'Gulf Foods Trading', subtitle: 'Vendor payment · Kitchen supplies', amount: -184500, kind: 'transfer' },
+  { id: 'p3', title: 'James Whitfield', subtitle: 'Check-out settlement · Deluxe 101', amount: 128000, kind: 'card' },
+  { id: 'p4', title: 'Priya Nair', subtitle: 'Extra charges · Suite 204', amount: 36500, kind: 'cash' },
+  { id: 'p5', title: 'Refund · Anna Petrova', subtitle: 'Cancellation · Deluxe 103', amount: -42000, kind: 'card' },
+];
+
+export const occupancyByType = [
+  { id: 'o1', name: 'Pool villas', detail: '5 of 6 units', value: 94, tone: 'accent' },
+  { id: 'o2', name: 'Deluxe rooms', detail: '10 of 12 units', value: 86, tone: 'lavender' },
+  { id: 'o3', name: 'Suites', detail: '4 of 6 units', value: 72, tone: 'coral' },
+  { id: 'o4', name: 'Apartments', detail: '2 of 4 units', value: 58, tone: 'mint' },
+] as const;

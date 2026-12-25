@@ -3,26 +3,11 @@
 import { useMemo, useState } from 'react';
 import type { SortingState, RowSelectionState } from '@tanstack/react-table';
 import { Archive, Bed, Bell, Moon, Plus, Sun, Trash2 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as ChartTooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { PRODUCT_NAME } from '@resort/shared';
 import {
   Avatar,
   BOOKING_SOURCES,
   BOOKING_STATUSES,
-  ChartCard,
   ConfirmDialog,
   DataTable,
   DateRangePicker,
@@ -37,7 +22,6 @@ import {
   PageHeader,
   SegmentedControl,
   SourceBadge,
-  StatCard,
   Stepper,
   StatusBadge,
   Tabs,
@@ -52,16 +36,16 @@ import {
 import type { DataTableColumn, DateRange } from '@/components/kit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardEyebrow, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { chartColors, chartTokens, chartTooltipStyle } from '@/lib/theme/tokens';
 import type { Density, Theme } from '@/lib/theme/tokens';
 import { useTheme } from '@/lib/theme/theme-provider';
-import { revenueSeries, sampleBookings, sourceMix } from './sample-data';
+import { SampleDashboard } from './sample-dashboard';
+import { sampleBookings } from './sample-data';
 import type { SampleBooking } from './sample-data';
 
 const PAGE_SIZE = 5;
@@ -89,11 +73,10 @@ const views = [
   { id: 'unpaid', label: 'Unpaid' },
 ];
 
-function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section id={id} className="mb-12 scroll-mt-6">
-      <CardEyebrow className="mb-1 text-accent">{eyebrow}</CardEyebrow>
-      <h2 className="mb-5 font-display text-h1 text-ink">{title}</h2>
+      <h2 className="mb-5 font-display text-display text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -101,25 +84,24 @@ function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string
 
 const swatches = [
   ['bg-bg', 'bg'], ['bg-surface', 'surface'], ['bg-surface-2', 'surface-2'], ['bg-surface-3', 'surface-3'],
-  ['bg-primary', 'primary'], ['bg-primary-soft', 'primary-soft'], ['bg-accent', 'accent'], ['bg-accent-soft', 'accent-soft'],
+  ['bg-ink', 'text'], ['bg-accent', 'accent'], ['bg-accent-soft', 'accent-soft'], ['bg-primary', 'primary'],
+  ['bg-lavender', 'lavender'], ['bg-lavender-soft', 'lavender-soft'], ['bg-coral', 'coral'], ['bg-coral-soft', 'coral-soft'],
   ['bg-success', 'success'], ['bg-success-soft', 'success-soft'], ['bg-warning', 'warning'], ['bg-warning-soft', 'warning-soft'],
   ['bg-danger', 'danger'], ['bg-danger-soft', 'danger-soft'], ['bg-info', 'info'], ['bg-info-soft', 'info-soft'],
-  ['bg-sidebar', 'sidebar'], ['bg-chart-1', 'chart-1'], ['bg-chart-2', 'chart-2'], ['bg-chart-3', 'chart-3'],
-  ['bg-chart-4', 'chart-4'], ['bg-chart-5', 'chart-5'], ['bg-chart-6', 'chart-6'], ['bg-hatched', 'blocked'],
+  ['bg-chart-1', 'chart-1'], ['bg-chart-4', 'chart-4'], ['bg-chart-5', 'chart-5'], ['bg-hatched', 'blocked / hatched'],
 ] as const;
 
 const typeScale = [
-  ['font-display text-display-xl', 'display-xl · Fraunces 40/48'],
-  ['font-display text-display', 'display · Fraunces 32/40'],
-  ['font-display text-display-num tabular-nums', 'display-num · AED 12,450.00'],
-  ['text-h1', 'h1 · Inter 22/30'],
-  ['text-h2', 'h2 · Inter 18/26'],
-  ['text-h3', 'h3 · Inter 15/22'],
-  ['text-body text-ink', 'body · Inter 14/22'],
+  ['font-display text-display-xl', 'display-xl · Manrope 40/48'],
+  ['font-display text-display', 'display · Manrope 28/36'],
+  ['font-display text-kpi tabular-nums', 'kpi · AED 12,450.00'],
+  ['font-display text-kpi-sm tabular-nums', 'kpi-sm · AED 12,450.00'],
+  ['text-h1', 'h1 · Inter 20/28 · card titles'],
+  ['text-h2', 'h2 · Inter 16/24'],
+  ['text-body', 'body · Inter 14/22'],
   ['text-body-strong', 'body-strong · Inter 14/22 medium'],
   ['text-small text-muted', 'small · Inter 13/20'],
   ['text-caption text-muted', 'caption · Inter 12/16'],
-  ['text-overline uppercase text-faint', 'overline · Inter 11/16'],
 ] as const;
 
 export function KitGallery() {
@@ -171,7 +153,7 @@ export function KitGallery() {
     <main className="mx-auto max-w-content p-page">
       <PageHeader
         eyebrow="Step 2 · Design system"
-        title="Desert Luxe kit"
+        title="Graphite & Citrus kit"
         description={`Every token and component of ${PRODUCT_NAME}, in both themes and both densities.`}
         actions={
           <>
@@ -197,7 +179,11 @@ export function KitGallery() {
         }
       />
 
-      <Section id="color" eyebrow="Tokens" title="Color">
+      <Section id="dashboard" title="Sample dashboard">
+        <SampleDashboard />
+      </Section>
+
+      <Section id="color" title="Color">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
           {swatches.map(([cls, name]) => (
             <div key={name} className="space-y-1.5">
@@ -206,16 +192,17 @@ export function KitGallery() {
             </div>
           ))}
         </div>
-        <div className="mt-6 grid gap-gutter md:grid-cols-3">
-          {(['shadow-card', 'shadow-raised', 'shadow-overlay'] as const).map((s) => (
-            <div key={s} className={`rounded-lg bg-surface p-card text-small text-muted ${s}`}>
-              {s}
-            </div>
+        <div className="mt-6 grid gap-gutter sm:grid-cols-2 lg:grid-cols-4">
+          {([['rounded-input', 'input 14'], ['rounded-panel', 'panel 18'], ['rounded-card', 'card 24'], ['rounded-shell', 'shell 28']] as const).map(([r, n]) => (
+            <div key={r} className={`flex h-24 items-end bg-surface-3 p-4 text-small text-muted ${r}`}>{n}</div>
+          ))}
+          {(['shadow-card', 'shadow-overlay'] as const).map((sh) => (
+            <div key={sh} className={`rounded-card bg-surface p-card text-small text-muted ${sh}`}>{sh}{sh === 'shadow-card' ? ' (dark: none)' : ''}</div>
           ))}
         </div>
       </Section>
 
-      <Section id="type" eyebrow="Tokens" title="Typography">
+      <Section id="type" title="Typography">
         <Card className="space-y-3">
           {typeScale.map(([cls, label]) => (
             <p key={label} className={cls}>
@@ -225,12 +212,14 @@ export function KitGallery() {
         </Card>
       </Section>
 
-      <Section id="buttons" eyebrow="Primitives" title="Buttons, fields and badges">
+      <Section id="buttons" title="Buttons, fields and badges">
         <div className="grid gap-gutter lg:grid-cols-2">
           <Card className="space-y-5">
             <div className="flex flex-wrap items-center gap-3">
               <Button><Plus className="size-4" aria-hidden />New booking</Button>
               <Button variant="secondary">Secondary</Button>
+              <Button variant="outline">Outline</Button>
+              <Button variant="accent">Accent</Button>
               <Button variant="ghost">Ghost</Button>
               <Button variant="danger">Cancel booking</Button>
               <Button variant="link">Link</Button>
@@ -247,8 +236,8 @@ export function KitGallery() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Badge>Neutral</Badge>
-              <Badge tone="primary">Primary</Badge>
-              <Badge tone="accent">Premium</Badge>
+              <Badge tone="lavender">Lavender</Badge>
+              <Badge tone="accent">Accent</Badge>
               <Badge tone="success">Paid</Badge>
               <Badge tone="warning">Due today</Badge>
               <Badge tone="danger">Overdue</Badge>
@@ -284,7 +273,7 @@ export function KitGallery() {
         </div>
       </Section>
 
-      <Section id="status" eyebrow="Kit" title="Status, sources and money">
+      <Section id="status" title="Status, sources and money">
         <Card className="space-y-5">
           <div className="flex flex-wrap gap-3">
             {BOOKING_STATUSES.map((s) => <StatusBadge key={s} status={s} />)}
@@ -301,50 +290,7 @@ export function KitGallery() {
         </Card>
       </Section>
 
-      <Section id="stats" eyebrow="Kit" title="Stat cards and charts">
-        <div className="grid gap-gutter sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Occupancy today" value="82%" delta={4.2} sparkline={[60, 64, 61, 70, 74, 79, 82]} highlight />
-          <StatCard label="Revenue (MTD)" value="AED 702,000" delta={12.4} sparkline={[3, 5, 4, 7, 9, 8, 11]} />
-          <StatCard label="ADR" value="AED 1,140" delta={-2.1} sparkline={[12, 11, 12, 10, 11, 10, 9]} />
-          <StatCard label="Outstanding" value="AED 38,400" delta={0} />
-        </div>
-        <div className="mt-gutter grid gap-gutter lg:grid-cols-3">
-          <ChartCard title="Revenue vs expenses" eyebrow="Last 6 months · AED thousands" className="lg:col-span-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={revenueSeries} barGap={4}>
-                <CartesianGrid stroke={chartTokens.grid} vertical={false} />
-                <XAxis dataKey="month" stroke={chartTokens.axis} tickLine={false} axisLine={false} />
-                <YAxis stroke={chartTokens.axis} tickLine={false} axisLine={false} width={36} />
-                <ChartTooltip cursor={{ fill: 'var(--surface-2)' }} contentStyle={chartTooltipStyle} />
-                <Bar dataKey="revenue" fill={chartColors[0]} radius={[6, 6, 0, 0]} />
-                <Bar dataKey="expenses" fill={chartColors[1]} radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartCard>
-          <ChartCard title="Booking sources" eyebrow="This month">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={sourceMix} dataKey="value" nameKey="name" innerRadius={52} outerRadius={84} stroke={chartTokens.surface} strokeWidth={2}>
-                  {sourceMix.map((s, i) => <Cell key={s.name} fill={chartColors[i % chartColors.length]} />)}
-                </Pie>
-                <ChartTooltip contentStyle={chartTooltipStyle} />
-              </PieChart>
-            </ResponsiveContainer>
-          </ChartCard>
-          <ChartCard title="Occupancy trend" eyebrow="Last 30 days" className="lg:col-span-3">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueSeries}>
-                <CartesianGrid stroke={chartTokens.grid} vertical={false} />
-                <XAxis dataKey="month" stroke={chartTokens.axis} tickLine={false} axisLine={false} />
-                <YAxis stroke={chartTokens.axis} tickLine={false} axisLine={false} width={36} />
-                <Area type="monotone" dataKey="revenue" stroke={chartColors[0]} fill={chartColors[0]} fillOpacity={0.15} strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </ChartCard>
-        </div>
-      </Section>
-
-      <Section id="table" eyebrow="Kit" title="DataTable">
+      <Section id="table" title="DataTable">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <span className="text-small text-muted">State:</span>
           <SegmentedControl
@@ -385,7 +331,7 @@ export function KitGallery() {
         />
       </Section>
 
-      <Section id="feedback" eyebrow="Kit" title="Overlays, feedback and states">
+      <Section id="feedback" title="Overlays, feedback and states">
         <div className="grid gap-gutter lg:grid-cols-2">
           <Card className="space-y-4">
             <CardTitle>Dialogs, drawer, toasts</CardTitle>
@@ -419,7 +365,7 @@ export function KitGallery() {
         </div>
       </Section>
 
-      <Section id="forms" eyebrow="Kit" title="Wizard, uploads, timeline, key-value">
+      <Section id="forms" title="Wizard, uploads, timeline, key-value">
         <div className="grid gap-gutter lg:grid-cols-2">
           <Card className="space-y-5 lg:col-span-2">
             <Stepper steps={['Details', 'Photos', 'Check-in times', 'Taxes', 'Unit types', 'Units', 'Invite staff']} current={step} />
