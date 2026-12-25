@@ -1,0 +1,177 @@
+/*
+ * Desert Luxe design tokens: the ONLY place raw colors, sizes, radii, shadows,
+ * z-indexes and motion values are defined. Components use semantic Tailwind
+ * utilities (bg-surface, text-muted, rounded-lg…) mapped from these in globals.css.
+ * Light = "Sand" (default), dark = "Night" via [data-theme='dark'].
+ */
+
+:root {
+  /* ---- Color: Sand (light) ---- */
+  --bg: #f5f2ec;
+  --surface: #ffffff;
+  --surface-2: #efeae1;
+  --surface-3: #e7e0d4;
+  --border: #e3dcd0;
+  --border-strong: #cfc6b7;
+  --text: #16201f;
+  --text-muted: #5b6766;
+  --text-faint: #616c6b;
+  --primary: #0f6b65;
+  --primary-fg: #ffffff;
+  --primary-soft: #e2f0ee;
+  --accent: #85621f;
+  --accent-soft: #f3ead6;
+  --success: #1e7a52;
+  --success-soft: #e1f2e9;
+  --warning: #a15c00;
+  --warning-soft: #fbeedb;
+  --danger: #b93a34;
+  --danger-soft: #f9e3e1;
+  --info: #2d6aa8;
+  --info-soft: #e3edf8;
+  --sidebar-bg: #0c1a1c;
+  --sidebar-text: #e6eeed;
+  --sidebar-muted: #8fa3a5;
+  --sidebar-active: #d8ae5e;
+  --focus-ring: color-mix(in srgb, #0f6b65 40%, transparent);
+  --overlay-scrim: color-mix(in srgb, #0a1214 45%, transparent);
+
+  /* Chart palette */
+  --chart-1: #0f6b65;
+  --chart-2: #b08a3e;
+  --chart-3: #4a6fa5;
+  --chart-4: #b5654a;
+  --chart-5: #6e8b6b;
+  --chart-6: #7a5c8e;
+
+  /* Booking source markers (reuse the chart palette) */
+  --source-direct: var(--chart-1);
+  --source-walk-in: var(--chart-2);
+  --source-website: var(--chart-3);
+  --source-phone: var(--chart-4);
+  --source-booking-com: var(--chart-5);
+  --source-makemytrip: var(--chart-6);
+  --source-other: var(--text-faint);
+
+  /* ---- Elevation ---- */
+  --elev-card: 0 1px 2px rgb(22 32 31 / 0.04), 0 4px 12px rgb(22 32 31 / 0.05);
+  --elev-raised: 0 2px 4px rgb(22 32 31 / 0.05), 0 12px 32px rgb(22 32 31 / 0.08);
+  --elev-overlay: 0 24px 64px rgb(10 18 20 / 0.18);
+
+  /* ---- Typography ---- */
+  --family-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --family-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* ---- Type scale (size / line-height / weight) ---- */
+  --fs-display-xl: 40px; --lh-display-xl: 48px; --fw-display-xl: 500;
+  --fs-display: 32px; --lh-display: 40px; --fw-display: 500;
+  --fs-display-num: 28px; --lh-display-num: 34px; --fw-display-num: 500;
+  --fs-h1: 22px; --lh-h1: 30px; --fw-h1: 600;
+  --fs-h2: 18px; --lh-h2: 26px; --fw-h2: 600;
+  --fs-h3: 15px; --lh-h3: 22px; --fw-h3: 600;
+  --fs-body: 14px; --lh-body: 22px; --fw-body: 400;
+  --fs-body-strong: 14px; --lh-body-strong: 22px; --fw-body-strong: 500;
+  --fs-small: 13px; --lh-small: 20px; --fw-small: 400;
+  --fs-caption: 12px; --lh-caption: 16px; --fw-caption: 500;
+  --fs-overline: 11px; --lh-overline: 16px; --fw-overline: 600;
+  --tracking-overline: 0.06em;
+
+  /* ---- Radius ---- */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-full: 9999px;
+
+  /* ---- Layout ---- */
+  --page-padding: 32px;
+  --page-max-width: 1440px;
+  --sidebar-width: 272px;
+  --sidebar-width-collapsed: 72px;
+  --topbar-height: 64px;
+  --card-padding: 24px;
+  --card-gap: 20px;
+
+  /* ---- Density (comfortable default) ---- */
+  --row-height: 52px;
+  --cell-padding-x: 16px;
+
+  /* ---- Motion ---- */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --easing-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ---- Z-index ---- */
+  --z-dropdown: 50;
+  --z-sticky: 60;
+  --z-overlay: 70;
+  --z-modal: 80;
+  --z-toast: 90;
+  --z-palette: 100;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  /* ---- Color: Night (dark) ---- */
+  --bg: #0a1214;
+  --surface: #111b1e;
+  --surface-2: #172427;
+  --surface-3: #1e2e32;
+  --border: #22343a;
+  --border-strong: #2e444b;
+  --text: #edf2f1;
+  --text-muted: #9aabad;
+  --text-faint: #7e8f91;
+  --primary: #2fb5a9;
+  --primary-fg: #06201e;
+  --primary-soft: #123532;
+  --accent: #d8ae5e;
+  --accent-soft: #2e2615;
+  --success: #3fcb8b;
+  --success-soft: #123124;
+  --warning: #f0b24a;
+  --warning-soft: #33260f;
+  --danger: #f2706a;
+  --danger-soft: #3a1a19;
+  --info: #6ea9ee;
+  --info-soft: #152a40;
+  --sidebar-bg: #081113;
+  --focus-ring: color-mix(in srgb, #2fb5a9 50%, transparent);
+  --overlay-scrim: color-mix(in srgb, #000000 60%, transparent);
+
+  --chart-1: #2fb5a9;
+  --chart-2: #d8ae5e;
+  --chart-3: #6e9bd6;
+  --chart-4: #d98b70;
+  --chart-5: #8fb08b;
+  --chart-6: #a98bc0;
+
+  /* Dark replaces shadows with a hairline border plus a faint top highlight */
+  --elev-card: 0 0 0 1px var(--border), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --elev-raised: 0 0 0 1px var(--border-strong), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --elev-overlay: 0 0 0 1px var(--border-strong), 0 24px 64px rgb(0 0 0 / 0.5);
+
+  color-scheme: dark;
+}
+
+[data-density='compact'] {
+  --row-height: 40px;
+  --cell-padding-x: 12px;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --page-padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+    --duration-slow: 0.01ms;
+  }
+}

@@ -1,0 +1,216 @@
+@import 'tailwindcss';
+@import '../lib/theme/tokens.css';
+
+/*
+ * Tailwind mapping. The default palette, radii and shadows are wiped so only
+ * Desert Luxe tokens exist: bg-teal-700 or rounded-3xl simply do not compile.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-default: var(--border);
+  --color-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-sidebar: var(--sidebar-bg);
+  --color-sidebar-fg: var(--sidebar-text);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-focus: var(--focus-ring);
+  --color-scrim: var(--overlay-scrim);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-source-direct: var(--source-direct);
+  --color-source-walk-in: var(--source-walk-in);
+  --color-source-website: var(--source-website);
+  --color-source-phone: var(--source-phone);
+  --color-source-booking-com: var(--source-booking-com);
+  --color-source-makemytrip: var(--source-makemytrip);
+  --color-source-other: var(--source-other);
+
+  --font-display: var(--family-display);
+  --font-sans: var(--family-sans);
+
+  --text-*: initial;
+  --text-display-xl: var(--fs-display-xl);
+  --text-display-xl--line-height: var(--lh-display-xl);
+  --text-display-xl--font-weight: var(--fw-display-xl);
+  --text-display: var(--fs-display);
+  --text-display--line-height: var(--lh-display);
+  --text-display--font-weight: var(--fw-display);
+  --text-display-num: var(--fs-display-num);
+  --text-display-num--line-height: var(--lh-display-num);
+  --text-display-num--font-weight: var(--fw-display-num);
+  --text-h1: var(--fs-h1);
+  --text-h1--line-height: var(--lh-h1);
+  --text-h1--font-weight: var(--fw-h1);
+  --text-h2: var(--fs-h2);
+  --text-h2--line-height: var(--lh-h2);
+  --text-h2--font-weight: var(--fw-h2);
+  --text-h3: var(--fs-h3);
+  --text-h3--line-height: var(--lh-h3);
+  --text-h3--font-weight: var(--fw-h3);
+  --text-body: var(--fs-body);
+  --text-body--line-height: var(--lh-body);
+  --text-body--font-weight: var(--fw-body);
+  --text-body-strong: var(--fs-body-strong);
+  --text-body-strong--line-height: var(--lh-body-strong);
+  --text-body-strong--font-weight: var(--fw-body-strong);
+  --text-small: var(--fs-small);
+  --text-small--line-height: var(--lh-small);
+  --text-small--font-weight: var(--fw-small);
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: var(--lh-caption);
+  --text-caption--font-weight: var(--fw-caption);
+  --text-overline: var(--fs-overline);
+  --text-overline--line-height: var(--lh-overline);
+  --text-overline--font-weight: var(--fw-overline);
+  --text-overline--letter-spacing: var(--tracking-overline);
+
+  --radius-*: initial;
+  --radius-xs: var(--r-xs);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-full: var(--r-full);
+
+  --shadow-*: initial;
+  --shadow-card: var(--elev-card);
+  --shadow-raised: var(--elev-raised);
+  --shadow-overlay: var(--elev-overlay);
+
+  --ease-*: initial;
+  --ease-standard: var(--easing-standard);
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+
+  --spacing-row: var(--row-height);
+  --spacing-cell-x: var(--cell-padding-x);
+  --spacing-page: var(--page-padding);
+  --spacing-card: var(--card-padding);
+  --spacing-gutter: var(--card-gap);
+  --spacing-topbar: var(--topbar-height);
+  --spacing-sidebar: var(--sidebar-width);
+  --spacing-sidebar-collapsed: var(--sidebar-width-collapsed);
+  --container-content: var(--page-max-width);
+}
+
+/* Token-driven utilities that Tailwind has no theme namespace for */
+@utility z-dropdown { z-index: var(--z-dropdown); }
+@utility z-sticky { z-index: var(--z-sticky); }
+@utility z-overlay { z-index: var(--z-overlay); }
+@utility z-modal { z-index: var(--z-modal); }
+@utility z-toast { z-index: var(--z-toast); }
+@utility z-palette { z-index: var(--z-palette); }
+
+@utility duration-fast { transition-duration: var(--duration-fast); }
+@utility duration-base { transition-duration: var(--duration-base); }
+@utility duration-slow { transition-duration: var(--duration-slow); }
+
+
+/* Maintenance / blocked: hatched surface-3 */
+@utility bg-hatched {
+  background-color: var(--surface-3);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--border-strong) 6px 7px
+  );
+}
+
+/* Composite typography roles (font family + features that utilities can't carry) */
+@utility font-display-role {
+  font-family: var(--family-display);
+  font-optical-sizing: auto;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-in-end {
+  from { transform: translateX(var(--slide-from, 24px)); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@utility animate-fade-up { animation: fade-up var(--duration-slow) var(--easing-standard) both; }
+@utility animate-dialog-in { animation: dialog-in var(--duration-base) var(--easing-standard) both; }
+@utility animate-fade-in { animation: fade-in var(--duration-base) var(--easing-standard) both; }
+@utility animate-slide-in-end { animation: slide-in-end var(--duration-base) var(--easing-standard) both; }
+@utility animate-shimmer {
+  background-image: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@layer base {
+  html {
+    font-family: var(--family-sans);
+    background-color: var(--bg);
+    color: var(--text);
+  }
+  html[lang='ar'] {
+    --family-sans: var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+    --family-display: var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  }
+  [dir='rtl'] {
+    --slide-from: -24px;
+  }
+  body {
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--focus-ring);
+  }
+  ::placeholder {
+    color: var(--text-faint);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
