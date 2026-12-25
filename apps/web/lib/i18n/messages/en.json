@@ -1739,5 +1739,53 @@
         "saved": "Tax saved"
       }
     }
+  },
+  "reservations": {
+    "title": "Reservations calendar",
+    "description": "Every unit and night at a glance. Drag over empty nights to book, drag a booking to move it, drag its ends to change the stay.",
+    "chartLabel": "Reservations by unit and day",
+    "unitsHeader": "Units",
+    "rangeLabel": "Days shown",
+    "rangeOption": "{days} days",
+    "previous": "Earlier",
+    "next": "Later",
+    "today": "Today",
+    "jump": "Jump to date",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "legend": "Legend",
+    "outOfOrder": "Out of order",
+    "freeTitle": "{count, plural, one {# unit free} other {# units free}}",
+    "barLabel": "{guest}, {number}, {arrival} to {departure}",
+    "nightsShort": "{count}n",
+    "loadError": "The calendar could not be loaded.",
+    "retry": "Try again",
+    "noUnits": "Add units to see them here.",
+    "notFree": "Those nights are not free on that unit.",
+    "howTo": "Drag over empty nights to start a booking. Drag a booking to another unit or day, or pull its left or right end. Every change shows the new price before it is saved.",
+    "hover": {
+      "stay": "Stay",
+      "range": "{arrival} to {departure}",
+      "nights": "Nights",
+      "nightsValue": "{count, plural, one {# night} other {# nights}}",
+      "guests": "Guests",
+      "guestsValue": "{adults, plural, one {# adult} other {# adults}}, {children, plural, =0 {no children} one {# child} other {# children}}",
+      "source": "Source",
+      "group": "Group",
+      "groupValue": "{name}, {count, plural, one {# unit} other {# units}}",
+      "total": "Total",
+      "balance": "Balance due"
+    },
+    "move": {
+      "titleMove": "Move this booking?",
+      "titleResize": "Change this stay?",
+      "text": "{number} for {guest}. Nothing is saved until you confirm.",
+      "place": "{unit}, {arrival} to {departure}",
+      "otherType": "This is another unit type, so the nights are priced with a rate plan of that type.",
+      "samePrice": "The price does not change",
+      "keep": "Keep as it was",
+      "confirm": "Confirm change",
+      "saved": "Booking updated"
+    }
   }
 }

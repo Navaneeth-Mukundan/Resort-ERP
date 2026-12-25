@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { CalendarPage } from '@/components/calendar/calendar-page';
 
 export default function Page() {
-  return <PlaceholderPage slug="calendar" />;
+  return <CalendarPage />;
 }

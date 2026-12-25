@@ -19,7 +19,7 @@ export function BookingStatusBadge({ status, className }: { status: BookingStatu
 }
 
 /** The API knows more sources than the theme has colors for: the rest share the neutral one. */
-const THEME_SOURCE: Record<BookingSource, ThemeSource> = {
+export const THEME_SOURCE: Record<BookingSource, ThemeSource> = {
   direct: 'direct',
   website: 'website',
   phone: 'phone',

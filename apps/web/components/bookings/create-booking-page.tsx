@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { PAYMENT_METHODS, addDays, daysBetween, formatAed } from '@resort/shared';
@@ -24,7 +24,7 @@ import { bookingsApi, useAvailability, useBookingMutation, useQuote } from '@/li
 import { ApiError } from '@/lib/api/errors';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { useSession } from '@/lib/auth/session';
-import { formatDay, todayString } from '@/lib/dates';
+import { formatDay, isDay, todayString } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
 import { cn } from '@/lib/utils';
 import { parseAed, parsePercent } from './aed';
@@ -69,9 +69,17 @@ export function CreateBookingPage() {
   const slug = property?.slug ?? '';
   const today = todayString();
 
-  const [step, setStep] = useState(0);
-  const [arrival, setArrival] = useState(today);
-  const [departure, setDeparture] = useState(addDays(today, 2));
+  // Dragging over empty nights on the reservations calendar arrives here with the stay and the unit filled in.
+  const params = useSearchParams();
+  const preArrival = params.get('arrival') ?? '';
+  const preDeparture = params.get('departure') ?? '';
+  const prefilled = isDay(preArrival) && isDay(preDeparture) && preArrival < preDeparture;
+  const preUnit = prefilled ? params.get('unitId') : null;
+  const preselected = useRef(false);
+
+  const [step, setStep] = useState(prefilled ? 1 : 0);
+  const [arrival, setArrival] = useState(prefilled ? preArrival : today);
+  const [departure, setDeparture] = useState(prefilled ? preDeparture : addDays(today, 2));
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
@@ -166,6 +174,17 @@ export function CreateBookingPage() {
       ];
     });
   };
+  useEffect(() => {
+    if (!preUnit || preselected.current || types.length === 0) return;
+    for (const type of types) {
+      const unit = type.freeUnits.find((u) => u.id === preUnit);
+      if (unit) {
+        preselected.current = true;
+        toggleUnit(type, unit);
+        return;
+      }
+    }
+  }, [types, preUnit]);
   const patchLine = (unitId: string, patch: Partial<Line>) => setLines((prev) => prev.map((l) => (l.unitId === unitId ? { ...l, ...patch } : l)));
 
   const confirm = () => {

@@ -5,6 +5,7 @@ import type {
   BookingListItem,
   BookingRecord,
   BookingViewCounts,
+  CalendarData,
   CancelBookingInput,
   CancellationPreview,
   CancellationTerms,
@@ -59,6 +60,7 @@ export const bookingsApi = {
   pay: (propertyId: string, id: string, input: { kind: 'deposit' | 'payment'; amount: number; method: PaymentMethod; reference: string }) =>
     api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/payments`, { body: input }),
   writeOff: (propertyId: string, id: string, input: { reason: string }) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/write-off`, { body: input }),
+  calendar: (propertyId: string, from: string, days: number) => api.get<CalendarData>(`${base(propertyId)}/calendar`, { query: { from, days } }),
   taxes: (propertyId: string) => api.get<TaxConfigRecord[]>(`${base(propertyId)}/tax-configs`),
   createTax: (propertyId: string, input: TaxConfigFields) => api.post<TaxConfigRecord>(`${base(propertyId)}/tax-configs`, { body: input }),
   updateTax: (propertyId: string, id: string, input: Partial<TaxConfigFields>) => api.patch<TaxConfigRecord>(`${base(propertyId)}/tax-configs/${id}`, { body: input }),
@@ -117,6 +119,14 @@ export function useCancellationPreview(propertyId: string, id: string, noShow: b
     queryKey: ['bookings', propertyId, 'cancellation', id, noShow] as const,
     queryFn: () => bookingsApi.cancellationPreview(propertyId, id, noShow),
     enabled: enabled && Boolean(propertyId && id),
+  });
+}
+export function useCalendar(propertyId: string, from: string, days: number) {
+  return useQuery({
+    queryKey: queryKeys.bookings.calendar(propertyId, from, days),
+    queryFn: () => bookingsApi.calendar(propertyId, from, days),
+    enabled: Boolean(propertyId),
+    placeholderData: keepPreviousData,
   });
 }
 export function useTaxConfigs(propertyId: string) {
