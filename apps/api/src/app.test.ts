@@ -174,6 +174,8 @@ describe('list contract over HTTP', () => {
     const res = (await get('/api/v1/audit-logs?filter[action]=page.test&pageSize=2&page=3', owner.headers)).json();
     expect(res.meta).toEqual({ page: 3, pageSize: 2, total: 5 });
     expect(res.data).toHaveLength(1);
+    // The wire shape is the shared AuditLogEntry: no Mongo internals such as _id, orgId or __v.
+    expect(Object.keys(res.data[0]).sort()).toEqual(['action', 'actorId', 'changes', 'createdAt', 'entity', 'entityId', 'id', 'propertyId']);
   });
 });
 

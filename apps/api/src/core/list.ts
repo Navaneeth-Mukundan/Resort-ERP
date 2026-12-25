@@ -116,15 +116,17 @@ export function parseListQuery(query: Record<string, unknown>, config: ListConfi
 }
 
 /** Runs a parsed list against a (tenant-scoped) model and returns `{ data, meta }`. */
-export async function runList<T>(
+export async function runList<T, R = unknown>(
   model: Model<T>,
   parsed: ParsedList,
-  baseFilter: QueryFilter<T> = {},
-): Promise<{ data: unknown[]; meta: ListMeta }> {
+  options: { baseFilter?: QueryFilter<T>; map?: (row: Record<string, unknown>) => R } = {},
+): Promise<{ data: R[]; meta: ListMeta }> {
+  const baseFilter = options.baseFilter ?? {};
   const where = { $and: [baseFilter, parsed.filter] } as QueryFilter<T>;
   const [data, total] = await Promise.all([
     model.find(where).sort(parsed.sort).skip(parsed.skip).limit(parsed.pageSize).lean(),
     model.countDocuments(where),
   ]);
-  return { data, meta: { page: parsed.page, pageSize: parsed.pageSize, total } };
+  const map = options.map ?? ((row: Record<string, unknown>) => row as R);
+  return { data: (data as unknown as Record<string, unknown>[]).map(map), meta: { page: parsed.page, pageSize: parsed.pageSize, total } };
 }
