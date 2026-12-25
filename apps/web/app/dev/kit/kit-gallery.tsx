@@ -44,9 +44,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import type { Density, Theme } from '@/lib/theme/tokens';
 import { useTheme } from '@/lib/theme/theme-provider';
-import { SampleDashboard } from './sample-dashboard';
-import { sampleBookings } from './sample-data';
-import type { SampleBooking } from './sample-data';
+import { SampleDashboard } from '@/components/sample/sample-dashboard';
+import { sampleBookings } from '@/components/sample/sample-data';
+import type { SampleBooking } from '@/components/sample/sample-data';
 
 const PAGE_SIZE = 5;
 
