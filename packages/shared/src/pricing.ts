@@ -75,7 +75,7 @@ export type ExtraMode = (typeof EXTRA_MODES)[number];
 export const DISCOUNT_TYPES = ['percent', 'fixed'] as const;
 export type DiscountType = (typeof DISCOUNT_TYPES)[number];
 
-export interface PricingPlan extends Pick<RatePlanFields, 'baseRate' | 'weekendRate' | 'weekendDays' | 'seasonalOverrides' | 'extraAdult' | 'extraChild'> {}
+export type PricingPlan = Pick<RatePlanFields, 'baseRate' | 'weekendRate' | 'weekendDays' | 'seasonalOverrides' | 'extraAdult' | 'extraChild'>;
 
 export interface PriceUnitInput {
   /** Identifies the line in the result. */

@@ -457,7 +457,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       }
       if (!body.autoAssign) throw conflict('One of the units is not free for these dates');
       const original = await Unit.findOne({ _id: oid(line.unitId, 'Unit') }).select('unitTypeId').lean<{ unitTypeId: Types.ObjectId }>();
-      const candidates = await Unit.find({ propertyId: scope.propertyId, unitTypeId: original?.unitTypeId, active: true, maxAdults: { $gte: line.adults }, maxChildren: { $gte: line.children } }).sort({ name: 1 }).lean<Row<{ name: string }>[]>();
+      const candidates = await Unit.find({ propertyId: scope.propertyId, unitTypeId: original?.unitTypeId, active: { $ne: false }, maxAdults: { $gte: line.adults }, maxChildren: { $gte: line.children } }).sort({ name: 1 }).lean<Row<{ name: string }>[]>();
       const pick = candidates.find((c) => !busy.has(String(c._id)) && !used.has(String(c._id)));
       if (!pick) throw conflict('No unit of the same type is free for these dates');
       used.add(String(pick._id));

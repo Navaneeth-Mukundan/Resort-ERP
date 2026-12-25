@@ -165,8 +165,10 @@ export async function resolveStay(scope: Scope, stay: StayInput): Promise<Resolv
       if (nights < (plan.minStay ?? 1)) fields[`units.${i}.ratePlanId`] = `${plan.name} needs at least ${plan.minStay} nights`;
       else if (plan.maxStay != null && nights > plan.maxStay) fields[`units.${i}.ratePlanId`] = `${plan.name} allows at most ${plan.maxStay} nights`;
     }
-    if (line.adults > unit.maxAdults) fields[`units.${i}.adults`] = `${unit.name} takes at most ${unit.maxAdults} adults`;
-    if (line.children > unit.maxChildren) fields[`units.${i}.children`] = `${unit.name} takes at most ${unit.maxChildren} children`;
+    const maxAdults = unit.maxAdults ?? 2;
+    const maxChildren = unit.maxChildren ?? 0;
+    if (line.adults > maxAdults) fields[`units.${i}.adults`] = `${unit.name} takes at most ${maxAdults} adults`;
+    if (line.children > maxChildren) fields[`units.${i}.children`] = `${unit.name} takes at most ${maxChildren} children`;
     lines.push({ unit, type, plan, adults: line.adults, children: line.children, customRate: line.customRate ?? null });
   });
   if (Object.keys(fields).length > 0) throw invalid(fields);
@@ -323,15 +325,15 @@ export async function searchAvailability(
   if (nights > 365) throw invalid({ departure: 'A stay cannot be longer than 365 nights' });
   const [types, allUnits, plans, busy] = await Promise.all([
     UnitType.find({ propertyId: scope.propertyId }).sort({ name: 1 }).lean<Row<UnitTypeDoc>[]>(),
-    Unit.find({ propertyId: scope.propertyId, active: true }).sort({ name: 1 }).lean<Row<UnitDoc>[]>(),
+    Unit.find({ propertyId: scope.propertyId, active: { $ne: false } }).sort({ name: 1 }).lean<Row<UnitDoc>[]>(),
     RatePlan.find({ propertyId: scope.propertyId, active: true }).sort({ createdAt: 1 }).lean<Row<RatePlanDoc>[]>(),
     findBusy(scope, query.arrival, query.departure, query.excludeBookingId ? { excludeBookingId: query.excludeBookingId } : {}),
   ]);
   const manual = await manualRatesFor(scope, types.map((t) => t._id), query.arrival, query.departure);
 
-  const result: AvailabilityType[] = types.map((type) => {
+  const result: AvailabilityType[] = types.filter((type) => allUnits.some((u) => String(u.unitTypeId) === String(type._id))).map((type) => {
     const units = allUnits.filter((u) => String(u.unitTypeId) === String(type._id));
-    const free = units.filter((u) => !busy.has(String(u._id)) && u.maxAdults >= query.adults && u.maxChildren >= query.children);
+    const free = units.filter((u) => !busy.has(String(u._id)) && (u.maxAdults ?? 2) >= query.adults && (u.maxChildren ?? 0) >= query.children);
     const typePlans = plans.filter((p) => String(p.unitTypeId) === String(type._id));
     const options: (Row<RatePlanDoc> | null)[] = typePlans.length ? typePlans : [null];
     return {
@@ -340,7 +342,7 @@ export async function searchAvailability(
       category: type.category,
       occupancy: type.defaultOccupancy,
       totalUnits: units.length,
-      freeUnits: free.map((u) => ({ id: String(u._id), name: u.name, maxAdults: u.maxAdults, maxChildren: u.maxChildren, floor: u.floor ?? '' })),
+      freeUnits: free.map((u) => ({ id: String(u._id), name: u.name, maxAdults: u.maxAdults ?? 2, maxChildren: u.maxChildren ?? 0, floor: u.floor ?? '' })),
       plans: options.map((plan) => {
         const priced = priceUnit(
           { key: 'q', adults: query.adults, children: query.children, occupancy: type.defaultOccupancy, plan: plan ? planPricing(plan) : typeFallbackPlan(type), manualRates: manual.get(String(type._id)) ?? {} },
@@ -472,7 +474,8 @@ export async function createBooking(scope: Scope, property: PropertyInfo, input:
 }
 
 /** Runs `fn` as the organization (no signed-in user): used by scripts that create bookings outside a request. */
-export const asOrg = <T>(orgId: Types.ObjectId, fn: () => T): T => runWithTenant({ orgId: String(orgId), userId: null, allowedPropertyIds: null }, fn);
+export const asOrg = <T>(orgId: Types.ObjectId, fn: () => T, userId: Types.ObjectId | null = null): T =>
+  runWithTenant({ orgId: String(orgId), userId: userId ? String(userId) : null, allowedPropertyIds: null }, fn);
 
 // ---------------------------------------------------------------------------
 // Records
