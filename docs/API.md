@@ -12,3 +12,20 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | `GET /files` | `files.view` | Filters: mimeType, propertyId, createdAt |
 | `GET /files/:id/url` | `files.view` | Signed link, valid `FILE_URL_TTL_SECONDS`. Other organizations' ids answer 404 |
 | `GET /files/:id/download?expires&signature` | public | The signature is the credential |
+| `GET /properties` | `properties.view` | Properties the caller can see, with unit and unit-type counts. Drafts only for people with `properties.manage` |
+| `POST /properties` | `properties.manage` | Organization-wide owners and managers only. Body `{ name, type }` creates a draft with a generated slug and code |
+| `GET /properties/stats` | `properties.view` | Today's numbers per property. Zeros with `hasBookings: false` until bookings exist; money is `null` without `reports.financial.view` |
+| `GET /properties/overview?from&to` | `reports.financial.view` | Combined and per-property revenue, expenses, profit, occupancy, ADR and RevPAR. `hasData: false` until there is data |
+| `GET /properties/:propertyId` | `properties.view` | One property |
+| `PATCH /properties/:propertyId` | `properties.manage` | Partial update (details, hours, taxes, invoices, `setupStep`). A draft cannot be set `active` here |
+| `POST /properties/:propertyId/activate` | `properties.manage` | Checks location, times, at least one unit type and one unit (422 lists what is missing), then opens the property |
+| `DELETE /properties/:propertyId` | `properties.manage` | Drafts only (soft delete) |
+| `POST /properties/:propertyId/photos` | `properties.manage` | `multipart/form-data` with `file` (JPG, PNG, WebP). The first photo is the cover |
+| `PUT /properties/:propertyId/photos` | `properties.manage` | `{ photoIds }` reorders; must list exactly the current photos |
+| `DELETE /properties/:propertyId/photos/:fileId` | `properties.manage` | Removes a photo |
+| `GET/POST /properties/:propertyId/unit-types` | `units.view` / `units.manage` | Unit types (name, category, default occupancy, starting rate in fils) |
+| `PATCH/DELETE /properties/:propertyId/unit-types/:typeId` | `units.manage` | Delete refused (409) while units of that type exist |
+| `GET/POST /properties/:propertyId/units` | `units.view` / `units.manage` | `POST { unitTypeId, names[] }` adds many; duplicate names answer 422 |
+| `PATCH/DELETE /properties/:propertyId/units/:unitId` | `units.manage` | Rename, change type, soft delete |
+| `GET /organization` | `properties.view` | Legal name, TRN, address, currency, timezone |
+| `PATCH /organization` | `org.manage` | Owner only |
