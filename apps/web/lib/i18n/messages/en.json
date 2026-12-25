@@ -1663,5 +1663,81 @@
       "close": "Close",
       "done": "The fee was written off"
     }
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Property settings. Taxes and fees are here; the rest arrives with later steps.",
+    "taxes": {
+      "title": "Taxes and fees",
+      "cardText": "VAT, service charge, municipality and tourism fees, in the order they are applied.",
+      "description": "What is added to a booking's price and in which order. Existing bookings keep the taxes they were made with.",
+      "add": "Add a tax or fee",
+      "listTitle": "Taxes and fees",
+      "orderHint": "They are applied from top to bottom. A compound tax is charged on the price plus the taxes above it.",
+      "empty": "No taxes or fees yet.",
+      "off": "Off",
+      "placeholder": "Waiting for the accountant",
+      "loadError": "The taxes could not be loaded.",
+      "retry": "Try again",
+      "summary": {
+        "percentage": "{value} of the price",
+        "fixed_per_night": "{value} per unit and night",
+        "fixed_per_stay": "{value} per unit and stay"
+      },
+      "inclusiveShort": "Included in the price",
+      "exclusiveShort": "Added on top",
+      "compoundShort": "Compound",
+      "categories": {
+        "accommodation": "Nights",
+        "extras": "Extras"
+      },
+      "toggle": "Charge {name}",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "edit": "Edit {name}",
+      "delete": "Delete {name}",
+      "deleteTitle": "Delete {name}?",
+      "deleteText": "New bookings will no longer be charged this. Existing bookings keep what they were charged.",
+      "deleteConfirm": "Delete",
+      "deleted": "Tax deleted",
+      "example": {
+        "title": "Example: 3 nights",
+        "text": "One unit for three nights with the taxes as they are now.",
+        "rate": "Nightly rate (AED)",
+        "extras": "Extras for the stay (AED)",
+        "nights": "{nights, plural, one {# night} other {# nights}} at {rate}",
+        "extrasLine": "Extras",
+        "taxIncluded": "{name} (included)",
+        "total": "The guest pays"
+      },
+      "dialog": {
+        "addTitle": "Add a tax or fee",
+        "editTitle": "Edit tax or fee",
+        "text": "Percentages are worked out on the price after discount. Fixed amounts are per unit.",
+        "name": "Name",
+        "kind": "How it is charged",
+        "kinds": {
+          "percentage": "Percentage of the price",
+          "fixed_per_night": "Fixed amount per unit and night",
+          "fixed_per_stay": "Fixed amount per unit and stay"
+        },
+        "valuePercent": "Percentage",
+        "valueAed": "Amount (AED)",
+        "inclusive": "Already included in the prices",
+        "inclusiveHint": "It is shown on the bill but not added to the total.",
+        "compound": "Compound",
+        "compoundHint": "Charged on the price plus the taxes above it, like VAT on a service charge.",
+        "appliesTo": "Charged on",
+        "categories": {
+          "accommodation": "Nights",
+          "extras": "Extras"
+        },
+        "enabled": "Charged on new bookings",
+        "example": "Example with this tax",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saved": "Tax saved"
+      }
+    }
   }
 }
