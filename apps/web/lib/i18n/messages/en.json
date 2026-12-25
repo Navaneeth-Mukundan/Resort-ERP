@@ -293,5 +293,23 @@
       "status": "Status",
       "total": "Total"
     }
+  },
+  "errors": {
+    "unauthenticated": "Sign in to continue",
+    "sessionExpired": "Your session ended. Sign in again",
+    "forbidden": "You do not have permission to do this",
+    "not_found": "We could not find what you were looking for",
+    "conflict": "This was changed or already exists. Refresh and try again",
+    "validation_failed": "Some fields are not valid",
+    "rate_limited": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}",
+    "payload_too_large": "That file is too large",
+    "unsupported_media_type": "That file type is not supported",
+    "service_unavailable": "The service is temporarily unavailable. Try again shortly",
+    "internal_error": "Something went wrong on our side",
+    "network": "Cannot reach the server. Check your connection",
+    "timeout": "The request took too long. Try again",
+    "offline": "You are offline",
+    "aborted": "The request was cancelled",
+    "unknown": "Something went wrong"
   }
 }
