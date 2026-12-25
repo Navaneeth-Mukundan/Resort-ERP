@@ -15,7 +15,7 @@ const schema = z.object({
   /** HS256 signing key for access tokens and signed file links. At least 32 characters. */
   JWT_SECRET: optionalString,
   COOKIE_SECRET: optionalString,
-  /** 32 random bytes, base64. Encrypts guest ID images at rest. Required in production; in development and tests a key is derived from JWT_SECRET (with a startup warning). */
+  /** 32 random bytes (base64 or 64 hex characters). Encrypts guest ID images at rest. Required in production; in development and tests a key is derived from JWT_SECRET (with a startup warning). */
   ID_ENCRYPTION_KEY: optionalString,
   /** Local disk root for uploads (the S3 adapter replaces this later). */
   UPLOAD_DIR: z.string().min(1).default('./uploads'),

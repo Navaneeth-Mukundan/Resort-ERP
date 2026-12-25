@@ -10,12 +10,16 @@ export interface IdCrypto {
   decrypt(blob: Buffer): Buffer;
 }
 
+/** 32 bytes written as base64 (`openssl rand -base64 32`) or as 64 hex characters (`openssl rand -hex 32`). */
+export function parseEncryptionKey(value: string): Buffer {
+  const text = value.trim();
+  const key = /^[0-9a-f]{64}$/i.test(text) ? Buffer.from(text, 'hex') : Buffer.from(text, 'base64');
+  if (key.length !== 32) throw new Error('ID_ENCRYPTION_KEY must be 32 bytes, written as base64 or as 64 hex characters');
+  return key;
+}
+
 function keyFrom(env: Env): Buffer {
-  if (env.ID_ENCRYPTION_KEY) {
-    const key = Buffer.from(env.ID_ENCRYPTION_KEY, 'base64');
-    if (key.length !== 32) throw new Error('ID_ENCRYPTION_KEY must be 32 bytes, base64 encoded');
-    return key;
-  }
+  if (env.ID_ENCRYPTION_KEY) return parseEncryptionKey(env.ID_ENCRYPTION_KEY);
   if (!env.JWT_SECRET) throw new Error('JWT_SECRET is required');
   return Buffer.from(hkdfSync('sha256', env.JWT_SECRET, 'resort-os', 'guest-id-documents', 32));
 }
