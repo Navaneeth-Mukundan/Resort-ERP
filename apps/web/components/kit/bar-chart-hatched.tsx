@@ -24,23 +24,44 @@ interface BarShapeProps {
   width?: number;
   height?: number;
   index?: number;
+  /** Full-height band of this category, supplied by Recharts when `background` is set. */
+  background?: { x?: number; y?: number; width?: number; height?: number };
 }
 
+const PILL_W = 84;
+
 /**
- * Calm bar chart: hatched neutral bars, only the selected bar is solid accent with a
- * floating pill tooltip. No grid lines except a faint baseline.
+ * Calm bar chart: hatched neutral bars, only the active bar is solid accent with a floating pill
+ * showing its value. Hovering (or focusing, or tapping) any bar makes it the active one; the pill
+ * stays on the last bar touched so it never disappears.
  */
 export function HatchedBarChart({ data, formatValue, defaultActive }: HatchedBarChartProps) {
   const reduce = useReducedMotion();
   const patternId = `hatch-${useId().replace(/:/g, '')}`;
   const [active, setActive] = useState(defaultActive ?? data.length - 1);
 
-  const Shape = ({ x = 0, y = 0, width = 0, height = 0, index = 0 }: BarShapeProps) => {
+  // A plain render function (not a component) so hover state changes never remount the bars.
+  const renderBar = (props: BarShapeProps) => {
+    const { x = 0, y = 0, width = 0, height = 0, index = 0, background } = props;
     const isActive = index === active;
     const bar = data[index];
-    const pillW = 84;
     return (
-      <g onMouseEnter={() => setActive(index)} onClick={() => setActive(index)} className="cursor-pointer">
+      <g
+        key={index}
+        className="cursor-pointer outline-none"
+        tabIndex={0}
+        onMouseEnter={() => setActive(index)}
+        onFocus={() => setActive(index)}
+        onClick={() => setActive(index)}
+      >
+        {/* Transparent hit area over the whole category band, so empty space above a short bar still counts. */}
+        <rect
+          x={background?.x ?? x}
+          y={background?.y ?? 0}
+          width={background?.width ?? width}
+          height={background?.height ?? y + height}
+          fill="transparent"
+        />
         <rect
           x={x}
           y={y}
@@ -50,11 +71,11 @@ export function HatchedBarChart({ data, formatValue, defaultActive }: HatchedBar
           fill={isActive ? chartTokens.accent : `url(#${patternId})`}
         />
         {isActive && bar ? (
-          <g>
+          <g pointerEvents="none">
             <rect
-              x={x + width / 2 - pillW / 2}
+              x={x + width / 2 - PILL_W / 2}
               y={y - 38}
-              width={pillW}
+              width={PILL_W}
               height={28}
               rx={14}
               fill={chartTokens.accent}
@@ -88,7 +109,8 @@ export function HatchedBarChart({ data, formatValue, defaultActive }: HatchedBar
         <YAxis hide domain={[0, 'dataMax']} />
         <Bar
           dataKey="value"
-          shape={(props: unknown) => <Shape {...(props as BarShapeProps)} />}
+          background={{ fill: 'transparent' }}
+          shape={(props: unknown) => renderBar(props as BarShapeProps)}
           isAnimationActive={!reduce}
           animationDuration={300}
         />
