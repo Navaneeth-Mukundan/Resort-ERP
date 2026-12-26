@@ -237,7 +237,7 @@ Indexes: every list filter field, `{ orgId, propertyId }` compound on all scoped
 - Unit status strip (vacant clean / vacant dirty / occupied / out of order) with counts.
 - Revenue vs expenses chart (last 6 months), occupancy trend (last 30 days), booking sources donut.
 - Alerts: unpaid balances on departure, overbooked dates, expiring staff documents, pending expense approvals.
-- As built (step 13): expenses in the card and chart come with step 14, the approval alert with step 14 and the staff document alert with step 15. Added alerts: business day still open, late arrivals, overstays. Revenue leaves out cancellation and no-show fees and credit notes.
+- As built (steps 13 and 14): the staff document alert comes with step 15. Added alerts: business day still open, late arrivals, overstays. Revenue counts cancellation and no-show fees as other revenue and subtracts credit notes (section 13). The expenses card and chart count approved expenses without recoverable VAT.
 
 ### 7.4 Units & rates
 - Unit types and units CRUD with photos and features; bulk import; duplicate.
@@ -289,6 +289,7 @@ Indexes: every list filter field, `{ orgId, propertyId }` compound on all scoped
 - Approval flow: staff submit → manager/owner approves (configurable threshold).
 - Petty cash book per property.
 - Expense list with filters and totals by category; budget vs actual.
+- As built (step 14): the limit is per property (AED 1,000 to start with); smaller expenses approve themselves. Front office and housekeeping can hand in expenses and see only their own. Categories, budgets and vendors belong to a property. Petty cash is reconciled per month, which locks that month. The seeded "Salaries" category is a placeholder: once payroll exists (step 15 and later), salaries must not be counted in both.
 
 ### 7.11 Employees (HR basics)
 - Employee directory with photo cards and table view; filters by department, property, status.
@@ -392,6 +393,8 @@ All with date range, property filter (or all properties for owner), export to Ex
 - **ADR** = room revenue ÷ occupied unit-nights.
 - **RevPAR** = room revenue ÷ available unit-nights.
 - **Room revenue** excludes taxes and fees.
+- **Other revenue** = extras, folios without a booking, cancellation and no-show fees (excl. taxes). Never part of room revenue, ADR or RevPAR.
+- **Total revenue** = room revenue + other revenue − credit notes issued in the period (excl. taxes). A credit note that only cancels a wrong invoice does not count, because the charges stay.
 - **Profit** (P&L) = total revenue (excl. taxes) − expenses (excl. recoverable VAT) − payroll.
 
 ---

@@ -164,7 +164,7 @@ All routes live under `/api/v1/properties/:propertyId`.
 | `GET /night-audit` | `reports.operational.view` | What closing the open day would do: arrivals not checked in with their no-show fee, overstays, unbalanced folios, the room charges to post, and the totals. `canClose: false` while the business day is ahead of the calendar |
 | `POST /night-audit/close` | `nightAudit.run` | `{ date, noShows: [bookingId] }`. `date` must be the open business day, else 409. Marking no-shows also needs `bookings.cancel`. Cannot be undone |
 | `GET /night-audits?page&pageSize` | `reports.operational.view` | Closed days with their totals, newest first |
-| `GET /dashboard` | `properties.view` | Everything on the property dashboard. `money` is `null` without `reports.financial.view`, `outstanding` without `payments.view` |
+| `GET /dashboard` | `properties.view` | Everything on the property dashboard. `money` is `null` without `reports.financial.view`, `outstanding` without `payments.view`, `expenses` without `expenses.view`; `alerts.pendingApprovals` is 0 without `expenses.approve` |
 
 **Business date.** The day after the last closed day. Until the first close it follows the calendar. Check-in, check-out, undo, room moves, cancellation fees, new folios, the calendar, the outstanding report and the dashboard use it. Invoices keep the calendar date as their issue date, and the cash report keeps the calendar day.
 
@@ -174,4 +174,35 @@ All routes live under `/api/v1/properties/:propertyId`.
 
 **Reminder.** When a day is still open at 02:00 the next night, the front desk and the general managers get one email (the owners when the property has neither). Only for properties that have closed a day before.
 
-**Key figures.** Occupancy = occupied ÷ available unit-nights, without units out of order. ADR = room revenue ÷ occupied unit-nights. RevPAR = room revenue ÷ available unit-nights. Room revenue is after discount and without taxes and fees. "Revenue" adds extras (on the arrival day) and folios without a booking. Cancellation and no-show fees and credit notes are not in it.
+**Key figures.** Occupancy = occupied ÷ available unit-nights, without units out of order. ADR = room revenue ÷ occupied unit-nights. RevPAR = room revenue ÷ available unit-nights. Room revenue is after discount and without taxes and fees. "Other revenue" is extras (on the arrival day), folios without a booking, and cancellation and no-show fees without their taxes (on the business day they were charged; a fee that is written off comes off again on that day). Revenue = room revenue + other revenue − credit notes, before tax, on the day the note is issued. Fees and credit notes never touch room revenue, ADR or RevPAR. Only notes with `scope: "amounts"` count: a `"whole"` note cancels a wrong invoice while the charges stay and are invoiced again. Profit in `/properties/overview` = revenue − approved expenses without recoverable VAT.
+
+## Expenses
+
+All routes live under `/api/v1/properties/:propertyId`. People with `expenses.view` see every expense. People with only `expenses.create` (front office, housekeeping) see and change their own; another person's answers 404.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /expenses?from&to&categoryId&vendorId&status&paid&q&sort&page&pageSize` | view or create | A main category includes its sub-categories. `q` searches number, notes and vendor. `sort`: `date`, `amount`, `number` |
+| `GET /expenses/summary` | view or create | Same filters: totals, recoverable VAT, unpaid, and cost by category. Rejected ones only when `status=rejected` |
+| `POST /expenses` | `expenses.create` | `{ date, categoryId, vendorId?, amount, vat?, vatRecoverable?, paid?, method?, paidOn?, notes? }`. `amount` includes `vat`. Paid needs `method` and `paidOn` |
+| `GET /expenses/:id` | view or create | With signed receipt links |
+| `PATCH /expenses/:id` | `expenses.create` | Any field plus the `updatedAt` you read (409 when it changed since). Approved ones need `expenses.approve` |
+| `DELETE /expenses/:id` | `expenses.create` | Same rule. Soft delete |
+| `POST /expenses/:id/decision` | `expenses.approve` | `{ decision: "approve" \| "reject", updatedAt, reason }`; `reason` for a rejection. 409 when it was changed or already decided |
+| `POST /expenses/:id/receipts`, `DELETE .../receipts/:fileId` | `expenses.create` | Multipart, up to 5 JPG, PNG, WebP or PDF. Receipts do not appear in `/files` |
+| `GET /expense-settings`, `PUT /expense-settings` | view or create, `settings.manage` | `{ approvalThreshold }` in fils |
+| `GET /expense-categories` | view or create | With their budgets. A property without any gets the standard list |
+| `POST`, `PATCH /:id`, `DELETE /:id` on `/expense-categories` | `expenses.approve` | Two levels. One that was used cannot be deleted, only switched off (`active: false`) |
+| `PUT /expense-categories/:id/budget` | `expenses.approve` | `{ from: "YYYY-MM", amount }`. Counts from that month until the next change; `null` ends it |
+| `GET /reports/budget?month` | `expenses.view` | Budget, approved cost and cost still waiting, by category |
+| `GET /vendors` | view or create | Bank details only with `expenses.view` |
+| `POST /vendors`, `PUT /vendors/:id` | `expenses.approve` | TRN has 15 digits, IBAN check digits are verified |
+| `GET /petty-cash?month` | `expenses.view` | The month's book with a running balance, and why it cannot be reconciled yet (`blocked`) |
+| `POST /petty-cash/opening`, `POST /petty-cash/top-ups`, `DELETE /petty-cash/entries/:id` | `expenses.approve` | One opening balance per property |
+| `POST /petty-cash/reconciliations` | `expenses.approve` | `{ month, counted, expected, notes }`. `expected` is the closing balance you were shown, 409 when the book moved. Cannot be undone |
+
+**Approval.** Adding an expense submits it. Below the property's limit (AED 1,000 unless set) it is approved automatically; from the limit on it waits. A waiting or rejected expense that is changed is submitted again. People who may approve can also approve their own. Every step is audit-logged.
+
+**Cost.** Amount without VAT that can be claimed back. The dashboard, budgets and profit count approved expenses only, on the date of the bill, paid or not.
+
+**Petty cash.** Expenses paid with `petty_cash` appear in the book by themselves on `paidOn`, waiting ones included, rejected ones not. Reconciling a finished month books the difference on its last day, opens the next month with the counted cash and locks the month: the amount and payment of its expenses can no longer change.
