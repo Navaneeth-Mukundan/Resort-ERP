@@ -10,3 +10,4 @@ export * from './rates';
 export * from './guests';
 export * from './pricing';
 export * from './bookings';
+export * from './front-desk';

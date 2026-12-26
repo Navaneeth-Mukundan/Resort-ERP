@@ -28,6 +28,21 @@ taxConfigSchema.plugin(tenancyPlugin, { property: 'required', softDelete: true }
 taxConfigSchema.index({ orgId: 1, propertyId: 1, order: 1 });
 export const TaxConfig = mongoose.model<TaxConfigDoc>('TaxConfig', taxConfigSchema);
 
+/** What happened at the front desk for one unit of a booking. It lives on the line, so it changes in one write with the booking's status. */
+export interface StayDoc {
+  /** Null for guests who were in house before the front desk recorded times. */
+  checkedInAt: Date | null;
+  checkedInBy: string;
+  checkedOutAt: Date | null;
+  checkedOutBy: string;
+  /** The day (at the property) the guest left; the nights after it are given back. */
+  leftOn: string | null;
+  keyNumber: string;
+  guestIds: Id[];
+  /** Room moves, oldest first. The nights before `date` belong to `fromUnitId`; the line's `unitId` is the current room. */
+  moves: { fromUnitId: Id; toUnitId: Id; date: string; at: Date; by: string; reason: string }[];
+}
+
 export interface BookingLineDoc {
   _id: Id;
   unitId: Id;
@@ -41,6 +56,8 @@ export interface BookingLineDoc {
   departure?: string;
   /** The rate plan as it was when the unit was booked. Absent on older bookings. */
   planSnapshot?: PlanSnapshot | null;
+  /** Absent until check-in. */
+  stay?: StayDoc | null;
 }
 
 export interface BookingPaymentDoc {
@@ -84,6 +101,7 @@ export interface BookingDoc {
   /** The tax rules the price was worked out with. Absent on older bookings. */
   taxRules?: TaxRule[];
   writeOff?: { amount: number; reason: string; at: Date; by: string } | null;
+  openBalance?: { amount: number; reason: string; at: Date; by: string } | null;
   cancellation: {
     at: Date;
     reason: string;
@@ -108,6 +126,7 @@ const lineSchema = new Schema(
     arrival: { type: String },
     departure: { type: String },
     planSnapshot: { type: Schema.Types.Mixed, default: null },
+    stay: { type: Schema.Types.Mixed, default: null },
   },
 );
 
@@ -157,6 +176,7 @@ const bookingSchema = new Schema<BookingDoc>(
     },
     taxRules: { type: [Schema.Types.Mixed], default: undefined },
     writeOff: { type: Schema.Types.Mixed, default: null },
+    openBalance: { type: Schema.Types.Mixed, default: null },
     cancellation: { type: Schema.Types.Mixed, default: null },
   },
   { minimize: false },

@@ -8,6 +8,8 @@ export const PERMISSIONS = [
   'bookings.create',
   'bookings.update',
   'bookings.cancel',
+  // Let a guest leave with money still owed (a written reason is required and logged)
+  'bookings.checkOutUnpaid',
   'guests.view',
   'guests.manage',
   'guests.idDocuments.view',

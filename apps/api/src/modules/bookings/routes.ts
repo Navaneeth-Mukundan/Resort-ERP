@@ -57,6 +57,9 @@ import {
   resolveStay,
   searchAvailability,
   stayOf,
+  heldNights,
+  heldStay,
+  stayStateOf,
   toBookingRecords,
   toLineDocs,
   toListItems,
@@ -73,6 +76,7 @@ const listConfig: ListConfig = {
 };
 
 const dateParam = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const CHANGED_MEANWHILE = 'This booking was just changed by someone else. Look at it again and retry.';
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const oid = (id: string, what = 'Booking'): Types.ObjectId => {
@@ -111,23 +115,23 @@ export function viewFilter(view: BookingView, today: string): QueryFilter<unknow
   }
 }
 
+export async function scopeOf(propertyId: string): Promise<{ scope: Scope; property: Awaited<ReturnType<typeof loadProperty>> }> {
+  const id = oid(propertyId, 'Property');
+  if (!(await Property.exists({ _id: id }))) throw notFound('Property');
+  return { scope: { orgId: new Types.ObjectId(requireOrgContext().orgId), propertyId: id }, property: await loadProperty(id) };
+}
+
+export async function loadBooking(scope: Scope, bookingId: string): Promise<BookingRow> {
+  const row = await Booking.findOne({ _id: oid(bookingId), propertyId: scope.propertyId }).lean<BookingRow>();
+  if (!row) throw notFound('Booking');
+  return row;
+}
+
 /** Bookings: availability, pricing quotes, create, list, change, cancel, no-show, duplicate and deposits. */
 export function bookingRoutes(app: FastifyInstance): void {
   type P = { Params: { propertyId: string } };
   type PB = { Params: { propertyId: string; bookingId: string } };
   const base = '/api/v1/properties/:propertyId';
-
-  async function scopeOf(propertyId: string): Promise<{ scope: Scope; property: Awaited<ReturnType<typeof loadProperty>> }> {
-    const id = oid(propertyId, 'Property');
-    if (!(await Property.exists({ _id: id }))) throw notFound('Property');
-    return { scope: { orgId: new Types.ObjectId(requireOrgContext().orgId), propertyId: id }, property: await loadProperty(id) };
-  }
-
-  async function loadBooking(scope: Scope, bookingId: string): Promise<BookingRow> {
-    const row = await Booking.findOne({ _id: oid(bookingId), propertyId: scope.propertyId }).lean<BookingRow>();
-    if (!row) throw notFound('Booking');
-    return row;
-  }
 
   const summary = (r: Awaited<ReturnType<typeof toBookingRecords>>[number]): Record<string, unknown> => ({
     arrival: r.arrival,
@@ -211,7 +215,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       .select('firstName lastName')
       .lean<{ _id: Types.ObjectId; firstName: string; lastName: string }[]>();
     const names = new Map(guests.map((g) => [String(g._id), `${g.firstName} ${g.lastName}`.trim()]));
-    const booked = new Set(bookings.flatMap((b) => b.units.map((l) => String(l.unitId))));
+    const booked = new Set(bookings.flatMap((b) => b.units.flatMap((l) => [String(l.unitId), ...(l.stay?.moves ?? []).map((m) => String(m.fromUnitId))])));
     const collator = new Intl.Collator('en', { numeric: true });
     const data: CalendarData = {
       from,
@@ -231,15 +235,21 @@ export function bookingRoutes(app: FastifyInstance): void {
         .filter((t) => t.units.length > 0),
       bars: bookings.flatMap((b) =>
         b.units
-          .map((l) => ({ l, arrival: l.arrival ?? b.arrival, departure: l.departure ?? b.departure }))
+          .flatMap((l) => {
+            const state = stayStateOf(b, l);
+            const rooms = heldNights({ unitId: String(l.unitId), arrival: l.arrival ?? b.arrival, departure: l.departure ?? b.departure }, l.stay);
+            return rooms.map((room, i) => ({ l, ...room, past: i < rooms.length - 1 || room.unitId !== String(l.unitId), status: state === 'expected' ? ('confirmed' as const) : state === 'in_house' ? ('checked_in' as const) : state }));
+          })
           .filter((x) => x.arrival <= lastNight && x.departure >= from)
-          .map(({ l, arrival, departure }) => ({
+          .map(({ l, unitId, arrival, departure, past, status }) => ({
             bookingId: String(b._id),
+            lineId: String(l._id),
+            past,
             confirmationNo: b.confirmationNo,
-            status: b.status,
+            status,
             source: b.source,
             guestName: names.get(String(b.guestId)) ?? '',
-            unitId: String(l.unitId),
+            unitId,
             arrival,
             departure,
             nights: Math.round((Date.parse(departure) - Date.parse(arrival)) / 86_400_000),
@@ -429,6 +439,17 @@ export function bookingRoutes(app: FastifyInstance): void {
       }
     });
     if (Object.keys(fields).length > 0) throw invalid(fields);
+    // Guests who are in house change room with a room move, which keeps the nights they already spent where they were.
+    for (const line of booking.units) {
+      const state = stayStateOf(booking, line);
+      const kept = next.units.find((u) => u.unitId === String(line.unitId));
+      if (booking.status !== 'checked_in' || state === 'expected') continue;
+      if (!kept) throw new AppError('conflict', 'A guest is in this unit. Use the room move at the front desk instead.', { units: 'Use the room move' });
+      const before = line.departure ?? booking.departure;
+      if (kept.departure === before) continue;
+      if (state === 'checked_out') throw conflict('This unit has checked out, so its dates stay as they are');
+      if (kept.departure! < today || kept.departure! < (line.stay?.moves.at(-1)?.date ?? '')) throw invalid({ departure: 'A guest who is in house cannot leave in the past' });
+    }
     const stayChanged = stayKey(next) !== stayKey(current);
     return { scope, property, booking, patch, next, stayChanged, wantsCurrentPolicy: patch.applyCurrentPolicy === true };
   }
@@ -451,7 +472,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       return ok(same);
     }
     const resolved = await resolveStay(scope, next, { existing: booking });
-    const busy = await findBusyLines(scope, next, booking._id);
+    const busy = await findBusyLines(scope, heldStay(next, booking), booking._id);
     const names = new Map(resolved.lines.map((l) => [String(l.unit._id), l.unit.name]));
     const termsAfter = wantsCurrentPolicy ? resolved.terms : booking.terms;
     const preview: ModifyPreview = {
@@ -477,7 +498,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       ...(patch.specialRequests !== undefined ? { specialRequests: patch.specialRequests } : {}),
       ...(patch.groupName !== undefined ? { groupName: patch.groupName } : {}),
     };
-    let finishRelease: (() => Promise<void>) | null = null;
+    let nights: Awaited<ReturnType<typeof moveNights>> | null = null;
     if (stayChanged || wantsCurrentPolicy) {
       // Only a change to the stay is priced again, and only its new nights; everything else keeps the agreed price.
       const resolved = await resolveStay(scope, next, { existing: booking });
@@ -486,8 +507,9 @@ export function bookingRoutes(app: FastifyInstance): void {
       if (requiresConfirmation && patch.confirmTotal !== resolved.price.grandTotal) {
         throw new AppError('conflict', 'The price or the cancellation policy changes with this edit. Review the preview and confirm the new total.', { confirmTotal: 'Confirm the new total' });
       }
-      await assertFree(scope, next, booking._id);
-      if (stayChanged) finishRelease = await moveNights(scope, booking._id, next);
+      const held = heldStay(next, booking);
+      await assertFree(scope, held, booking._id);
+      if (stayChanged) nights = await moveNights(scope, booking._id, held);
       const keep = new Map<string, PlanSnapshot | null>();
       if (!wantsCurrentPolicy) for (const l of booking.units) if (l.planSnapshot) keep.set(String(l.unitId), l.planSnapshot);
       const stillSamePlan = new Set(booking.units.filter((l) => resolved.lines.some((r) => String(r.unit._id) === String(l.unitId) && String(r.planId ?? '') === String(l.ratePlanId ?? ''))).map((l) => String(l.unitId)));
@@ -496,7 +518,7 @@ export function bookingRoutes(app: FastifyInstance): void {
         arrival: resolved.price.arrival,
         departure: resolved.price.departure,
         nights: resolved.price.nights,
-        units: toLineDocs(resolved, keep),
+        units: toLineDocs(resolved, keep, booking.units),
         extras: next.extras ?? [],
         discount: next.discount ? { type: next.discount.type, value: next.discount.value, reason: next.discount.reason ?? '' } : null,
         pricing: resolved.price,
@@ -509,8 +531,16 @@ export function bookingRoutes(app: FastifyInstance): void {
       });
     }
     const [before] = await toBookingRecords([booking]);
-    await Booking.updateOne({ _id: booking._id }, { $set: set });
-    if (finishRelease) await finishRelease();
+    // Everyone who arrived has left and the units still expected were taken off: the booking is over.
+    const left = set.units as BookingRow['units'] | undefined;
+    if (booking.status === 'checked_in' && left?.some((l) => l.stay) && left.every((l) => l.stay?.checkedOutAt)) set.status = 'checked_out';
+    // The lines are written as a whole, so a check-in or payment saved meanwhile must not be overwritten.
+    const saved = await Booking.updateOne({ _id: booking._id, updatedAt: booking.updatedAt }, { $set: set });
+    if (saved.matchedCount === 0) {
+      await nights?.undo();
+      throw conflict(CHANGED_MEANWHILE);
+    }
+    await nights?.finish();
     const [after] = await toBookingRecords([await loadBooking(scope, request.params.bookingId)]);
     await writeAudit({
       action: 'booking.update',

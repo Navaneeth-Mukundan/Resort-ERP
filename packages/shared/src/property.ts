@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { stayFeeSchema } from './front-desk';
+import type { StayFee } from './front-desk';
 
 export const PROPERTY_TYPES = ['resort', 'villa_compound', 'hotel'] as const;
 export const PROPERTY_STATUSES = ['draft', 'active', 'archived'] as const;
@@ -50,6 +52,9 @@ export const updatePropertySchema = z
     checkOutTime: time,
     /** Weekend nights of the property (0 = Sunday), tinted on the reservations calendar. Rate plans keep their own. */
     weekendDays: z.array(z.number().int().min(0).max(6)).max(7),
+    /** Suggested fees for arriving early and leaving late. */
+    earlyCheckInFee: stayFeeSchema,
+    lateCheckOutFee: stayFeeSchema,
     /** Placeholder until tax configuration (rates, fees) is built with the accountant. */
     taxProfile: z.object({
       vatRegistered: z.boolean(),
@@ -96,6 +101,8 @@ export interface PropertyRecord {
   checkInTime: string;
   checkOutTime: string;
   weekendDays: number[];
+  earlyCheckInFee: StayFee;
+  lateCheckOutFee: StayFee;
   timezone: string;
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };

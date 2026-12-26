@@ -7,7 +7,7 @@ const types: CalendarType[] = [
   { id: 't2', name: 'Suite', category: 'suite', units: [{ id: 'u4', name: 'S-1', floor: '1', active: true }] },
 ];
 const bar = (over: Partial<CalendarBar>): CalendarBar => ({
-  bookingId: 'b1', confirmationNo: 'X-1', status: 'confirmed', source: 'direct', guestName: 'Guest', unitId: 'u1', arrival: '2026-03-03', departure: '2026-03-06', nights: 3,
+  bookingId: 'b1', lineId: 'l1', past: false, confirmationNo: 'X-1', status: 'confirmed', source: 'direct', guestName: 'Guest', unitId: 'u1', arrival: '2026-03-03', departure: '2026-03-06', nights: 3,
   groupName: '', unitCount: 1, adults: 2, children: 0, total: 100, balance: 0, ...over,
 });
 const block: CalendarBlock = { id: 'k1', unitId: 'u2', from: '2026-03-04', to: '2026-03-05', reason: 'Repaint' };

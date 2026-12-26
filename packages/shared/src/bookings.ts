@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { DISCOUNT_TYPES, EXTRA_MODES } from './pricing';
 import type { CancellationCharge, CancellationTerms, PriceBreakdown, PriceExtraInput, PricingPlan, TaxRule } from './pricing';
 import type { DateString, RateSource } from './rates';
-import type { MealPlan } from './units';
+import type { StayRecord, StayState } from './front-desk';
+import type { MealPlan, UnitStatus } from './units';
 
 export const BOOKING_STATUSES = ['confirmed', 'checked_in', 'checked_out', 'cancelled', 'no_show'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
@@ -185,6 +186,9 @@ export interface BookingUnitRecord {
   adults: number;
   children: number;
   customRate: number | null;
+  stayState: StayState;
+  /** Null until check-in. */
+  stay: StayRecord | null;
 }
 
 export interface BookingPaymentRecord {
@@ -244,6 +248,8 @@ export interface BookingRecord {
   cancellation: BookingCancellationRecord | null;
   /** A cancellation or no-show fee that was given up, with who and why. */
   writeOff: { amount: number; reason: string; at: string; by: string } | null;
+  /** The guest checked out with money owed: how much, and who allowed it and why. */
+  openBalance: { amount: number; reason: string; at: string; by: string } | null;
   /** Cancellation terms of the booking's rate plan (the strictest if the units differ), as agreed when it was made. */
   terms: CancellationTerms;
   /** The tax rules the price was worked out with. */
@@ -280,6 +286,7 @@ export interface AvailabilityUnit {
   maxAdults: number;
   maxChildren: number;
   floor: string;
+  status: UnitStatus;
 }
 
 export interface AvailabilityPlan {
@@ -387,9 +394,12 @@ export interface CalendarType {
   units: CalendarUnit[];
 }
 
-/** One unit's stay inside a booking: a booking with three units is three bars. */
+/** One unit's stay inside a booking: a booking with three units is three bars. A guest who moved room has one bar per room. */
 export interface CalendarBar {
   bookingId: string;
+  lineId: string;
+  /** The nights in a room the guest has moved out of: they cannot be changed. */
+  past: boolean;
   confirmationNo: string;
   status: BookingStatus;
   source: BookingSource;

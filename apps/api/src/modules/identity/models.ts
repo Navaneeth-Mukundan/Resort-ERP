@@ -1,5 +1,7 @@
 import mongoose, { Schema } from 'mongoose';
 import {
+  NO_STAY_FEE,
+  STAY_FEE_MODES,
   DENSITIES,
   EMIRATES,
   LOCALES,
@@ -9,7 +11,7 @@ import {
   SETUP_STEPS,
   THEMES,
 } from '@resort/shared';
-import type { Role } from '@resort/shared';
+import type { Role, StayFee } from '@resort/shared';
 import { tenancyPlugin } from '../../tenancy/plugin';
 
 /** Global collections (not tenant-scoped): who can sign in, and which organizations exist. */
@@ -99,6 +101,8 @@ export interface PropertyDoc {
   checkInTime: string;
   checkOutTime: string;
   weekendDays: number[];
+  earlyCheckInFee: StayFee;
+  lateCheckOutFee: StayFee;
   timezone: string;
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };
@@ -109,6 +113,7 @@ export interface PropertyDoc {
 
 /** A hotel, resort or villa compound. Rows created before step 6 lack the newer fields, which default on read. */
 const text = (extra: Record<string, unknown> = {}) => ({ type: String, default: '', trim: true, ...extra });
+const stayFee = { mode: { type: String, enum: STAY_FEE_MODES, default: NO_STAY_FEE.mode }, value: { type: Number, default: NO_STAY_FEE.value, min: 0 } };
 const propertySchema = new Schema<PropertyDoc>({
   name: { type: String, required: true, trim: true },
   slug: { type: String, required: true, lowercase: true, trim: true },
@@ -128,6 +133,8 @@ const propertySchema = new Schema<PropertyDoc>({
   checkInTime: { type: String, default: '14:00' },
   checkOutTime: { type: String, default: '11:00' },
   weekendDays: { type: [Number], default: [5, 6] },
+  earlyCheckInFee: stayFee,
+  lateCheckOutFee: stayFee,
   timezone: { type: String, default: 'Asia/Dubai' },
   currency: { type: String, default: 'AED' },
   taxProfile: {

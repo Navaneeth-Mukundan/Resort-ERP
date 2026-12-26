@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import { SETUP_STEPS, daysBetween } from '@resort/shared';
+import { NO_STAY_FEE, SETUP_STEPS, daysBetween } from '@resort/shared';
 import type { OverviewResult, PropertyRecord, PropertyStats } from '@resort/shared';
 import { requireOrgContext } from '../../tenancy/context';
 import { withDeleted } from '../../tenancy/plugin';
@@ -82,6 +82,8 @@ export async function toPropertyRecord(
     checkInTime: doc.checkInTime ?? '14:00',
     checkOutTime: doc.checkOutTime ?? '11:00',
     weekendDays: doc.weekendDays ?? [5, 6],
+    earlyCheckInFee: doc.earlyCheckInFee ?? NO_STAY_FEE,
+    lateCheckOutFee: doc.lateCheckOutFee ?? NO_STAY_FEE,
     timezone: doc.timezone ?? 'Asia/Dubai',
     currency: doc.currency ?? 'AED',
     taxProfile: {
