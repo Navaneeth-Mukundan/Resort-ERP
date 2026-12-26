@@ -58,6 +58,10 @@ export const queryKeys = {
     outstanding: (propertyId: string) => ['billing', propertyId, 'outstanding'] as const,
     cash: (propertyId: string, date: string) => ['billing', propertyId, 'cash', date] as const,
   },
+  expenses: {
+    all: ['expenses'] as const,
+    list: (propertyId: string, what: string, params: unknown) => ['expenses', propertyId, what, params] as const,
+  },
   organization: ['organization'] as const,
   files: {
     all: ['files'] as const,

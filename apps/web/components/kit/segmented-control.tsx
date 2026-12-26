@@ -35,7 +35,7 @@ export function SegmentedControl<T extends string>({
         <ToggleGroup.Item
           key={o.value}
           value={o.value}
-          className="rounded-full px-4 py-1.5 text-small text-muted transition-colors duration-fast ease-standard hover:text-ink data-[state=on]:bg-ink data-[state=on]:text-bg"
+          className="whitespace-nowrap rounded-full px-4 py-1.5 text-small text-muted transition-colors duration-fast ease-standard hover:text-ink data-[state=on]:bg-ink data-[state=on]:text-bg"
         >
           {o.label}
         </ToggleGroup.Item>

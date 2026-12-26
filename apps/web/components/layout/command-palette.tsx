@@ -58,7 +58,7 @@ export function CommandPalette() {
     const list: Command[] = [
       { id: 'a-new-booking', group: 'actions', label: t('palette.actions.newBooking'), keywords: 'reservation create add', run: go(here(newBookingPath)) },
       { id: 'a-check-in', group: 'actions', label: t('palette.actions.checkIn'), keywords: 'arrival front desk', run: go(here((id) => propertyPath(id, 'front-desk'))) },
-      { id: 'a-add-expense', group: 'actions', label: t('palette.actions.addExpense'), keywords: 'cost spend vendor', run: go(here((id) => propertyPath(id, 'expenses'))) },
+      { id: 'a-add-expense', group: 'actions', label: t('palette.actions.addExpense'), keywords: 'cost spend vendor', run: go(here((id) => `${propertyPath(id, 'expenses')}?add=1`)) },
       { id: 'a-new-guest', group: 'actions', label: t('palette.actions.newGuest'), keywords: 'customer profile', run: go(here((id) => propertyPath(id, 'guests'))) },
       ...navItems.map<Command>((i) => ({
         id: `p-${i.slug}`,

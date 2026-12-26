@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { ExpensesPage } from '@/components/expenses/expenses-page';
 
 export default function Page() {
-  return <PlaceholderPage slug="expenses" />;
+  return <ExpensesPage />;
 }

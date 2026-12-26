@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { CalendarX, CircleCheck, CreditCard, LogIn, LogOut, MoonStar, UserRoundX } from 'lucide-react';
+import { CalendarX, CircleCheck, CreditCard, LogIn, LogOut, MoonStar, UserRoundX, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { DashboardData, FrontDeskRow } from '@resort/shared';
 import { formatAed } from '@resort/shared';
@@ -92,7 +92,8 @@ function MoneyCards({ d, slug }: { d: DashboardData; slug: string }) {
   // Whole dirhams: the cards are for reading at a glance, the reports have the fils.
   const aed = (fils: number) => format.number(fils / 100, { style: 'currency', currency: 'AED', maximumFractionDigits: 0 });
   const m = d.money;
-  if (!m && d.outstanding === null) return null;
+  const e = d.expenses;
+  if (!m && !e && d.outstanding === null) return null;
   return (
     <div className="grid gap-gutter sm:grid-cols-2 xl:grid-cols-4">
       {m ? (
@@ -114,12 +115,15 @@ function MoneyCards({ d, slug }: { d: DashboardData; slug: string }) {
           <Button variant="secondary" size="sm" className="mt-auto self-start" asChild><Link href={propertyPath(slug, 'billing')}>{t('openReport')}</Link></Button>
         </Card>
       ) : null}
-      {m ? (
-        <Card className="flex flex-col gap-4">
-          <p className="text-small text-muted">{t('expenses')}</p>
-          <p className="text-h1 text-faint">{t('expensesNone')}</p>
-          <p className="text-small text-muted">{t('expensesText')}</p>
-        </Card>
+      {e ? (
+        <StatCard
+          label={t('expenses')}
+          value={aed(e.month)}
+          goodWhen="down"
+          action={<Button variant="secondary" size="sm" asChild><Link href={propertyPath(slug, 'expenses')}>{t('openExpenses')}</Link></Button>}
+          {...(e.lastMonth > 0 ? { delta: ((e.month - e.lastMonth) / e.lastMonth) * 100, deltaLabel: t('vsLastMonth') } : {})}
+          {...(e.budget > 0 ? { progress: { value: (e.month / e.budget) * 100, label: t('ofBudget', { share: e.month / e.budget, budget: aed(e.budget) }) } } : {})}
+        />
       ) : null}
     </div>
   );
@@ -128,10 +132,10 @@ function MoneyCards({ d, slug }: { d: DashboardData; slug: string }) {
 function RevenueChart({ months }: { months: NonNullable<DashboardData['money']>['byMonth'] }) {
   const t = useTranslations('dashboard');
   const format = useFormatter();
-  const data = months.map((x) => ({ label: format.dateTime(dayToDate(`${x.month}-01`), { month: 'short', timeZone: 'UTC' }), value: x.revenue / 100 }));
+  const data = months.map((x) => ({ label: format.dateTime(dayToDate(`${x.month}-01`), { month: 'short', timeZone: 'UTC' }), value: x.revenue / 100, second: x.expenses / 100 }));
   return (
     <ChartCard className="lg:col-span-8" title={t('revenueChart')} actions={<span className="text-caption text-faint">{t('beforeTax')}</span>} chartClassName="h-72">
-      <HatchedBarChart data={data} formatValue={(v) => t('revenuePill', { value: format.number(v, { notation: 'compact', maximumFractionDigits: 1 }) })} />
+      <HatchedBarChart data={data} names={{ value: t('revenue'), second: t('expensesShort') }} formatValue={(v) => t('revenuePill', { value: format.number(v, { notation: 'compact', maximumFractionDigits: 1 }) })} />
     </ChartCard>
   );
 }
@@ -198,6 +202,7 @@ function Alerts({ d, slug }: { d: DashboardData; slug: string }) {
   const a = d.alerts;
   const items: { key: string; icon: LucideIcon; text: string; path: string; tone: string }[] = [
     ...(d.day.overdue ? [{ key: 'day', icon: MoonStar, text: t('dayOpen', { day: formatDay(d.day.date, locale) }), path: 'front-desk/night-audit', tone: 'bg-danger-soft text-danger' }] : []),
+    ...(a.pendingApprovals > 0 ? [{ key: 'approvals', icon: Wallet, text: t('pendingApprovals', { count: a.pendingApprovals }), path: 'expenses?tab=approval', tone: 'bg-warning-soft text-warning' }] : []),
     ...(a.overbooked.length > 0 ? [{ key: 'overbooked', icon: CalendarX, text: t('overbooked', { count: a.overbooked.length, first: formatDay(a.overbooked[0]!, locale) }), path: 'calendar', tone: 'bg-danger-soft text-danger' }] : []),
     ...(a.unpaidDepartures > 0 ? [{ key: 'unpaid', icon: CreditCard, text: t('unpaidDepartures', { count: a.unpaidDepartures }), path: 'front-desk', tone: 'bg-warning-soft text-warning' }] : []),
     ...(a.overstays > 0 ? [{ key: 'overstays', icon: LogOut, text: t('overstays', { count: a.overstays }), path: 'front-desk', tone: 'bg-warning-soft text-warning' }] : []),

@@ -8,6 +8,8 @@ import { chartTokens } from '@/lib/theme/tokens';
 export interface BarDatum {
   label: string;
   value: number;
+  /** A second measure beside it, in the same unit. Needs `names`. */
+  second?: number;
 }
 
 export interface HatchedBarChartProps {
@@ -16,6 +18,8 @@ export interface HatchedBarChartProps {
   formatValue: (value: number) => string;
   /** Index of the initially selected bar. Defaults to the last one. */
   defaultActive?: number;
+  /** Names of the two measures: shows a legend with the values of the active bars. */
+  names?: { value: string; second: string };
 }
 
 interface BarShapeProps {
@@ -35,7 +39,7 @@ const PILL_W = 84;
  * showing its value. Hovering (or focusing, or tapping) any bar makes it the active one; the pill
  * stays on the last bar touched so it never disappears.
  */
-export function HatchedBarChart({ data, formatValue, defaultActive }: HatchedBarChartProps) {
+export function HatchedBarChart({ data, formatValue, defaultActive, names }: HatchedBarChartProps) {
   const reduce = useReducedMotion();
   const patternId = `hatch-${useId().replace(/:/g, '')}`;
   const [active, setActive] = useState(defaultActive ?? data.length - 1);
@@ -96,7 +100,12 @@ export function HatchedBarChart({ data, formatValue, defaultActive }: HatchedBar
     );
   };
 
-  return (
+  // The second measure is plain, so the two differ in more than color.
+  const renderSecond = ({ x = 0, y = 0, width = 0, height = 0, index = 0 }: BarShapeProps) => (
+    <rect key={index} x={x} y={y} width={width} height={height} rx={Math.min(14, width / 2)} fill={index === active ? chartTokens.text : chartTokens.stripe} onMouseEnter={() => setActive(index)} onClick={() => setActive(index)} />
+  );
+
+  const chart = (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 44, right: 28, left: 0, bottom: 0 }} barCategoryGap="22%">
         <defs>
@@ -114,7 +123,24 @@ export function HatchedBarChart({ data, formatValue, defaultActive }: HatchedBar
           isAnimationActive={!reduce}
           animationDuration={300}
         />
+        {names ? <Bar dataKey="second" shape={(props: unknown) => renderSecond(props as BarShapeProps)} isAnimationActive={!reduce} animationDuration={300} /> : null}
       </BarChart>
     </ResponsiveContainer>
+  );
+  if (!names) return chart;
+  const shown = data[active];
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-small" aria-live="polite">
+        {([[names.value, shown?.value, 'bg-accent'], [names.second, shown?.second, 'bg-ink']] as const).map(([name, value, tone]) => (
+          <div key={name} className="flex items-center gap-2">
+            <span className={`size-2.5 rounded-full ${tone}`} aria-hidden />
+            <dt className="text-muted">{name}</dt>
+            <dd className="tabular-nums text-ink">{formatValue(value ?? 0)}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="min-h-0 flex-1">{chart}</div>
+    </div>
   );
 }
