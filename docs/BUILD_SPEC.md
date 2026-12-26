@@ -280,6 +280,7 @@ Indexes: every list filter field, `{ orgId, propertyId }` compound on all scoped
 - Invoice PDF branded with the property logo; email to guest.
 - Outstanding balances list; city ledger for corporate accounts (Phase 2).
 - Daily cash report per user (cash in / out, by method).
+- As built (step 12): payments are kept inside the booking or folio, not in their own collection, so money and balance change in one write. A refund carries its own reason and is not tied to one payment. Undo works until the end of the calendar day until the night audit (step 13) sets the business day. The PDF is in English; Arabic follows in Phase 2 (Arabic names already print). Folios without a booking have no discount. Email uses the console driver until a mail provider is chosen.
 
 ### 7.10 Expenses
 - Add expense: date, category, vendor, amount, VAT, payment method, paid/unpaid, receipt photo/PDF, notes.

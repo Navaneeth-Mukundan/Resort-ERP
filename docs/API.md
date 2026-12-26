@@ -90,13 +90,13 @@ All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, d
 | `POST /bookings/:id/preview-change`, `PATCH /bookings/:id` | `bookings.update` | Dates, units, guests, notes. The preview re-prices and returns the price difference and any conflicts; PATCH applies it |
 | `GET /bookings/:id/cancellation-preview`, `POST /bookings/:id/cancel`, `POST /bookings/:id/no-show` | `bookings.cancel` | Policy-based charge (flexible, moderate, strict, non-refundable); the charge can be waived |
 | `POST /bookings/:id/duplicate` | `bookings.create` | Copies a booking to new dates, re-priced and re-checked |
-| `POST /bookings/:id/payments` | `payments.record` | Deposit or payment. A cancelled or no-show booking accepts payments up to its open fee |
 | `POST /bookings/:id/write-off` | `payments.refund` | `{ reason }` gives up the unpaid fee of a cancelled or no-show booking; logged |
 | `GET /properties/:id/calendar?from=YYYY-MM-DD&days=1..62` | `bookings.view` | Tape chart data: units grouped by unit type (natural order), one bar per unit stay with its own dates, status and source, out-of-order blocks and the property's `weekendDays`. A guest who moved room has one bar per room; `past: true` marks the nights in a room they have left. Moves and resizes use `preview-change` and `PATCH /bookings/:id`; a guest who is in house changes unit with `move` below |
 | `GET /front-desk` | `bookings.view` | `{ today, arrivals, inHouse, departures }`, one row per unit. Arrivals not checked in on an earlier day and guests who should have left are included with `overdue: true` |
 | `POST /bookings/:id/units/:lineId/check-in` | `bookings.update` | `{ unitId?, keyNumber?, guestIds?, acknowledgeBlacklist? }`. `unitId` gives the guest another free unit of the booked type. `guestIds` are the guests staying with the main guest. The unit becomes `occupied` |
 | `POST /bookings/:id/units/:lineId/move` | `bookings.update` | `{ unitId, reason? }`. Moves the nights from today on to any free unit that fits the party. The agreed price stays. The old unit becomes `vacant_dirty` |
 | `POST /bookings/:id/units/:lineId/check-out` | `bookings.update` | `{ keepPrice?, balanceReason? }`, see below. The unit becomes `vacant_dirty` |
+| `POST /bookings/:id/units/:lineId/undo-check-in`, `.../undo-check-out` | `bookings.undoStay` | `{ reason }`. Only on the day it happened (property time). 409 while a tax invoice is in force: cancel it with a credit note first |
 
 **Double booking.** Every booked night of a unit is one `UnitNight` row with a unique index on (property, unit, date). A booking inserts all its rows tagged with a lock id; if any insert hits the index, only the rows of that attempt are removed and the request returns 409. Unit blocks are checked before and after locking, and creating a block over booked nights is refused, so order of arrival does not matter.
 
@@ -121,3 +121,35 @@ All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, d
 **Two people, one booking.** A change, check-in, move or check-out is refused with 409 when somebody else saved the booking in between. Load it again and retry.
 
 **Protected units.** Deleting or deactivating a unit (`PATCH`, `DELETE`, `bulk-update`) returns 409 with `error.details.bookings` while confirmed or in-house bookings use it from today on. Existing bookings on an inactive unit, or on a disabled rate plan, can still be edited; the plan or unit cannot be picked for new bookings.
+
+## Billing
+
+All routes live under `/api/v1/properties/:propertyId`. A booking is its own folio: its folio id is the booking id. Restaurant and walk-in bills are folios of their own.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /folios?view&q&page&pageSize` | `payments.view` | `view`: `current`, `refund_due`, `upcoming`, `closed`, `all`. `total` is what is owed after credit notes |
+| `POST /folios` | `payments.record` | Opens a `restaurant` or `walk_in` folio with its items |
+| `GET /folios/:id` | `payments.view` | Every charge, tax, discount, payment, refund and credit note with a running balance, the customer, the invoices, and what is missing before an invoice can be issued |
+| `PATCH /folios/:id` | `payments.record` | Who the invoice is made out to (name, TRN, address); items of a folio without a booking |
+| `POST /folios/:id/payments` | `payments.record` | `{ kind, parts: [{ amount, method, reference }] }`. Several parts are one split payment, saved together. Methods: `cash`, `card`, `bank_transfer`, `online`, `city_ledger`; card and city ledger need a reference. This replaces `POST /bookings/:id/payments` |
+| `POST /folios/:id/refunds` | `payments.refund` | `{ amount, method, reference, reason, allowOwing }`. Never more than was paid. Going past the guest's credit needs `allowOwing: true` |
+| `POST /folios/:id/invoice` | `invoices.issue` | Issues the tax invoice |
+| `GET /invoices`, `GET /invoices/:id` | `invoices.view` | Invoices and credit notes; `filter[type]`, `q`, `sort` |
+| `POST /invoices/:id/credit-notes` | `invoices.manage` | See below |
+| `GET /invoices/:id/pdf-url` | `invoices.view` | Short-lived signed link to `GET /api/v1/invoices/:id/pdf` |
+| `POST /invoices/:id/email` | `invoices.issue` | `{ to }` sends the PDF through the mail adapter |
+| `GET /payments?from&to&method&kind&q` | `payments.view` | Payments, deposits and refunds of all folios |
+| `GET /reports/outstanding` | `payments.view` | Who owes money. Confirmed stays that have not started are left out |
+| `GET /reports/cash?date` | `payments.view` | In and out per person and method for one day. `ownOnly: true` means the caller sees only their own |
+| `POST /properties/:id/logo`, `DELETE /properties/:id/logo` | `properties.manage` | PNG or JPEG for invoices (this path is `/api/v1/properties/:id/logo`) |
+
+**Balance.** Charges (or the cancellation fee), less credit notes, write-offs and what was paid. Money and balance change in one guarded write, so two people paying at once cannot take too much.
+
+**Tax invoices.** Issued at the last check-out (`invoiceSettings.autoIssue`) or on request. They need the legal name, TRN and address of the property, or of the organization where the property has none; without them check-out still works but no invoice is issued. Numbers run without gaps per property and year: `SBV-INV-2026-00001`, credit notes `SBV-CN-2026-00001`. Everything on an invoice, the layout included, is copied when it is issued and never changes. While an invoice is in force, the dates, extras, discount, cancellation and undo of its booking return 409.
+
+**Credit notes.** `scope: "whole"` cancels an invoice that is wrong: the charges stay and a new invoice can be issued. `scope: "amounts"` takes money (VAT included) off chosen lines: the balance goes down and can be refunded.
+
+**Invoice layout** is set with `PATCH /properties/:id`, field `invoiceSettings`: `legalName`, `prefix`, `footerNote`, `paymentTermsDays`, `autoIssue`, `logoPosition`, `showStay`, `showPayments`, `bankDetails`.
+
+Audit actions: `booking.` or `folio.` followed by `payment`, `refund`, `invoice`, `credit_note`, `folio_update`, `invoice_email`; also `booking.undo_check_in` and `booking.undo_check_out`.
