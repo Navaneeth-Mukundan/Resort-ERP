@@ -1666,7 +1666,7 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "Property settings. Taxes and fees are here; the rest arrives with later steps.",
+    "description": "Property settings. Taxes and front desk rules are here; the rest arrives with later steps.",
     "taxes": {
       "title": "Taxes and fees",
       "cardText": "VAT, service charge, municipality and tourism fees, in the order they are applied.",
@@ -1738,6 +1738,29 @@
         "save": "Save",
         "saved": "Tax saved"
       }
+    },
+    "frontDesk": {
+      "title": "Front desk",
+      "cardText": "Suggested early check-in and late check-out fees, and the days of your weekend.",
+      "description": "What the front desk suggests at check-in and check-out. Staff can change the amount for each booking.",
+      "early": "Early check-in fee",
+      "earlyText": "Suggested when a guest arrives before {time}.",
+      "late": "Late check-out fee",
+      "lateText": "Suggested when a guest leaves after {time}.",
+      "mode": "Charge",
+      "modes": {
+        "fixed": "A fixed amount",
+        "percent_of_night": "A share of one night"
+      },
+      "amount": "Amount (AED)",
+      "percent": "Share of one night (%)",
+      "zeroHint": "Before tax. Use 0 for no fee.",
+      "weekend": "Weekend days",
+      "weekendText": "Shaded on the reservations calendar. Weekend prices are set on each rate plan.",
+      "save": "Save",
+      "saved": "Front desk settings saved",
+      "readOnly": "You can see these settings but not change them.",
+      "loadError": "The settings could not be loaded."
     }
   },
   "reservations": {
