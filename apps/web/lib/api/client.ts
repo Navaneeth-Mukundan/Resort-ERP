@@ -67,6 +67,8 @@ export interface RequestOptions {
   timeoutMs?: number;
   /** `false` for public endpoints (login, reset): a 401 there is an answer, not an expired session. */
   auth?: false;
+  /** The answer is a file, not JSON (errors still are). */
+  file?: true;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -109,6 +111,7 @@ async function attempt(method: HttpMethod, path: string, options: RequestOptions
     clearTimeout(timer);
   }
 
+  if (options.file && response.ok) return { data: await response.blob(), meta: {} };
   const text = await response.text().catch(() => '');
   let parsed: unknown = null;
   if (text) {
@@ -197,6 +200,8 @@ export const api = {
   put: <T>(path: string, options?: RequestOptions) => request<T>('PUT', path, options),
   patch: <T>(path: string, options?: RequestOptions) => request<T>('PATCH', path, options),
   delete: <T>(path: string, options?: RequestOptions) => request<T>('DELETE', path, options),
+  /** A file the server makes on request. */
+  file: (path: string, options?: Omit<RequestOptions, 'body'>) => request<Blob>('GET', path, { ...options, file: true }),
   /** List endpoint: rows plus `{ page, pageSize, total }`. */
   list: <T>(path: string, options?: Omit<RequestOptions, 'body'>) =>
     requestEnvelope<T[], ListMeta>('GET', path, options),

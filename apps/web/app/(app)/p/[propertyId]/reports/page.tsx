@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { ReportsHub } from '@/components/reports/reports-hub';
 
 export default function Page() {
-  return <PlaceholderPage slug="reports" />;
+  return <ReportsHub />;
 }

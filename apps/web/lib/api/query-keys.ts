@@ -66,6 +66,11 @@ export const queryKeys = {
     all: ['employees'] as const,
     list: (what: string, params: unknown) => ['employees', what, params] as const,
   },
+  reports: {
+    all: ['reports'] as const,
+    one: (id: string, query: unknown) => ['reports', id, query] as const,
+    template: ['reports', 'template'] as const,
+  },
   organization: ['organization'] as const,
   files: {
     all: ['files'] as const,

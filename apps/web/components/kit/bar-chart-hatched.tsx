@@ -118,12 +118,13 @@ export function HatchedBarChart({ data, formatValue, defaultActive, names }: Hat
         <YAxis hide domain={[0, 'dataMax']} />
         <Bar
           dataKey="value"
+          maxBarSize={96}
           background={{ fill: 'transparent' }}
           shape={(props: unknown) => renderBar(props as BarShapeProps)}
           isAnimationActive={!reduce}
           animationDuration={300}
         />
-        {names ? <Bar dataKey="second" shape={(props: unknown) => renderSecond(props as BarShapeProps)} isAnimationActive={!reduce} animationDuration={300} /> : null}
+        {names ? <Bar dataKey="second" maxBarSize={96} shape={(props: unknown) => renderSecond(props as BarShapeProps)} isAnimationActive={!reduce} animationDuration={300} /> : null}
       </BarChart>
     </ResponsiveContainer>
   );
