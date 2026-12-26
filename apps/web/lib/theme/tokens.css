@@ -32,6 +32,8 @@
   --warning-soft: #fbf0dc;
   --danger: #c0362c;
   --danger-soft: #fbe6e4;
+  /* Danger marks on the yellow accent, which stays yellow in both themes. */
+  --danger-on-accent: #c0362c;
   --info: #2f64b5;
   --info-soft: #e5eefa;
   --focus-ring: color-mix(in srgb, #141517 35%, transparent);
@@ -143,6 +145,7 @@
   --warning-soft: #3a2e17;
   --danger: #ff7466;
   --danger-soft: #3d2120;
+  --danger-on-accent: #c0362c;
   --info: #7cb4ff;
   --info-soft: #1e2b3f;
   --focus-ring: color-mix(in srgb, #f5e76a 55%, transparent);

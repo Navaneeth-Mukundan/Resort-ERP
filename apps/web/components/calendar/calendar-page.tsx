@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Wallet } from 'lucide-react';
 import { addDays } from '@resort/shared';
 import type { CalendarBar } from '@resort/shared';
 import { DatePicker } from '@/components/kit/date-picker';
@@ -113,7 +113,7 @@ export function CalendarPage() {
             </li>
           ))}
           <li className="flex items-center gap-2"><span className="h-3 w-5 rounded-full bg-hatched outline outline-strong" aria-hidden />{t('outOfOrder')}</li>
-          <li className="flex items-center gap-2"><span className="size-2 rounded-full bg-coral" aria-hidden />{t('balanceDue')}</li>
+          <li className="flex items-center gap-2"><Wallet className="size-3 text-danger" aria-hidden />{t('balanceDue')}</li>
         </ul>
       </div>
 

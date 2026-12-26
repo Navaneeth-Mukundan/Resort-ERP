@@ -32,6 +32,7 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-on-accent: var(--danger-on-accent);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-focus: var(--focus-ring);

@@ -44,6 +44,7 @@ All text/background pairs below pass WCAG AA (4.5:1) for normal text on `--bg` a
 | `--success` / `--success-soft` | `#4ADE80` / `#1B3326` | `#157A3C` / `#E3F4E9` | paid, available, checked in, positive delta |
 | `--warning` / `--warning-soft` | `#F5B84A` / `#3A2E17` | `#9A5800` / `#FBF0DC` | due today, expiring, no-show |
 | `--danger` / `--danger-soft` | `#FF7466` / `#3D2120` | `#C0362C` / `#FBE6E4` | overdue, cancelled, errors, negative delta |
+| `--danger-on-accent` | `#C0362C` | `#C0362C` | danger marks on a yellow fill, e.g. balance due on a highlighted calendar bar |
 | `--info` / `--info-soft` | `#7CB4FF` / `#1E2B3F` | `#2F64B5` / `#E5EEFA` | informational |
 | `--focus-ring` | `#F5E76A` @ 55% | `#141517` @ 35% | keyboard focus |
 

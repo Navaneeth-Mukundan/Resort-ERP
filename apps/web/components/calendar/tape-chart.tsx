@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Wallet } from 'lucide-react';
 import { addDays, formatAed } from '@resort/shared';
 import type { BookingStatus, CalendarBar, CalendarBlock, CalendarData } from '@resort/shared';
 import { THEME_SOURCE } from '@/components/bookings/badges';
@@ -130,7 +130,7 @@ const UnitRow = memo(function UnitRow({ row, bars, blocks, from, days, cell, top
               {editable && !clip.clipStart && b.status === 'confirmed' ? <span data-edge="start" className="absolute inset-y-0 start-0 cursor-ew-resize" style={{ width: EDGE }} aria-hidden /> : null}
               {fits.dot ? <span className={cn('size-2 shrink-0 rounded-full', sourceMeta[THEME_SOURCE[b.source]].dotClass, highlight && 'ring-1 ring-accent-fg')} aria-hidden /> : null}
               <span className={fits.fullName ? 'truncate text-body-strong' : 'shrink-0 text-caption'}>{fits.fullName ? b.guestName : initials(b.guestName)}</span>
-              {b.balance > 0 ? <span className={cn('size-2 shrink-0 rounded-full bg-coral', fits.fullName && 'ms-auto', highlight && 'ring-1 ring-accent-fg')} aria-hidden /> : null}
+              {b.balance > 0 ? <Wallet className={cn('size-3 shrink-0', highlight ? 'text-danger-on-accent' : 'text-danger', fits.fullName && 'ms-auto')} aria-hidden /> : null}
               {fits.nights ? <span className={cn('shrink-0 tabular-nums', fits.fullName && b.balance <= 0 && 'ms-auto')}>{t('nightsShort', { count: b.nights })}</span> : null}
               {editable && !clip.clipEnd ? <span data-edge="end" className="absolute inset-y-0 end-0 cursor-ew-resize" style={{ width: EDGE }} aria-hidden /> : null}
             </div>
