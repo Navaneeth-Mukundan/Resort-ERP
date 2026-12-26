@@ -32,6 +32,7 @@ import type { PropertyInfo, Scope } from '../bookings/service';
 import { FileDoc } from '../files/model';
 import { receiveUpload } from '../files/upload';
 import { Property } from '../identity/models';
+import { notify } from '../notifications/service';
 import { Expense, ExpenseCategory, Vendor } from './models';
 import type { VendorDoc } from './models';
 import { openPettyCash, pettyCashBook, reconcilePettyCash, removeEntry, reopenPettyCash, topUpPettyCash } from './petty-cash';
@@ -72,6 +73,12 @@ export function expenseRoutes(app: FastifyInstance): void {
   const answer = async (scope: Scope, row: ExpenseRow, who: ExpenseAccess) => ok((await toExpenses(app, scope, [row], who))[0]);
   const audit = (scope: Scope, entity: string, action: string, id: unknown, changes: ReturnType<typeof diffChanges>) => writeAudit({ action: `${entity}.${action}`, entity, entityId: String(id), propertyId: String(scope.propertyId), changes });
 
+  const tellApprovers = async (scope: Scope, e: ExpenseRow): Promise<void> => {
+    if (e.status !== 'pending') return;
+    const category = await ExpenseCategory.findOne({ _id: e.categoryId }).select('name').lean<{ name: string }>();
+    await notify(app, { ...scope, kind: 'expense_approval', key: `expense:${String(e._id)}:${e.submittedAt.toISOString()}`, path: `expenses?expense=${String(e._id)}`, data: { number: e.number, by: e.submittedBy, amount: e.amount, category: category?.name ?? '' }, except: String(e.submittedById) });
+  };
+
   // ---- Expenses ----------------------------------------------------------------------------------------------------
 
   app.get<P>(`${base}/expenses`, expensePeople, async (request) => {
@@ -91,6 +98,7 @@ export function expenseRoutes(app: FastifyInstance): void {
   app.post<P>(`${base}/expenses`, { config: { permission: 'expenses.create' } }, async (request, reply) => {
     const { scope, property, who } = await enter(request);
     const row = await createExpense(scope, property, expenseSchema.parse(request.body));
+    await tellApprovers(scope, row);
     return reply.status(201).send(await answer(scope, row, who));
   });
 
@@ -102,7 +110,10 @@ export function expenseRoutes(app: FastifyInstance): void {
   app.patch<PE>(one, { config: { permission: 'expenses.create' } }, async (request) => {
     const { scope, property, who } = await enter(request);
     const before = await loadEditable(scope, request.params.id, who);
-    return answer(scope, await updateExpense(scope, property, before, updateExpenseSchema.parse(request.body), who), who);
+    const row = await updateExpense(scope, property, before, updateExpenseSchema.parse(request.body), who);
+    // Handed in again. A change of one that already waits is not told twice.
+    if (before.status !== 'pending') await tellApprovers(scope, row);
+    return answer(scope, row, who);
   });
 
   app.delete<PE>(one, { config: { permission: 'expenses.create' } }, async (request) => {

@@ -216,10 +216,10 @@ describe('reminder', () => {
     const at = (time: string) => new Date(`${day(1)}T${time}:00+04:00`);
     const mails = () => ctx.mailer.outbox.filter((m) => m.text.includes('Reminder Villas'));
     expect(await remindOpenDays(ctx.app, at('01:55'))).toBe(0);
-    // Two servers at the same moment still send one mail each to the front desk, and the owner is left alone.
+    // Two servers at the same moment still send one mail to each person who may close the day.
     await Promise.all([remindOpenDays(ctx.app, at('02:00')), remindOpenDays(ctx.app, at('02:00'))]);
     await remindOpenDays(ctx.app, at('02:10'));
-    expect(mails().map((m) => m.to)).toEqual([desk.email]);
+    expect(mails().map((m) => m.to).sort()).toEqual([desk.email, owner.email].sort());
     expect(mails()[0]!.text).toContain('/front-desk/night-audit');
     expect(mails()[0]!.subject).toBe(`Reminder Villas: ${today} is still open`);
   });

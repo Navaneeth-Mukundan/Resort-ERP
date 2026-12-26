@@ -5,9 +5,11 @@ import type { EmployeeDocumentInput, EmployeeDocumentRecord, ExpiringDocument, U
 import { conflict, notFound } from '../../core/errors';
 import { runAsSystem } from '../../tenancy/context';
 import { diffChanges } from '../audit/service';
-import { Membership, Property, User } from '../identity/models';
+import { Property } from '../identity/models';
+import { peopleWith, wantsEmail } from '../identity/people';
 import { documentExpiryMail } from '../mail/templates';
 import { localTime } from '../night-audit/business-day';
+import { newKeys, notify } from '../notifications/service';
 import { Employee, EmployeeDocument } from './models';
 import type { EmployeeDocumentDoc } from './models';
 import { audit, briefer, oid } from './service';
@@ -106,15 +108,9 @@ export async function countExpiring(propertyId: Types.ObjectId, today: string): 
   return { expired, soon: rows.length - expired };
 }
 
-/** The HR people and owners of a property. */
-async function hrOf(orgId: Types.ObjectId, propertyId: Types.ObjectId): Promise<{ name: string; email: string; locale?: 'en' | 'ar' }[]> {
-  const members = await Membership.find({ orgId, propertyId: { $in: [null, propertyId] }, role: { $in: ['hr', 'owner'] } }).select('userId').lean<{ userId: Types.ObjectId }[]>();
-  return User.find({ _id: { $in: members.map((m) => m.userId) }, status: 'active' }).select('name email locale').lean();
-}
-
 /**
- * Emails HR and the owner when a document reaches 60, 30 or 7 days before it expires: one mail per property, from eight
- * in the morning there. Runs every few minutes; the `alerted` write makes sure an alert goes out once.
+ * Tells everyone who may see staff documents when one reaches 60, 30 or 7 days before it expires: a line in the bell for
+ * each document, and one mail per property that lists them, from eight in the morning there. Runs every few minutes; the `alerted` write makes sure an alert goes out once.
  */
 // ponytail: an in-process timer, like the night audit reminder; both move to the BullMQ worker when that exists.
 export async function remindExpiringDocuments(app: FastifyInstance, now = new Date()): Promise<number> {
@@ -124,9 +120,15 @@ export async function remindExpiringDocuments(app: FastifyInstance, now = new Da
     for (const p of properties) {
       const { day, time } = localTime(p.timezone || 'Asia/Dubai', now);
       if (time < '08:00') continue;
-      const due = (await expiring(p._id, day)).filter(({ doc }) => expiryAlert(doc.expiryDate, day)! < (doc.alerted ?? Infinity));
+      const all = await expiring(p._id, day);
+      const keyOf = ({ doc }: (typeof all)[number]) => `document:${String(doc._id)}:${doc.expiryDate}:${expiryAlert(doc.expiryDate, day)}`;
+      const fresh = await newKeys(all.map(keyOf));
+      for (const row of all.filter((x) => fresh.has(keyOf(x)))) {
+        await notify(app, { orgId: p.orgId, propertyId: p._id, kind: 'document_expiring', key: keyOf(row), path: `employees/${String(row.employee._id)}?tab=documents`, email: false, data: { employee: `${row.employee.firstName} ${row.employee.lastName}`, document: row.doc.type, date: row.doc.expiryDate, daysLeft: daysLeft(row.doc.expiryDate, day) } });
+      }
+      const due = all.filter(({ doc }) => expiryAlert(doc.expiryDate, day)! < (doc.alerted ?? Infinity));
       if (due.length === 0) continue;
-      const people = await hrOf(p.orgId, p._id);
+      const people = (await peopleWith(p.orgId, p._id, 'employees.documents.view')).filter((u) => wantsEmail(u, 'document_expiring'));
       if (people.length === 0) continue;
       const mine: typeof due = [];
       for (const row of due) {

@@ -1,4 +1,5 @@
-import type { EmployeeDocumentType } from '@resort/shared';
+import { formatAed } from '@resort/shared';
+import type { EmployeeDocumentType, NotificationKind } from '@resort/shared';
 import type { MailMessage } from './mailer';
 
 type Locale = 'en' | 'ar';
@@ -19,6 +20,14 @@ const en = {
     nightAuditSubject: '{property}: {date} is still open',
     nightAuditBody:
       'Hi {name},\n\nThe business day {date} at {property} has not been closed yet. Run the night audit to post the room charges and move to the next day:\n\n{link}',
+    website_bookingSubject: 'New website booking {number} at {property}',
+    website_bookingBody: 'Hi {name},\n\n{guest} booked on the website: {arrival} to {departure}, {amount} in total.\n\nOpen the booking:\n\n{link}',
+    booking_cancelledSubject: 'Booking {number} at {property} was cancelled',
+    booking_cancelledBody: 'Hi {name},\n\nThe booking {number} of {guest} from {arrival} to {departure} was cancelled.\n\nOpen the booking:\n\n{link}',
+    deposit_unpaidSubject: 'Deposit of booking {number} at {property} is not paid',
+    deposit_unpaidBody: 'Hi {name},\n\n{guest} arrives on {arrival}, and {amount} of the deposit has not been paid yet.\n\nOpen the booking:\n\n{link}',
+    expense_approvalSubject: 'Expense {number} at {property} needs approval',
+    expense_approvalBody: 'Hi {name},\n\n{by} handed in the expense {number} of {amount} ({category}). It waits for approval:\n\n{link}',
     documentsSubject: 'Staff documents to renew at {property}',
     documentsBody: 'Hi {name},\n\nThese staff documents at {property} need to be renewed:\n\n{list}\n\nThe whole list is here:\n\n{link}',
     documentExpires: '- {employee}: {document} expires on {date}',
@@ -57,8 +66,11 @@ export function inviteMail(
   return { to, subject: fill(pick(locale, 'inviteSubject'), values), text: fill(pick(locale, 'inviteBody'), values) };
 }
 
-export function nightAuditMail(to: string, locale: Locale, values: { name: string; property: string; date: string; link: string }): MailMessage {
-  return { to, subject: fill(pick(locale, 'nightAuditSubject'), values), text: fill(pick(locale, 'nightAuditBody'), values) };
+export function notificationMail(to: string, locale: Locale, kind: NotificationKind, data: Record<string, string | number>): MailMessage {
+  // Expiring documents have a mail of their own, which lists them.
+  const key = kind === 'night_audit' ? 'nightAudit' : (kind as Exclude<NotificationKind, 'night_audit' | 'document_expiring'>);
+  const values = typeof data.amount === 'number' ? { ...data, amount: formatAed(data.amount) } : data;
+  return { to, subject: fill(pick(locale, `${key}Subject`), values), text: fill(pick(locale, `${key}Body`), values) };
 }
 
 export function documentExpiryMail(

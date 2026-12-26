@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
-import { ROLES, addDays, netRevenue, roleHasPermission } from '@resort/shared';
-import type { BusinessDay, CloseDayInput, DayTotals, FrontDeskData, MissingArrival, NightAuditPreview, NightAuditRecord, NightCharge, Role } from '@resort/shared';
+import { addDays, netRevenue } from '@resort/shared';
+import type { BusinessDay, CloseDayInput, DayTotals, FrontDeskData, MissingArrival, NightAuditPreview, NightAuditRecord, NightCharge } from '@resort/shared';
 import type { FastifyInstance } from 'fastify';
 import { conflict, invalid } from '../../core/errors';
 import { runAsSystem } from '../../tenancy/context';
@@ -12,8 +12,8 @@ import { Booking } from '../bookings/models';
 import { cancellationFor, closeBooking } from '../bookings/routes';
 import { actor, isDuplicateKey } from '../bookings/service';
 import type { BookingRow, PropertyInfo, Scope } from '../bookings/service';
-import { Membership, Property, User } from '../identity/models';
-import { nightAuditMail } from '../mail/templates';
+import { Property } from '../identity/models';
+import { notify } from '../notifications/service';
 import { businessDay, lastClosed } from './business-day';
 import { NightAudit } from './models';
 import type { NightAuditDoc } from './models';
@@ -178,17 +178,8 @@ export async function closeDay(scope: Scope, property: PropertyInfo, input: Requ
 // Reminder
 // ---------------------------------------------------------------------------
 
-/** Staff who can close the day at a property: the people on site, or the owners when there is nobody else. */
-async function closersOf(orgId: Types.ObjectId, propertyId: Types.ObjectId): Promise<{ name: string; email: string; locale?: 'en' | 'ar' }[]> {
-  const roles = ROLES.filter((r) => roleHasPermission(r, 'nightAudit.run'));
-  const members = await Membership.find({ orgId, propertyId: { $in: [null, propertyId] }, role: { $in: roles } }).select('userId role').lean<{ userId: Types.ObjectId; role: Role }[]>();
-  const people = async (only: typeof members) => User.find({ _id: { $in: only.map((m) => m.userId) }, status: 'active' }).select('name email locale').lean<{ name: string; email: string; locale?: 'en' | 'ar' }[]>();
-  const onSite = await people(members.filter((m) => m.role !== 'owner'));
-  return onSite.length > 0 ? onSite : people(members);
-}
-
 /**
- * Emails staff once for every business day that is still open at two in the night after it. Runs every few minutes; the
+ * Tells the people who can close the day, once for every business day that is still open at two in the night after it. Runs every few minutes; the
  * `remindedAt` write makes sure only one server sends it. Properties that never closed a day are left alone.
  */
 // ponytail: an in-process timer; move it to the BullMQ worker when that exists.
@@ -200,17 +191,14 @@ export async function remindOpenDays(app: FastifyInstance, now = new Date()): Pr
       { $group: { _id: '$propertyId', auditId: { $first: '$_id' }, remindedAt: { $first: '$remindedAt' } } },
       { $match: { remindedAt: null } },
     ]);
-    const properties = await Property.find({ _id: { $in: latest.map((l) => l._id) }, status: 'active' }).select('orgId name slug timezone').lean<{ _id: Types.ObjectId; orgId: Types.ObjectId; name: string; slug: string; timezone?: string }[]>();
+    const properties = await Property.find({ _id: { $in: latest.map((l) => l._id) }, status: 'active' }).select('orgId timezone').lean<{ _id: Types.ObjectId; orgId: Types.ObjectId; timezone?: string }[]>();
     let sent = 0;
     for (const p of properties) {
       const day: BusinessDay = await businessDay(p._id, p.timezone || 'Asia/Dubai', now);
       if (!day.overdue) continue;
       const mine = await NightAudit.updateOne({ _id: latest.find((l) => String(l._id) === String(p._id))!.auditId, remindedAt: null }, { $set: { remindedAt: now } });
       if (mine.modifiedCount === 0) continue;
-      for (const u of await closersOf(p.orgId, p._id)) {
-        await app.mailer.send(nightAuditMail(u.email, u.locale ?? 'en', { name: u.name, property: p.name, date: day.date, link: `${app.env.APP_URL}/p/${p.slug}/front-desk/night-audit` }));
-        sent += 1;
-      }
+      sent += await notify(app, { orgId: p.orgId, propertyId: p._id, kind: 'night_audit', key: `night_audit:${String(p._id)}:${day.date}`, path: 'front-desk/night-audit', data: { date: day.date } });
     }
     return sent;
   });
