@@ -24,6 +24,8 @@ export interface ExpenseAccess {
   all: boolean;
   create: boolean;
   approve: boolean;
+  /** The owner: may also approve what they handed in themselves. */
+  override: boolean;
 }
 
 const CHANGED = 'This expense was just changed by someone else. Look at it again and retry.';
@@ -79,7 +81,10 @@ export const toVendor = (v: Row<VendorDoc>, bank: boolean): VendorRecord => ({
 // Expenses
 // ---------------------------------------------------------------------------
 
-const editable = (e: ExpenseRow, who: ExpenseAccess): boolean => who.approve || (who.create && e.status !== 'approved' && String(e.submittedById) === String(who.userId));
+const isOwn = (e: ExpenseRow, who: ExpenseAccess): boolean => String(e.submittedById) === String(who.userId);
+const editable = (e: ExpenseRow, who: ExpenseAccess): boolean => who.approve || (who.create && e.status !== 'approved' && isOwn(e, who));
+/** Above the limit a second person looks at it, so the one who handed it in cannot approve it. */
+const needsOther = (e: ExpenseRow, who: ExpenseAccess): boolean => isOwn(e, who) && !who.override;
 const isLocked = (e: Pick<ExpenseDoc, 'paid' | 'method' | 'paidOn' | 'status'>, through: string | null): boolean => Boolean(e.status !== 'rejected' && e.paid && e.method === 'petty_cash' && through && e.paidOn && e.paidOn <= through);
 
 export async function toExpenses(app: FastifyInstance, scope: Scope, rows: ExpenseRow[], who: ExpenseAccess): Promise<ExpenseRecord[]> {
@@ -123,6 +128,7 @@ export async function toExpenses(app: FastifyInstance, scope: Scope, rows: Expen
       }),
       locked: isLocked(e, through),
       editable: editable(e, who),
+      approvable: e.status === 'pending' && who.approve && !needsOther(e, who),
       updatedAt: e.updatedAt.toISOString(),
     };
   });
@@ -206,18 +212,20 @@ const AUDITED = ['date', 'categoryId', 'vendorId', 'amount', 'vat', 'vatRecovera
 
 /**
  * Changes an expense. One that is waiting or was rejected is handed in again and checked against the limit. An approved
- * one can only be changed by people who approve, so it stays approved, in their name.
+ * one can only be changed by people who approve, so it stays approved, in their name; unless they raise their own above
+ * the limit, which needs another approver again.
  */
-export async function updateExpense(scope: Scope, property: PropertyInfo, before: ExpenseRow, { updatedAt, ...change }: UpdateExpenseInput): Promise<ExpenseRow> {
+export async function updateExpense(scope: Scope, property: PropertyInfo, before: ExpenseRow, { updatedAt, ...change }: UpdateExpenseInput, who: ExpenseAccess): Promise<ExpenseRow> {
   const current: ExpenseInput = { date: before.date, categoryId: String(before.categoryId), vendorId: before.vendorId ? String(before.vendorId) : null, amount: before.amount, vat: before.vat, vatRecoverable: before.vatRecoverable, paid: before.paid, method: before.method, paidOn: before.paidOn, notes: before.notes };
   const values = await resolve(scope, property, expenseSchema.parse({ ...current, ...change }), before);
   const at = new Date();
   const threshold = await approvalThreshold(scope);
   const { by, userId } = await actor();
+  const raised = values.amount > before.amount && needsApproval(values.amount, threshold);
   const status =
-    before.status !== 'approved'
+    before.status !== 'approved' || (raised && needsOther(before, who))
       ? { ...submitted(needsApproval(values.amount, threshold), at), submittedAt: at }
-      : values.amount > before.amount && needsApproval(values.amount, threshold)
+      : raised
         ? { autoApproved: false, decidedBy: by, decidedById: userId, decidedAt: at }
         : {};
   const row = await Expense.findOneAndUpdate({ _id: before._id, updatedAt: new Date(updatedAt), status: before.status }, { $set: { ...values, ...status } }, { returnDocument: 'after' }).lean<ExpenseRow>();
@@ -227,8 +235,9 @@ export async function updateExpense(scope: Scope, property: PropertyInfo, before
   return row;
 }
 
-export async function decideExpense(scope: Scope, before: ExpenseRow, input: DecideExpenseInput): Promise<ExpenseRow> {
+export async function decideExpense(scope: Scope, before: ExpenseRow, input: DecideExpenseInput, who: ExpenseAccess): Promise<ExpenseRow> {
   if (before.status !== 'pending') throw conflict('This expense has already been decided');
+  if (input.decision === 'approve' && needsOther(before, who)) throw forbidden('Another approver has to approve an expense you handed in yourself');
   const { by, userId } = await actor();
   const reason = input.decision === 'reject' ? input.reason : '';
   const status = input.decision === 'approve' ? ('approved' as const) : ('rejected' as const);
@@ -317,7 +326,8 @@ export async function costPerDay(propertyId: Types.ObjectId, from: string, to: s
   return rows.map((r) => ({ date: r._id, cost: r.cost }));
 }
 
-export const pendingCount = (propertyId: Types.ObjectId): Promise<number> => Expense.countDocuments({ propertyId, status: 'pending' }).then((n) => n);
+/** Expenses the caller can approve. `notBy`: leaves out what this person handed in. */
+export const pendingCount = (propertyId: Types.ObjectId, notBy: Types.ObjectId | null): Promise<number> => Expense.countDocuments({ propertyId, status: 'pending', ...(notBy ? { submittedById: { $ne: notBy } } : {}) }).then((n) => n);
 
 /** Budget against approved cost of a month. A main category without a budget of its own is measured against its sub-categories'. */
 export async function budgetReport(scope: Scope, month: string): Promise<BudgetReport> {

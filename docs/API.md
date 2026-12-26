@@ -199,9 +199,10 @@ All routes live under `/api/v1/properties/:propertyId`. People with `expenses.vi
 | `POST /vendors`, `PUT /vendors/:id` | `expenses.approve` | TRN has 15 digits, IBAN check digits are verified |
 | `GET /petty-cash?month` | `expenses.view` | The month's book with a running balance, and why it cannot be reconciled yet (`blocked`) |
 | `POST /petty-cash/opening`, `POST /petty-cash/top-ups`, `DELETE /petty-cash/entries/:id` | `expenses.approve` | One opening balance per property |
-| `POST /petty-cash/reconciliations` | `expenses.approve` | `{ month, counted, expected, notes }`. `expected` is the closing balance you were shown, 409 when the book moved. Cannot be undone |
+| `POST /petty-cash/reconciliations` | `expenses.approve` | `{ month, counted, expected, notes }`. `expected` is the closing balance you were shown, 409 when the book moved |
+| `POST /petty-cash/reopen` | `expenses.override` (owner) | `{ month, reason }`. Takes back the latest reconciliation; 409 when a later month is reconciled. Audit-logged with the old count |
 
-**Approval.** Adding an expense submits it. Below the property's limit (AED 1,000 unless set) it is approved automatically; from the limit on it waits. A waiting or rejected expense that is changed is submitted again. People who may approve can also approve their own. Every step is audit-logged.
+**Approval.** Adding an expense submits it. Below the property's limit (AED 1,000 unless set) it is approved automatically; from the limit on it waits. A waiting or rejected expense that is changed is submitted again. Nobody approves an expense they handed in themselves (403), nor raises their own above the limit without a new approval; the owner (`expenses.override`) is the only exception. `approvable` says whether the caller may approve. Every step is audit-logged.
 
 **Cost.** Amount without VAT that can be claimed back. The dashboard, budgets and profit count approved expenses only, on the date of the bill, paid or not.
 

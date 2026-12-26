@@ -11,6 +11,7 @@ import type {
   PettyCashBook,
   PettyCashTopUpInput,
   ReconcilePettyCashInput,
+  ReopenPettyCashInput,
   SetBudgetInput,
   UpdateExpenseCategoryInput,
   UpdateExpenseInput,
@@ -56,6 +57,7 @@ export const expensesApi = {
   topUp: (propertyId: string, input: PettyCashTopUpInput) => api.post<PettyCashBook>(`${base(propertyId)}/petty-cash/top-ups`, { body: input }),
   removeEntry: (propertyId: string, id: string) => api.delete(`${base(propertyId)}/petty-cash/entries/${id}`),
   reconcile: (propertyId: string, input: ReconcilePettyCashInput) => api.post<PettyCashBook>(`${base(propertyId)}/petty-cash/reconciliations`, { body: input }),
+  reopen: (propertyId: string, input: ReopenPettyCashInput) => api.post<PettyCashBook>(`${base(propertyId)}/petty-cash/reopen`, { body: input }),
 };
 
 export function useExpenses(propertyId: string, params: Partial<ExpenseFilters> & { page: number; pageSize: number; sort?: string }) {

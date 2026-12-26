@@ -2629,7 +2629,8 @@
       "rejectTitle": "Reject {number}?",
       "rejectText": "{amount}, handed in by {by}. They see the reason, and can correct the expense and hand it in again.",
       "reason": "Reason",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "other": "You handed this in, so another approver has to approve it."
     },
     "detail": {
       "title": "Expense",
@@ -2848,7 +2849,7 @@
         },
         "reconcile": {
           "title": "Reconcile {month}",
-          "text": "Count the cash that was in the box at the end of the month. This closes the month and cannot be undone.",
+          "text": "Count the cash that was in the box at the end of the month. This closes the month; only the owner can reopen it.",
           "expected": "The book says {amount}.",
           "counted": "Counted (AED)",
           "matches": "The count matches the book.",
@@ -2857,8 +2858,17 @@
           "explain": "Say where the difference comes from",
           "save": "Close the month",
           "done": "{month} is reconciled"
+        },
+        "reopen": {
+          "title": "Reopen {month}?",
+          "text": "The count and its difference are taken back, and the entries of the month can change again until it is reconciled. The audit log keeps the old count and your reason.",
+          "reason": "Reason",
+          "save": "Reopen month",
+          "done": "{month} is open again"
         }
-      }
+      },
+      "reopen": "Reopen month",
+      "reopenLater": "A later month is reconciled. Reopen that one first."
     }
   }
 }

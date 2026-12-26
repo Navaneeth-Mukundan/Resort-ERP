@@ -67,6 +67,7 @@ export function ExpenseDrawer({ propertyId, id, onClose }: { propertyId: string;
   const stamp = useStamp();
   const message = useApiErrorMessage();
   const canApprove = useSession().can('expenses.approve');
+  const td = useTranslations('expenses.decision');
   const query = useExpense(propertyId, id);
   const [dialog, setDialog] = useState<'edit' | 'pay' | 'delete' | null>(null);
   const fail = (e: unknown) => toast({ title: message(e), tone: 'danger' });
@@ -91,7 +92,7 @@ export function ExpenseDrawer({ propertyId, id, onClose }: { propertyId: string;
         title={e?.number ?? t('title')}
         {...(e ? { description: e.parentName ? t('category', { parent: e.parentName, name: e.categoryName }) : e.categoryName } : {})}
         footer={
-          !e ? null : e.status === 'pending' && canApprove ? (
+          !e ? null : e.approvable ? (
             <DecisionButtons propertyId={propertyId} expense={e} />
           ) : canPay ? (
             <Button onClick={() => setDialog('pay')}><Wallet className="size-4" aria-hidden />{t('markPaid')}</Button>
@@ -116,6 +117,7 @@ export function ExpenseDrawer({ propertyId, id, onClose }: { propertyId: string;
                 ...(e.decidedAt && e.status === 'approved' ? [{ label: t('approved'), value: e.autoApproved ? t('auto') : t('byAt', { by: e.decidedBy, at: stamp(e.decidedAt) }) }] : []),
               ]}
             />
+            {e.status === 'pending' && canApprove && !e.approvable ? <p className="rounded-panel bg-warning-soft p-4 text-small text-warning">{td('other')}</p> : null}
             {e.notes ? <p className="whitespace-pre-line text-small text-ink">{e.notes}</p> : null}
             {e.locked ? <p className="text-caption text-muted">{t('locked')}</p> : null}
             <section className="space-y-3">

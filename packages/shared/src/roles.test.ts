@@ -15,7 +15,7 @@ describe('permissions and roles', () => {
 
   it('gives owners everything and keeps org management to owners', () => {
     expect(ROLE_PERMISSIONS.owner).toHaveLength(PERMISSIONS.length);
-    expect(roleHasPermission('general-manager', 'org.manage')).toBe(false);
+    for (const p of ['org.manage', 'expenses.override'] as const) expect(ROLES.filter((r) => roleHasPermission(r, p))).toEqual(['owner']);
   });
 
   it('keeps money, payroll and refunds away from front office and viewers', () => {

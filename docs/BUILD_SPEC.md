@@ -289,7 +289,7 @@ Indexes: every list filter field, `{ orgId, propertyId }` compound on all scoped
 - Approval flow: staff submit → manager/owner approves (configurable threshold).
 - Petty cash book per property.
 - Expense list with filters and totals by category; budget vs actual.
-- As built (step 14): the limit is per property (AED 1,000 to start with); smaller expenses approve themselves. Front office and housekeeping can hand in expenses and see only their own. Categories, budgets and vendors belong to a property. Petty cash is reconciled per month, which locks that month. The seeded "Salaries" category is a placeholder: once payroll exists (step 15 and later), salaries must not be counted in both.
+- As built (step 14): the limit is per property (AED 1,000 to start with); smaller expenses approve themselves. Front office and housekeeping can hand in expenses and see only their own. Categories, budgets and vendors belong to a property. From the limit on, a second person approves: nobody approves their own expense, except the owner. Petty cash is reconciled per month, which locks that month; only the owner can reopen the latest one, with a reason. The seeded "Salaries" category is a placeholder: once payroll exists (step 15 and later), salaries must not be counted in both.
 
 ### 7.11 Employees (HR basics)
 - Employee directory with photo cards and table view; filters by department, property, status.

@@ -15,6 +15,7 @@ let desk: User;
 let desk2: User;
 let hr: User;
 let other: User;
+let orgId: string;
 let count = 0;
 const today = todayInZone('Asia/Dubai');
 const thisMonth = monthOf(today);
@@ -52,7 +53,7 @@ async function property() {
 beforeAll(async () => {
   await connectTestDb();
   ctx = await testApp();
-  const { orgId } = await createOrg('Expenses');
+  ({ orgId } = await createOrg('Expenses'));
   owner = await createUserWithRole(orgId, 'owner');
   manager = await createUserWithRole(orgId, 'general-manager');
   desk = await createUserWithRole(orgId, 'front-office');
@@ -96,6 +97,30 @@ describe('approval', () => {
     expect(data(await p.decide(f, { decision: 'reject', reason: 'Not needed' }, manager))).toMatchObject({ status: 'rejected', decidedBy: 'general-manager user', rejectReason: 'Not needed' });
     const actions = (await runAsSystem(() => AuditLog.find({ entity: 'expense', entityId: f.id }).lean())).map((l) => l.action).sort();
     expect(actions).toEqual(['expense.reject', 'expense.submit']);
+  });
+
+  it('needs a second person above the limit, except for the owner', async () => {
+    const p = await property();
+    const accountant = await createUserWithRole(orgId, 'accountant');
+    const pending = async (user: User) => data<{ alerts: { pendingApprovals: number } }>(await call(user, 'GET', `${p.base}/dashboard`)).alerts.pendingApprovals;
+    const e = await p.add({ amount: 200_000 }, manager);
+    expect(e).toMatchObject({ status: 'pending', approvable: false, editable: true });
+    expect((await p.decide(e, { decision: 'approve' }, manager)).statusCode).toBe(403);
+    expect([await pending(manager), await pending(accountant), await pending(owner)]).toEqual([0, 1, 1]);
+    expect((await p.list('?status=pending', accountant))[0]!.approvable).toBe(true);
+    const ok = data<ExpenseRecord>(await p.decide(e, { decision: 'approve' }, accountant));
+    expect(ok.status).toBe('approved');
+
+    // Raising your own afterwards, or one that approved itself, asks the other person again.
+    expect(data(await p.patch(ok, { notes: 'Same amount' }, manager))).toMatchObject({ status: 'approved' });
+    const again = (await p.list('', manager)).find((x) => x.id === e.id)!;
+    expect(data(await p.patch(again, { amount: 250_000 }, manager))).toMatchObject({ status: 'pending', approvable: false, decidedBy: '' });
+    const small = await p.add({ amount: 50_000 }, manager);
+    expect(data(await p.patch(small, { amount: 150_000 }, manager))).toMatchObject({ status: 'pending' });
+
+    const mine = await p.add({ amount: 200_000 }, owner);
+    expect(mine.approvable).toBe(true);
+    expect(data(await p.decide(mine, { decision: 'approve' }, owner))).toMatchObject({ status: 'approved' });
   });
 
   it('checks a changed or rejected expense again, and keeps an approved one for approvers', async () => {
@@ -279,6 +304,27 @@ describe('petty cash', () => {
     await p.add(petty(5_000, today));
     expect(await p.cash(lastMonth)).toMatchObject({ opening: 0, in: 120_000, out: 30_000, closing: 90_000, balance: 85_000, blocked: null });
     expect(await p.cash()).toMatchObject({ opening: 90_000, closing: 85_000, blocked: today < lastDayOf(thisMonth) ? 'not_over' : null });
+  });
+
+  it('lets only the owner reopen the latest reconciled month, with a reason on record', async () => {
+    const p = await property();
+    const before = monthOf(addDays(first, -1));
+    data(await call(owner, 'POST', `${p.base}/petty-cash/opening`, { date: `${before}-01`, amount: 50_000 }), 201);
+    const reconcile = async (month: string, expected: number, counted: number) => data(await call(manager, 'POST', `${p.base}/petty-cash/reconciliations`, { month, expected, counted }), 201);
+    await reconcile(before, 50_000, 49_000);
+    await reconcile(lastMonth, 49_000, 49_000);
+    const reopen = (month: string, user = owner, reason = 'Counted the wrong box') => call(user, 'POST', `${p.base}/petty-cash/reopen`, { month, reason });
+    expect((await reopen(lastMonth, manager)).statusCode).toBe(403);
+    expect((await reopen(lastMonth, owner, '')).statusCode).toBe(422);
+    expect((await reopen(before)).statusCode).toBe(409); // the later one first
+    expect((await reopen(thisMonth)).statusCode).toBe(409);
+    expect(data<PettyCashBook>(await reopen(lastMonth))).toMatchObject({ reconciliation: null, blocked: null, lockedThrough: lastDayOf(before) });
+    expect(data<PettyCashBook>(await reopen(before))).toMatchObject({ reconciliation: null, closing: 50_000, lockedThrough: null });
+    await p.add(petty(1_000, `${before}-02`));
+    await reconcile(before, 49_000, 49_000);
+    const log = await runAsSystem(() => AuditLog.find({ action: 'petty_cash.reopen', propertyId: p.id }).sort({ createdAt: 1 }).lean());
+    expect(log).toHaveLength(2);
+    expect(log[1]!.changes).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'counted', from: 49_000 }), expect.objectContaining({ field: 'reason', to: 'Counted the wrong box' })]));
   });
 
   it('closes a month with the counted cash and lets nothing change it afterwards', async () => {

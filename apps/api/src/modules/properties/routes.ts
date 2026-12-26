@@ -100,7 +100,7 @@ export function propertyRoutes(app: FastifyInstance): void {
     const { propertyId } = request.params;
     const { scope, property } = await scopeOf(propertyId);
     const can = (p: Permission) => Boolean(request.auth && hasPermission(request.auth, p, propertyId));
-    return ok(await dashboardOf(scope, property, { financial: can('reports.financial.view'), payments: can('payments.view'), expenses: can('expenses.view'), approve: can('expenses.approve') }));
+    return ok(await dashboardOf(scope, property, { financial: can('reports.financial.view'), payments: can('payments.view'), expenses: can('expenses.view'), approve: can('expenses.approve'), approvesOwn: can('expenses.override'), userId: new Types.ObjectId(request.auth!.userId) }));
   });
 
   // Combined and per-property figures for a period (default: the month so far), worked out from the bookings.

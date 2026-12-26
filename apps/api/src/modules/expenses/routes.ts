@@ -13,6 +13,7 @@ import {
   pettyCashOpeningSchema,
   pettyCashTopUpSchema,
   reconcilePettyCashSchema,
+  reopenPettyCashSchema,
   setBudgetSchema,
   updateExpenseCategorySchema,
   updateExpenseSchema,
@@ -33,7 +34,7 @@ import { receiveUpload } from '../files/upload';
 import { Property } from '../identity/models';
 import { Expense, ExpenseCategory, Vendor } from './models';
 import type { VendorDoc } from './models';
-import { openPettyCash, pettyCashBook, reconcilePettyCash, removeEntry, topUpPettyCash } from './petty-cash';
+import { openPettyCash, pettyCashBook, reconcilePettyCash, removeEntry, reopenPettyCash, topUpPettyCash } from './petty-cash';
 import { approvalThreshold, auditExpense, budgetReport, createExpense, decideExpense, deleteExpense, expenseFilter, loadCategories, loadEditable, loadExpense, oid, summarize, toCategory, toExpenses, toVendor, updateExpense } from './service';
 import type { CategoryRow, ExpenseAccess, ExpenseRow } from './service';
 
@@ -64,7 +65,7 @@ export function expenseRoutes(app: FastifyInstance): void {
   async function enter(request: FastifyRequest<P> | FastifyRequest<PE> | FastifyRequest<PF>): Promise<{ scope: Scope; property: PropertyInfo; who: ExpenseAccess }> {
     const { propertyId } = request.params;
     const can = (p: Permission) => Boolean(request.auth && hasPermission(request.auth, p, propertyId));
-    const who = { userId: new Types.ObjectId(requireOrgContext().userId!), all: can('expenses.view'), create: can('expenses.create'), approve: can('expenses.approve') };
+    const who = { userId: new Types.ObjectId(requireOrgContext().userId!), all: can('expenses.view'), create: can('expenses.create'), approve: can('expenses.approve'), override: can('expenses.override') };
     if (!who.all && !who.create) throw forbidden();
     return { ...(await scopeOf(propertyId)), who };
   }
@@ -101,7 +102,7 @@ export function expenseRoutes(app: FastifyInstance): void {
   app.patch<PE>(one, { config: { permission: 'expenses.create' } }, async (request) => {
     const { scope, property, who } = await enter(request);
     const before = await loadEditable(scope, request.params.id, who);
-    return answer(scope, await updateExpense(scope, property, before, updateExpenseSchema.parse(request.body)), who);
+    return answer(scope, await updateExpense(scope, property, before, updateExpenseSchema.parse(request.body), who), who);
   });
 
   app.delete<PE>(one, { config: { permission: 'expenses.create' } }, async (request) => {
@@ -113,7 +114,7 @@ export function expenseRoutes(app: FastifyInstance): void {
   app.post<PE>(`${one}/decision`, approvers, async (request) => {
     const { scope, who } = await enter(request);
     const body = decideExpenseSchema.parse(request.body);
-    return answer(scope, await decideExpense(scope, await loadExpense(scope, request.params.id, who), body), who);
+    return answer(scope, await decideExpense(scope, await loadExpense(scope, request.params.id, who), body, who), who);
   });
 
   app.post<PE>(`${one}/receipts`, { config: { permission: 'expenses.create' } }, async (request, reply) => {
@@ -290,5 +291,12 @@ export function expenseRoutes(app: FastifyInstance): void {
     const body = reconcilePettyCashSchema.parse(request.body);
     await reconcilePettyCash(scope, body, property.day.date);
     return reply.status(201).send(await book(scope, property, body.month));
+  });
+
+  app.post<P>(`${base}/petty-cash/reopen`, { config: { permission: 'expenses.override' } }, async (request) => {
+    const { scope, property } = await scopeOf(request.params.propertyId);
+    const body = reopenPettyCashSchema.parse(request.body);
+    await reopenPettyCash(scope, body);
+    return book(scope, property, body.month);
   });
 }

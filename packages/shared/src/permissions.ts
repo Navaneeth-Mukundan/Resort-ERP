@@ -38,6 +38,8 @@ export const PERMISSIONS = [
   'expenses.view',
   'expenses.create',
   'expenses.approve',
+  // Approve their own expense above the limit, and reopen a reconciled petty cash month
+  'expenses.override',
   // People
   'employees.view',
   'employees.manage',

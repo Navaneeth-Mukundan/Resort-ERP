@@ -150,6 +150,8 @@ export type PettyCashTopUpInput = z.input<typeof pettyCashTopUpSchema>;
 /** Closes a month: `counted` is the cash found in the box, `expected` the balance the person was shown. */
 export const reconcilePettyCashSchema = z.object({ month: monthSchema, counted: money, expected: z.number().int(), notes: z.string().trim().max(500).default('') }).strict();
 export type ReconcilePettyCashInput = z.input<typeof reconcilePettyCashSchema>;
+export const reopenPettyCashSchema = z.object({ month: monthSchema, reason: z.string().trim().min(3).max(500) }).strict();
+export type ReopenPettyCashInput = z.input<typeof reopenPettyCashSchema>;
 
 // ---------------------------------------------------------------------------
 // Records
@@ -196,6 +198,8 @@ export interface ExpenseRecord {
   locked: boolean;
   /** Whether the caller may change or delete it. */
   editable: boolean;
+  /** Whether the caller may approve it now. Nobody approves what they handed in themselves, except the owner. */
+  approvable: boolean;
   updatedAt: string;
 }
 

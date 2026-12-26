@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import { addDays, lastDayOf } from '@resort/shared';
-import type { PettyCashBook, PettyCashEntry as EntryRecord, PettyCashTopUpInput, ReconcilePettyCashInput } from '@resort/shared';
+import type { PettyCashBook, PettyCashEntry as EntryRecord, PettyCashTopUpInput, ReconcilePettyCashInput, ReopenPettyCashInput } from '@resort/shared';
 import { conflict, notFound } from '../../core/errors';
 import { writeAudit } from '../audit/service';
 import { actor, isDuplicateKey } from '../bookings/service';
@@ -146,5 +146,21 @@ export async function reconcilePettyCash(scope: Scope, input: Required<Reconcile
     { field: 'expected', from: null, to: input.expected },
     { field: 'counted', from: null, to: input.counted },
     { field: 'difference', from: null, to: input.counted - input.expected },
+  ]);
+}
+
+/** Takes back the latest reconciliation, so the month can be corrected and counted again. Later months build on its count, so they go first. */
+export async function reopenPettyCash(scope: Scope, { month, reason }: ReopenPettyCashInput): Promise<void> {
+  const last = await lastReconciled(scope);
+  if (!last || last.month < month) throw conflict('This month is not reconciled');
+  if (last.month !== month) throw conflict('A later month is reconciled. Reopen that one first.');
+  const gone = await PettyCashMonth.deleteOne({ _id: last._id });
+  if (gone.deletedCount === 0) throw conflict('This month is not reconciled');
+  await audit(scope, 'reopen', last._id, [
+    { field: 'month', from: month, to: null },
+    { field: 'expected', from: last.expected, to: null },
+    { field: 'counted', from: last.counted, to: null },
+    { field: 'reconciled by', from: last.by, to: null },
+    { field: 'reason', from: null, to: reason },
   ]);
 }

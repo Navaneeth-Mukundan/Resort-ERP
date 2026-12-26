@@ -167,6 +167,7 @@ function Totals({ s, onCategory }: { s: ExpenseSummary; onCategory: (id: string)
 /** Everything waiting for a decision, oldest first. */
 function ApprovalTab({ propertyId }: { propertyId: string }) {
   const t = useTranslations('expenses.approval');
+  const td = useTranslations('expenses.decision');
   const locale = useLocale();
   const { can } = useSession();
   const [page, setPage] = useState(1);
@@ -202,7 +203,7 @@ function ApprovalTab({ propertyId }: { propertyId: string }) {
                   <MoneyText fils={e.amount} className="block text-h1 text-ink" />
                   <span className="text-caption text-muted">{e.paid ? t('paid') : t('unpaid')}</span>
                 </div>
-                <div className="flex gap-2"><DecisionButtons propertyId={propertyId} expense={e} size="sm" /></div>
+                {e.approvable ? <div className="flex gap-2"><DecisionButtons propertyId={propertyId} expense={e} size="sm" /></div> : <p className="max-w-60 text-small text-warning">{td('other')}</p>}
               </li>
             ))}
           </ul>

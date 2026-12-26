@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { CircleCheck, Plus, Trash2, Wallet } from 'lucide-react';
+import { CircleCheck, LockOpen, Plus, Trash2, Wallet } from 'lucide-react';
 import { formatAed, lastDayOf, monthOf } from '@resort/shared';
 import type { PettyCashBook, PettyCashEntry } from '@resort/shared';
 import { parseAed } from '@/components/bookings/aed';
@@ -34,10 +34,11 @@ export function PettyCashTab({ propertyId }: { propertyId: string }) {
   const stamp = useStamp();
   const monthName = useMonthName();
   const message = useApiErrorMessage();
-  const canEdit = useSession().can('expenses.approve');
+  const { can } = useSession();
+  const canEdit = can('expenses.approve');
   const today = useToday();
   const [month, setMonth] = useState(monthOf(today));
-  const [dialog, setDialog] = useState<'open' | 'top_up' | 'reconcile' | null>(null);
+  const [dialog, setDialog] = useState<'open' | 'top_up' | 'reconcile' | 'reopen' | null>(null);
   const [shown, setShown] = useState('');
   const [removing, setRemoving] = useState<PettyCashEntry | null>(null);
   const remove = useExpenseMutation((id: string) => expensesApi.removeEntry(propertyId, id));
@@ -49,6 +50,7 @@ export function PettyCashTab({ propertyId }: { propertyId: string }) {
     <>
       {dialog === 'open' || dialog === 'top_up' ? <AmountDialog propertyId={propertyId} kind={dialog} today={today} onSaved={(d) => setMonth(monthOf(d))} onClose={() => setDialog(null)} /> : null}
       {dialog === 'reconcile' ? <ReconcileDialog propertyId={propertyId} book={book} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'reopen' ? <ReopenDialog propertyId={propertyId} month={month} onClose={() => setDialog(null)} /> : null}
     </>
   );
   if (!book.started)
@@ -128,6 +130,7 @@ export function PettyCashTab({ propertyId }: { propertyId: string }) {
               <p className="text-small text-ink">{r.counted === r.expected ? t('matched', { counted: formatAed(r.counted) }) : r.counted < r.expected ? t('less', { counted: formatAed(r.counted), difference: formatAed(r.expected - r.counted) }) : t('more', { counted: formatAed(r.counted), difference: formatAed(r.counted - r.expected) })}</p>
               {r.notes ? <p className="text-small text-muted">{r.notes}</p> : null}
               <p className="text-caption text-muted">{t('doneBy', { by: r.by, at: stamp(r.at) })}</p>
+              {can('expenses.override') ? book.lockedThrough === lastDayOf(month) ? <Button variant="secondary" size="sm" onClick={() => setDialog('reopen')}><LockOpen className="size-4" aria-hidden />{t('reopen')}</Button> : <p className="text-caption text-muted">{t('reopenLater')}</p> : null}
             </>
           ) : (
             <>
@@ -229,6 +232,43 @@ function ReconcileDialog({ propertyId, book, onClose }: { propertyId: string; bo
               save.mutate(undefined, {
                 onSuccess: () => {
                   toast({ title: t('done', { month }), tone: 'success' });
+                  onClose();
+                },
+                onError: (e) => toast({ title: message(e), tone: 'danger' }),
+              })
+            }
+          >
+            {t('save')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ReopenDialog({ propertyId, month, onClose }: { propertyId: string; month: string; onClose: () => void }) {
+  const t = useTranslations('expenses.petty.dialogs.reopen');
+  const tp = useTranslations('expenses.petty');
+  const name = useMonthName()(month);
+  const message = useApiErrorMessage();
+  const [reason, setReason] = useState('');
+  const save = useExpenseMutation(() => expensesApi.reopen(propertyId, { month, reason }));
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogTitle>{t('title', { month: name })}</DialogTitle>
+        <DialogDescription>{t('text')}</DialogDescription>
+        <Field label={t('reason')} className="mt-6">{(p) => <Textarea {...p} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />}</Field>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>{tp('cancel')}</Button>
+          <Button
+            variant="danger"
+            disabled={reason.trim().length < 3}
+            loading={save.isPending}
+            onClick={() =>
+              save.mutate(undefined, {
+                onSuccess: () => {
+                  toast({ title: t('done', { month: name }), tone: 'success' });
                   onClose();
                 },
                 onError: (e) => toast({ title: message(e), tone: 'danger' }),

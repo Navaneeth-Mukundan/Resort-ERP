@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import { ACTIVE_BOOKING_STATUSES, UNIT_STATUSES, addDays, kpisOf, revenueOf } from '@resort/shared';
 import type { BookingSource, DashboardData, UnitStatus } from '@resort/shared';
 import { frontDeskOf } from '../bookings/front-desk-routes';
@@ -15,7 +16,7 @@ const TREND_DAYS = 30;
 const monthStart = (day: string, back = 0): string => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 - back, 1)).toISOString().slice(0, 10);
 
 /** Everything the property dashboard shows for the open business day, worked out from bookings, folios and units. */
-export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { financial: boolean; payments: boolean; expenses: boolean; approve: boolean }): Promise<DashboardData> {
+export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { financial: boolean; payments: boolean; expenses: boolean; approve: boolean; approvesOwn: boolean; userId: Types.ObjectId }): Promise<DashboardData> {
   const { propertyId } = scope;
   const today = property.day.date;
   const trendFrom = addDays(today, 1 - TREND_DAYS);
@@ -34,7 +35,7 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
     Booking.exists({ propertyId }),
     see.financial || see.expenses ? costPerDay(propertyId, oldestMonth, today) : [],
     see.expenses ? budgetReport(scope, today.slice(0, 7)) : null,
-    see.approve ? pendingCount(propertyId) : 0,
+    see.approve ? pendingCount(propertyId, see.approvesOwn ? null : see.userId) : 0,
   ]);
 
   const status = Object.fromEntries(UNIT_STATUSES.map((s) => [s, 0])) as Record<UnitStatus, number>;

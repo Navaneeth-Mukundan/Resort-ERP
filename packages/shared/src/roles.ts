@@ -28,10 +28,13 @@ const viewerKeys = view(
   'reports.operational.view',
 );
 
+/** Keys no other system role holds. */
+const OWNER_ONLY: readonly Permission[] = ['org.manage', 'expenses.override'];
+
 /** Permission set of every system role. Owner gets everything, including keys added later. */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: PERMISSIONS,
-  'general-manager': PERMISSIONS.filter((p) => p !== 'org.manage'),
+  'general-manager': PERMISSIONS.filter((p) => !OWNER_ONLY.includes(p)),
   'front-office': [
     ...viewerKeys,
     'bookings.create',
