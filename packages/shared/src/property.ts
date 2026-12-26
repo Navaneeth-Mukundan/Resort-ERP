@@ -48,6 +48,8 @@ export const updatePropertySchema = z
     }).partial(),
     checkInTime: time,
     checkOutTime: time,
+    /** Weekend nights of the property (0 = Sunday), tinted on the reservations calendar. Rate plans keep their own. */
+    weekendDays: z.array(z.number().int().min(0).max(6)).max(7),
     /** Placeholder until tax configuration (rates, fees) is built with the accountant. */
     taxProfile: z.object({
       vatRegistered: z.boolean(),
@@ -93,6 +95,7 @@ export interface PropertyRecord {
   contact: { phone: string; email: string; website: string };
   checkInTime: string;
   checkOutTime: string;
+  weekendDays: number[];
   timezone: string;
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };

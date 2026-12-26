@@ -39,11 +39,26 @@ export function clipStay(from: string, days: number, arrival: string, departure:
   return { start: Math.max(0, a), end: Math.min(days, d), clipStart: a < 0, clipEnd: d > days };
 }
 
-const isWeekend = (day: string): boolean => {
-  const dow = new Date(`${day}T00:00:00Z`).getUTCDay();
-  return dow === 5 || dow === 6;
-};
-export const weekendColumns = (from: string, days: number): number[] => Array.from({ length: days }, (_, i) => i).filter((i) => isWeekend(addDays(from, i)));
+/**
+ * Where a stay is drawn, in columns: from the middle of the arrival day to the middle of the departure day, so a guest
+ * leaving and one arriving share a day. Clipped to the window; a stay leaving on the first day keeps its last half day.
+ */
+export function barSpan(from: string, days: number, arrival: string, departure: string): { start: number; end: number; clipStart: boolean; clipEnd: boolean } | null {
+  const a = dayIndex(from, arrival);
+  const d = dayIndex(from, departure);
+  if (d < 0 || a >= days) return null;
+  return { start: a < 0 ? 0 : a + 0.5, end: d >= days ? days : d + 0.5, clipStart: a < 0, clipEnd: d >= days };
+}
+
+/** What fits in a bar of this many pixels: the whole name, or initials, with the nights and the source dot when there is room. */
+export function barDetail(width: number): { fullName: boolean; nights: boolean; dot: boolean } {
+  return { fullName: width >= 112, nights: width >= 64, dot: width >= 84 };
+}
+
+export const barKey = (bar: Pick<CalendarBar, 'bookingId' | 'unitId' | 'arrival'>): string => `${bar.bookingId}:${bar.unitId}:${bar.arrival}`;
+
+export const weekendColumns = (from: string, days: number, weekendDays: readonly number[]): number[] =>
+  Array.from({ length: days }, (_, i) => i).filter((i) => weekendDays.includes(new Date(`${addDays(from, i)}T00:00:00Z`).getUTCDay()));
 
 /** Free units of a type for each day of the window: active units without a stay or an out-of-order block that night. */
 export function freePerDay(type: CalendarType, bars: readonly CalendarBar[], blocks: readonly CalendarBlock[], from: string, days: number): number[] {

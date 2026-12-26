@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Coins } from 'lucide-react';
 import { addDays } from '@resort/shared';
 import type { CalendarBar } from '@resort/shared';
 import { DatePicker } from '@/components/kit/date-picker';
@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCalendar } from '@/lib/api/hooks/bookings';
 import { useSession } from '@/lib/auth/session';
-import { findConflict } from '@/lib/calendar/model';
+import { barKey, findConflict } from '@/lib/calendar/model';
 import type { DragMode, StayRange } from '@/lib/calendar/model';
 import { todayString } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
@@ -66,6 +66,7 @@ export function CalendarPage() {
 
   const allCollapsed = data ? data.types.every((x) => collapsed.has(x.id)) : false;
   const legend: { status: keyof typeof BAR_TONE; label: string }[] = [
+    { status: 'highlight', label: t('arrivingToday') },
     { status: 'confirmed', label: ts('confirmed') },
     { status: 'checked_in', label: ts('checked-in') },
     { status: 'checked_out', label: ts('checked-out') },
@@ -100,11 +101,12 @@ export function CalendarPage() {
         <ul className="ms-auto flex flex-wrap items-center gap-4 text-caption text-muted" aria-label={t('legend')}>
           {legend.map((l) => (
             <li key={l.status} className="flex items-center gap-2">
-              <span className={cn('size-3 rounded-sm border', BAR_TONE[l.status])} aria-hidden />
+              <span className={cn('h-3 w-5 rounded-full outline outline-strong', BAR_TONE[l.status])} aria-hidden />
               {l.label}
             </li>
           ))}
-          <li className="flex items-center gap-2"><span className="size-3 rounded-sm bg-hatched" aria-hidden />{t('outOfOrder')}</li>
+          <li className="flex items-center gap-2"><span className="h-3 w-5 rounded-full bg-hatched outline outline-strong" aria-hidden />{t('outOfOrder')}</li>
+          <li className="flex items-center gap-2"><Coins className="size-3 text-warning" aria-hidden />{t('balanceDue')}</li>
         </ul>
       </div>
 
@@ -132,6 +134,7 @@ export function CalendarPage() {
             onOpen={(id) => router.push(propertyPath(slug, `bookings/${id}`))}
             canEdit={can('bookings.update')}
             canCreate={can('bookings.create')}
+            selectedKey={move ? barKey(move.bar) : null}
           />
           <p className="mt-3 text-caption text-faint">{t('howTo')}</p>
         </>

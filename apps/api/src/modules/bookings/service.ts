@@ -484,12 +484,13 @@ async function nextSequence(scope: Scope, year: number): Promise<number> {
 export interface PropertyInfo {
   code: string;
   timezone: string;
+  weekendDays: number[];
 }
 
 export async function loadProperty(propertyId: Types.ObjectId): Promise<PropertyInfo> {
-  const p = await Property.findOne({ _id: propertyId }).select('code timezone').lean<{ code?: string; timezone?: string }>();
+  const p = await Property.findOne({ _id: propertyId }).select('code timezone weekendDays').lean<{ code?: string; timezone?: string; weekendDays?: number[] }>();
   if (!p) throw notFound('Property');
-  return { code: p.code || 'BKG', timezone: p.timezone || 'Asia/Dubai' };
+  return { code: p.code || 'BKG', timezone: p.timezone || 'Asia/Dubai', weekendDays: p.weekendDays ?? [5, 6] };
 }
 
 export const todayInZone = (timeZone: string, now = new Date()): string =>

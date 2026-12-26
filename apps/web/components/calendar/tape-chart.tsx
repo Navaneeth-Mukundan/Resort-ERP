@@ -3,11 +3,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { addDays } from '@resort/shared';
+import { ChevronDown, ChevronRight, Coins } from 'lucide-react';
+import { addDays, formatAed } from '@resort/shared';
 import type { BookingStatus, CalendarBar, CalendarBlock, CalendarData } from '@resort/shared';
 import { THEME_SOURCE } from '@/components/bookings/badges';
-import { ROW_HEIGHT, applyDrag, buildRows, clampSelection, clipStay, findConflict, freePerDay, sameStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
+import { initials } from '@/components/kit/avatar';
+import { ROW_HEIGHT, applyDrag, barDetail, barKey, barSpan, buildRows, clampSelection, findConflict, freePerDay, sameStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
 import type { ChartRow, DragMode, StayRange } from '@/lib/calendar/model';
 import { dayToDate } from '@/lib/dates';
 import { sourceMeta } from '@/lib/theme/sources';
@@ -19,13 +20,15 @@ const HEADER_HEIGHT = 64;
 const MIN_CELL = 40;
 const EDGE = 8;
 
-/** Bar colors come from the status tokens used by the status badges; out-of-order blocks use the hatch. */
-export const BAR_TONE: Record<BookingStatus, string> = {
-  confirmed: 'bg-accent-soft text-accent-text border-accent',
-  checked_in: 'bg-success-soft text-success border-success',
-  checked_out: 'bg-surface-3 text-muted border-strong',
-  cancelled: 'bg-danger-soft text-danger border-danger',
-  no_show: 'bg-warning-soft text-warning border-warning',
+/** Bar fills. Yellow is kept for what needs attention now: arrivals of today and the selected bar. Tentative is not a booking status yet. */
+export const BAR_TONE: Record<BookingStatus | 'tentative' | 'highlight', string> = {
+  highlight: 'bg-accent text-accent-fg',
+  confirmed: 'bg-surface-3 text-ink',
+  tentative: 'bg-lavender-soft text-lavender',
+  checked_in: 'bg-success-soft text-success',
+  checked_out: 'bg-surface-2 text-ink opacity-60',
+  cancelled: 'bg-danger-soft text-danger',
+  no_show: 'bg-warning-soft text-warning',
 };
 
 /** A drag in progress: what is being dragged, and the stay it would make. */
@@ -53,6 +56,8 @@ export interface TapeChartProps {
   onOpen: (bookingId: string) => void;
   canEdit: boolean;
   canCreate: boolean;
+  /** The bar a dialog is open for. */
+  selectedKey: string | null;
 }
 
 interface RowProps {
@@ -63,14 +68,17 @@ interface RowProps {
   days: number;
   cell: number;
   top: number;
+  today: string;
   movingKey: string | null;
+  selectedKey: string | null;
   canEdit: boolean;
 }
 
 const gridLines = 'repeating-linear-gradient(to right, transparent 0, transparent calc(var(--cell) - 1px), var(--border) calc(var(--cell) - 1px), var(--border) var(--cell))';
 
-const UnitRow = memo(function UnitRow({ row, bars, blocks, from, days, cell, top, movingKey, canEdit }: RowProps) {
+const UnitRow = memo(function UnitRow({ row, bars, blocks, from, days, cell, top, today, movingKey, selectedKey, canEdit }: RowProps) {
   const t = useTranslations('reservations');
+  const ts = useTranslations('bookings.statuses');
   return (
     <div className="absolute start-0 flex border-b border-default" style={{ top, height: ROW_HEIGHT, width: LABEL_WIDTH + days * cell }} role="row" aria-label={row.name}>
       <div role="rowheader" className={cn('sticky start-0 z-10 flex shrink-0 items-center gap-2 border-e border-default bg-surface ps-8 pe-3 text-small', row.active ? 'text-ink' : 'text-faint line-through')} style={{ width: LABEL_WIDTH }}>
@@ -79,13 +87,13 @@ const UnitRow = memo(function UnitRow({ row, bars, blocks, from, days, cell, top
       </div>
       <div data-track={row.unitId} className="relative" style={{ width: days * cell, backgroundImage: gridLines }}>
         {blocks.map((k) => {
-          const clip = clipStay(from, days, k.from, addDays(k.to, 1));
+          const clip = barSpan(from, days, k.from, addDays(k.to, 1));
           if (!clip) return null;
           return (
             <div
               key={k.id}
-              className="absolute inset-y-1 flex items-center overflow-hidden rounded-md bg-hatched px-2 text-caption text-muted"
-              style={{ left: clip.start * cell + 1, width: (clip.end - clip.start) * cell - 2 }}
+              className="absolute inset-y-1 flex items-center overflow-hidden rounded-full bg-hatched px-3 text-caption text-muted"
+              style={{ left: clip.start * cell + 2, width: (clip.end - clip.start) * cell - 4 }}
               title={k.reason}
             >
               <span className="truncate">{k.reason || t('outOfOrder')}</span>
@@ -93,31 +101,37 @@ const UnitRow = memo(function UnitRow({ row, bars, blocks, from, days, cell, top
           );
         })}
         {bars.map((b) => {
-          const clip = clipStay(from, days, b.arrival, b.departure);
+          const clip = barSpan(from, days, b.arrival, b.departure);
           if (!clip) return null;
           const editable = canEdit && (b.status === 'confirmed' || b.status === 'checked_in');
-          const key = `${b.bookingId}:${b.unitId}`;
+          const key = barKey(b);
+          const width = (clip.end - clip.start) * cell - 4;
+          const fits = barDetail(width);
+          const highlight = key === selectedKey || key === movingKey || (b.status === 'confirmed' && b.arrival === today);
+          const label = { guest: b.guestName, number: b.confirmationNo, status: ts(b.status), arrival: b.arrival, departure: b.departure };
           return (
             <div
               key={key}
               data-bar={key}
               role="button"
               tabIndex={0}
-              aria-label={t('barLabel', { guest: b.guestName, number: b.confirmationNo, arrival: b.arrival, departure: b.departure })}
+              aria-label={b.balance > 0 ? t('barLabelDue', { ...label, balance: formatAed(b.balance) }) : t('barLabel', label)}
               className={cn(
-                'absolute inset-y-1 flex select-none items-center gap-1.5 overflow-hidden border px-2 text-caption outline-offset-2 transition-opacity duration-fast focus-visible:outline-2 focus-visible:outline-accent',
-                BAR_TONE[b.status],
+                'absolute inset-y-1 flex select-none items-center overflow-hidden rounded-full text-caption outline-offset-2 transition-opacity duration-fast focus-visible:outline-2 focus-visible:outline-accent',
+                fits.fullName ? 'gap-1.5 px-3' : 'justify-center gap-1',
+                BAR_TONE[highlight ? 'highlight' : b.status],
                 editable ? 'cursor-grab' : 'cursor-pointer',
-                clip.clipStart ? 'rounded-s-none border-s-0' : 'rounded-s-md',
-                clip.clipEnd ? 'rounded-e-none border-e-0' : 'rounded-e-md',
+                clip.clipStart && 'rounded-s-none',
+                clip.clipEnd && 'rounded-e-none',
                 movingKey === key && 'opacity-30',
               )}
-              style={{ left: clip.start * cell + 2, width: (clip.end - clip.start) * cell - 4 }}
+              style={{ left: clip.start * cell + 2, width }}
             >
               {editable && !clip.clipStart && b.status === 'confirmed' ? <span data-edge="start" className="absolute inset-y-0 start-0 cursor-ew-resize" style={{ width: EDGE }} aria-hidden /> : null}
-              <span className={cn('size-2 shrink-0 rounded-full', sourceMeta[THEME_SOURCE[b.source]].dotClass)} aria-hidden />
-              <span className="truncate text-body-strong">{b.guestName}</span>
-              <span className="ms-auto shrink-0 tabular-nums opacity-80">{t('nightsShort', { count: b.nights })}</span>
+              {fits.dot ? <span className={cn('size-2 shrink-0 rounded-full', sourceMeta[THEME_SOURCE[b.source]].dotClass, highlight && 'ring-1 ring-accent-fg')} aria-hidden /> : null}
+              <span className={fits.fullName ? 'truncate text-body-strong' : 'shrink-0 text-caption'}>{fits.fullName ? b.guestName : initials(b.guestName)}</span>
+              {b.balance > 0 ? <Coins className={cn('size-3 shrink-0', fits.fullName && 'ms-auto', !highlight && 'text-warning')} aria-hidden /> : null}
+              {fits.nights ? <span className={cn('shrink-0 tabular-nums', fits.fullName && b.balance <= 0 && 'ms-auto')}>{t('nightsShort', { count: b.nights })}</span> : null}
               {editable && !clip.clipEnd ? <span data-edge="end" className="absolute inset-y-0 end-0 cursor-ew-resize" style={{ width: EDGE }} aria-hidden /> : null}
             </div>
           );
@@ -132,7 +146,7 @@ const UnitRow = memo(function UnitRow({ row, bars, blocks, from, days, cell, top
  * property with hundreds of units stays smooth. Dragging empty cells creates a booking, dragging a bar moves it,
  * dragging its edges extends or shortens it; every drop is checked and confirmed by the parent.
  */
-export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, onOpen, canEdit, canCreate }: TapeChartProps) {
+export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, onOpen, canEdit, canCreate, selectedKey }: TapeChartProps) {
   const t = useTranslations('reservations');
   const locale = useLocale();
   const scroller = useRef<HTMLDivElement>(null);
@@ -157,7 +171,7 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
   }, [data.blocks]);
   const free = useMemo(() => new Map(data.types.map((type) => [type.id, freePerDay(type, data.bars, data.blocks, from, days)])), [data, from, days]);
   const dayList = useMemo(() => Array.from({ length: days }, (_, i) => addDays(from, i)), [from, days]);
-  const weekend = useMemo(() => weekendColumns(from, days), [from, days]);
+  const weekend = useMemo(() => weekendColumns(from, days, data.weekendDays), [from, days, data.weekendDays]);
   const todayCol = dayList.indexOf(data.today);
   const slice = visibleSlice(viewport.top, viewport.height, rows.length);
   const emptyBars: CalendarBar[] = useMemo(() => [], []);
@@ -205,7 +219,7 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
     const barEl = target.closest<HTMLElement>('[data-bar]');
     const trackEl = target.closest<HTMLElement>('[data-track]');
     if (barEl) {
-      const bar = data.bars.find((b) => `${b.bookingId}:${b.unitId}` === barEl.dataset.bar);
+      const bar = data.bars.find((b) => barKey(b) === barEl.dataset.bar);
       if (!bar) return;
       const editable = canEdit && (bar.status === 'confirmed' || bar.status === 'checked_in');
       const edge = (target.closest<HTMLElement>('[data-edge]')?.dataset.edge ?? null) as 'start' | 'end' | null;
@@ -227,7 +241,7 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
     if (!d) {
       // Hover card on bars.
       const barEl = (e.target as HTMLElement).closest<HTMLElement>('[data-bar]');
-      const bar = barEl ? data.bars.find((b) => `${b.bookingId}:${b.unitId}` === barEl.dataset.bar) : undefined;
+      const bar = barEl ? data.bars.find((b) => barKey(b) === barEl.dataset.bar) : undefined;
       setHover((prev) => (bar ? { bar, x: e.clientX, y: e.clientY } : prev ? null : prev));
       return;
     }
@@ -278,16 +292,16 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
   };
 
   const rowIndexOfUnit = useMemo(() => new Map(rows.map((r, i) => [r.kind === 'unit' ? r.unitId : '', i])), [rows]);
-  const movingKey = drag?.bar && drag.moved ? `${drag.bar.bookingId}:${drag.bar.unitId}` : null;
+  const movingKey = drag?.bar && drag.moved ? barKey(drag.bar) : null;
   const ghost = drag && (drag.moved || drag.kind === 'create') ? drag.stay : null;
   const ghostRow = ghost ? rowIndexOfUnit.get(ghost.unitId) : undefined;
-  const ghostClip = ghost ? clipStay(from, days, ghost.arrival, ghost.departure) : null;
+  const ghostClip = ghost ? barSpan(from, days, ghost.arrival, ghost.departure) : null;
   const contentHeight = HEADER_HEIGHT + rows.length * ROW_HEIGHT;
   const dayFormat = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }), [locale]);
   const monthFormat = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }), [locale]);
 
   return (
-    <div className="relative rounded-card border border-default bg-surface">
+    <div className="relative overflow-hidden rounded-card border border-default bg-surface">
       <div
         ref={scroller}
         role="grid"
@@ -305,7 +319,7 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
           const barEl = (e.target as HTMLElement).closest<HTMLElement>('[data-bar]');
           if (barEl && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
-            const bar = data.bars.find((b) => `${b.bookingId}:${b.unitId}` === barEl.dataset.bar);
+            const bar = data.bars.find((b) => barKey(b) === barEl.dataset.bar);
             if (bar) onOpen(bar.bookingId);
           }
         }}
@@ -377,7 +391,9 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
                 days={days}
                 cell={cell}
                 top={top}
+                today={data.today}
                 movingKey={movingKey}
+                selectedKey={selectedKey}
                 canEdit={canEdit}
               />
             );
@@ -386,7 +402,7 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
           {/* What a drag would make. */}
           {ghost && ghostRow !== undefined && ghostClip ? (
             <div
-              className={cn('pointer-events-none absolute z-10 rounded-md border-2 border-dashed', drag?.blocked ? 'border-danger bg-danger-soft' : 'border-accent bg-accent-soft')}
+              className={cn('pointer-events-none absolute z-10 rounded-full border-2 border-dashed', drag?.blocked ? 'border-danger bg-danger-soft' : 'border-accent bg-accent-soft')}
               style={{ top: HEADER_HEIGHT + ghostRow * ROW_HEIGHT + 4, height: ROW_HEIGHT - 8, left: LABEL_WIDTH + ghostClip.start * cell + 2, width: (ghostClip.end - ghostClip.start) * cell - 4, opacity: 0.85 }}
               aria-hidden
             />

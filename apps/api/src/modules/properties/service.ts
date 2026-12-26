@@ -81,6 +81,7 @@ export async function toPropertyRecord(
     contact: { phone: doc.contact?.phone ?? '', email: doc.contact?.email ?? '', website: doc.contact?.website ?? '' },
     checkInTime: doc.checkInTime ?? '14:00',
     checkOutTime: doc.checkOutTime ?? '11:00',
+    weekendDays: doc.weekendDays ?? [5, 6],
     timezone: doc.timezone ?? 'Asia/Dubai',
     currency: doc.currency ?? 'AED',
     taxProfile: {

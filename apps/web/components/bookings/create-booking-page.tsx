@@ -287,7 +287,7 @@ export function CreateBookingPage() {
                         </div>
                         {plan ? (
                           <div className="text-end">
-                            <p className="text-h2 text-ink"><MoneyText fils={plan.total} /></p>
+                            <p className={cn('text-h2', soldOut || !plan.stayOk ? 'text-faint' : 'text-ink')}><MoneyText fils={plan.total} /></p>
                             <p className="text-caption text-muted">{t('units.perNight', { amount: formatAed(Math.round(plan.total / Math.max(1, nights))) })}</p>
                           </div>
                         ) : null}

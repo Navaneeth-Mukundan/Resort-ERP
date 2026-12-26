@@ -204,7 +204,7 @@ export function bookingRoutes(app: FastifyInstance): void {
     const [types, units, bookings, blocks] = await Promise.all([
       UnitType.find({ propertyId: scope.propertyId }).sort({ name: 1 }).select('name category').lean<Row<{ name: string; category: string }>[]>(),
       Unit.find({ propertyId: scope.propertyId }).select('name floor active unitTypeId').lean<Row<{ name: string; floor?: string; active?: boolean; unitTypeId: Types.ObjectId }>[]>(),
-      Booking.find({ propertyId: scope.propertyId, status: { $in: ACTIVE_BOOKING_STATUSES }, arrival: { $lte: lastNight }, departure: { $gt: from } }).lean<BookingRow[]>(),
+      Booking.find({ propertyId: scope.propertyId, status: { $in: ACTIVE_BOOKING_STATUSES }, arrival: { $lte: lastNight }, departure: { $gte: from } }).lean<BookingRow[]>(),
       UnitBlock.find({ propertyId: scope.propertyId, from: { $lte: lastNight }, to: { $gte: from } }).lean<Row<{ unitId: Types.ObjectId; from: string; to: string; reason: string }>[]>(),
     ]);
     const guests = await withDeleted(Guest.find({ _id: { $in: [...new Set(bookings.map((b) => String(b.guestId)))].map((id) => new Types.ObjectId(id)) } }))
@@ -217,6 +217,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       from,
       days: q.data.days,
       today,
+      weekendDays: property.weekendDays,
       types: types
         .map((t) => ({
           id: String(t._id),
@@ -231,7 +232,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       bars: bookings.flatMap((b) =>
         b.units
           .map((l) => ({ l, arrival: l.arrival ?? b.arrival, departure: l.departure ?? b.departure }))
-          .filter((x) => x.arrival <= lastNight && x.departure > from)
+          .filter((x) => x.arrival <= lastNight && x.departure >= from)
           .map(({ l, arrival, departure }) => ({
             bookingId: String(b._id),
             confirmationNo: b.confirmationNo,

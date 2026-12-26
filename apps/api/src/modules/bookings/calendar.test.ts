@@ -13,7 +13,7 @@ const units: string[] = [];
 const today = todayInZone('Asia/Dubai');
 const day = (n: number) => addDays(today, n);
 type H = { authorization: string };
-const call = (method: 'GET' | 'POST', url: string, headers: H, payload?: unknown) =>
+const call = (method: 'GET' | 'POST' | 'PATCH', url: string, headers: H, payload?: unknown) =>
   ctx.app.inject({ method, url, headers, ...(payload === undefined ? {} : { payload: payload as object }) });
 const base = () => `/api/v1/properties/${propertyId}`;
 const line = (unitId: string, extra: Record<string, unknown> = {}) => ({ unitId, ratePlanId: null, adults: 2, children: 0, ...extra });
@@ -53,7 +53,7 @@ describe('reservations calendar data', () => {
     const res = await call('GET', `${base()}/calendar?from=${today}&days=14`, viewer.headers);
     expect(res.statusCode, res.body).toBe(200);
     const data = res.json().data;
-    expect(data).toMatchObject({ from: today, days: 14, today });
+    expect(data).toMatchObject({ from: today, days: 14, today, weekendDays: [5, 6] });
     expect(data.types).toHaveLength(1);
     expect(data.types[0].units.map((u: { name: string }) => u.name)).toEqual(['V-1', 'V-2', 'V-10']);
     // Two bars for the group (own dates), nothing for the cancelled or far-away bookings.
@@ -66,6 +66,12 @@ describe('reservations calendar data', () => {
     const far = (await call('GET', `${base()}/calendar?from=${day(38)}&days=7`, owner.headers)).json().data;
     expect(far.bars).toHaveLength(1);
     expect(far.blocks).toHaveLength(0);
+
+    // A guest leaving on the first day is still there that morning, and the property's own weekend is used.
+    await call('PATCH', base(), owner.headers, { weekendDays: [6, 0] });
+    const leaving = (await call('GET', `${base()}/calendar?from=${day(42)}&days=7`, owner.headers)).json().data;
+    expect(leaving.bars).toHaveLength(1);
+    expect(leaving.weekendDays).toEqual([6, 0]);
   });
 
   it('checks the window and the tenant', async () => {

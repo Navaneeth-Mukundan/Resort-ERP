@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarBar, CalendarBlock, CalendarType } from '@resort/shared';
-import { applyDrag, buildRows, clampSelection, clipStay, findConflict, freePerDay, selectionStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
+import { applyDrag, barDetail, barSpan, buildRows, clampSelection, clipStay, findConflict, freePerDay, selectionStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
 
 const types: CalendarType[] = [
   { id: 't1', name: 'Villa', category: 'villa', units: [{ id: 'u1', name: 'V-1', floor: '', active: true }, { id: 'u2', name: 'V-2', floor: '', active: true }, { id: 'u3', name: 'V-3', floor: '', active: false }] },
@@ -35,8 +35,25 @@ describe('stays on the window', () => {
     expect(clipStay('2026-03-02', 7, '2026-03-09', '2026-03-10')).toBeNull();
   });
 
-  it('marks Friday and Saturday nights', () => {
-    expect(weekendColumns('2026-03-02', 7)).toEqual([4, 5]);
+  it('draws a stay from the middle of the arrival day to the middle of the departure day', () => {
+    expect(barSpan('2026-03-02', 7, '2026-03-03', '2026-03-06')).toEqual({ start: 1.5, end: 4.5, clipStart: false, clipEnd: false });
+    // Back to back: one guest leaves as the next arrives, on the same day.
+    expect(barSpan('2026-03-02', 7, '2026-03-06', '2026-03-07')!.start).toBe(4.5);
+    expect(barSpan('2026-03-02', 7, '2026-02-27', '2026-03-02')).toEqual({ start: 0, end: 0.5, clipStart: true, clipEnd: false });
+    expect(barSpan('2026-03-02', 7, '2026-03-08', '2026-03-09')).toEqual({ start: 6.5, end: 7, clipStart: false, clipEnd: true });
+    expect(barSpan('2026-03-02', 7, '2026-02-20', '2026-03-01')).toBeNull();
+    expect(barSpan('2026-03-02', 7, '2026-03-09', '2026-03-10')).toBeNull();
+  });
+
+  it('shows initials only on narrow bars, with the nights when they fit', () => {
+    expect(barDetail(36)).toEqual({ fullName: false, nights: false, dot: false });
+    expect(barDetail(66)).toMatchObject({ fullName: false, nights: true });
+    expect(barDetail(150)).toEqual({ fullName: true, nights: true, dot: true });
+  });
+
+  it("marks the property's weekend nights", () => {
+    expect(weekendColumns('2026-03-02', 7, [5, 6])).toEqual([4, 5]);
+    expect(weekendColumns('2026-03-02', 7, [6, 0])).toEqual([5, 6]);
   });
 });
 

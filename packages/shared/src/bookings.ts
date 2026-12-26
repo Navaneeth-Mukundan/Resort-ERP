@@ -421,6 +421,8 @@ export interface CalendarData {
   from: DateString;
   days: number;
   today: DateString;
+  /** The property's weekend nights (0 = Sunday). */
+  weekendDays: number[];
   types: CalendarType[];
   bars: CalendarBar[];
   blocks: CalendarBlock[];

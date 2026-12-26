@@ -98,6 +98,7 @@ export interface PropertyDoc {
   contact: { phone: string; email: string; website: string };
   checkInTime: string;
   checkOutTime: string;
+  weekendDays: number[];
   timezone: string;
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };
@@ -126,6 +127,7 @@ const propertySchema = new Schema<PropertyDoc>({
   contact: { phone: text(), email: text({ lowercase: true }), website: text() },
   checkInTime: { type: String, default: '14:00' },
   checkOutTime: { type: String, default: '11:00' },
+  weekendDays: { type: [Number], default: [5, 6] },
   timezone: { type: String, default: 'Asia/Dubai' },
   currency: { type: String, default: 'AED' },
   taxProfile: {

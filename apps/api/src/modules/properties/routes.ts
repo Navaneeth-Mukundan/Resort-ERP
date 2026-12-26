@@ -35,6 +35,7 @@ const AUDITED = [
   'contact',
   'checkInTime',
   'checkOutTime',
+  'weekendDays',
   'taxProfile',
   'invoiceSettings',
 ] as const;
