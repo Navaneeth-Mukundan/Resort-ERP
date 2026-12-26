@@ -67,6 +67,17 @@ export interface BookingPaymentDoc {
   method: PaymentMethod;
   reference: string;
   at: Date;
+  /** Refunds: why the money went back. */
+  reason?: string;
+  /** Who took it or paid it out. Absent on older payments. */
+  by?: string;
+  userId?: Id | null;
+}
+
+export interface BillToDoc {
+  name: string;
+  trn: string;
+  address: string;
 }
 
 export interface BookingDoc {
@@ -102,6 +113,12 @@ export interface BookingDoc {
   taxRules?: TaxRule[];
   writeOff?: { amount: number; reason: string; at: Date; by: string } | null;
   openBalance?: { amount: number; reason: string; at: Date; by: string } | null;
+  /** Taken off by credit notes. Absent on older bookings. */
+  credited?: number;
+  /** The tax invoice in force; null again once a credit note cancels it. */
+  invoiceId?: Id | null;
+  /** Who the invoice is made out to, when it is not the guest. */
+  billTo?: BillToDoc | null;
   cancellation: {
     at: Date;
     reason: string;
@@ -130,6 +147,18 @@ const lineSchema = new Schema(
   },
 );
 
+/** Payments live on the booking or folio they belong to, so money and balance change in one write. */
+export const paymentSchema = new Schema({
+  kind: { type: String, enum: ['deposit', 'payment', 'refund'], required: true },
+  amount: { type: Number, required: true },
+  method: { type: String, enum: PAYMENT_METHODS, required: true },
+  reference: { type: String, default: '' },
+  reason: { type: String, default: '' },
+  by: { type: String, default: '' },
+  userId: { type: Schema.Types.ObjectId, default: null },
+  at: { type: Date, default: () => new Date() },
+});
+
 const bookingSchema = new Schema<BookingDoc>(
   {
     confirmationNo: { type: String, required: true },
@@ -153,15 +182,7 @@ const bookingSchema = new Schema<BookingDoc>(
     balance: { type: Number, required: true },
     depositAmount: { type: Number, default: 0, min: 0 },
     payments: {
-      type: [
-        new Schema({
-          kind: { type: String, enum: ['deposit', 'payment', 'refund'], required: true },
-          amount: { type: Number, required: true },
-          method: { type: String, enum: PAYMENT_METHODS, required: true },
-          reference: { type: String, default: '' },
-          at: { type: Date, default: () => new Date() },
-        }),
-      ],
+      type: [paymentSchema],
       default: [],
     },
     notes: { type: String, default: '' },
@@ -177,6 +198,9 @@ const bookingSchema = new Schema<BookingDoc>(
     taxRules: { type: [Schema.Types.Mixed], default: undefined },
     writeOff: { type: Schema.Types.Mixed, default: null },
     openBalance: { type: Schema.Types.Mixed, default: null },
+    credited: { type: Number, default: 0, min: 0 },
+    invoiceId: { type: Schema.Types.ObjectId, default: null },
+    billTo: { type: new Schema({ name: String, trn: String, address: String }, { _id: false }), default: null },
     cancellation: { type: Schema.Types.Mixed, default: null },
   },
   { minimize: false },
@@ -186,6 +210,7 @@ bookingSchema.index({ orgId: 1, propertyId: 1, confirmationNo: 1 }, { unique: tr
 bookingSchema.index({ orgId: 1, propertyId: 1, arrival: 1 });
 bookingSchema.index({ orgId: 1, propertyId: 1, departure: 1 });
 bookingSchema.index({ orgId: 1, propertyId: 1, status: 1 });
+bookingSchema.index({ propertyId: 1, 'payments.at': -1 });
 export const Booking = mongoose.model<BookingDoc>('Booking', bookingSchema);
 
 export interface UnitNightDoc {

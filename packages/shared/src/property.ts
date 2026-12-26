@@ -26,6 +26,19 @@ export const createPropertySchema = z.object({
   type: z.enum(PROPERTY_TYPES).default('resort'),
 });
 
+export const LOGO_POSITIONS = ['start', 'end'] as const;
+export interface InvoiceSettings {
+  legalName: string;
+  prefix: string;
+  footerNote: string;
+  paymentTermsDays: number;
+  autoIssue: boolean;
+  logoPosition: (typeof LOGO_POSITIONS)[number];
+  showStay: boolean;
+  showPayments: boolean;
+  bankDetails: string;
+}
+
 export const updatePropertySchema = z
   .object({
     name: z.string().trim().min(2).max(100),
@@ -66,6 +79,13 @@ export const updatePropertySchema = z
       prefix: z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{1,10}$/)]),
       footerNote: optionalText(500),
       paymentTermsDays: z.number().int().min(0).max(120),
+      /** Issue the tax invoice by itself when the last guest of a booking checks out. */
+      autoIssue: z.boolean(),
+      /** What the invoice shows and where. */
+      logoPosition: z.enum(LOGO_POSITIONS),
+      showStay: z.boolean(),
+      showPayments: z.boolean(),
+      bankDetails: optionalText(500),
     }).partial(),
   })
   .partial();
@@ -106,7 +126,9 @@ export interface PropertyRecord {
   timezone: string;
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };
-  invoiceSettings: { legalName: string; prefix: string; footerNote: string; paymentTermsDays: number };
+  invoiceSettings: InvoiceSettings;
+  /** Printed on invoices. */
+  logoUrl: string | null;
   photos: PropertyPhoto[];
   coverUrl: string | null;
   unitTypeCount: number;

@@ -22,6 +22,8 @@ describe('permissions and roles', () => {
     for (const role of ['front-office', 'viewer', 'housekeeping'] as const) {
       expect(roleHasPermission(role, 'payments.refund')).toBe(false);
       expect(roleHasPermission(role, 'bookings.checkOutUnpaid')).toBe(false);
+      expect(roleHasPermission(role, 'bookings.undoStay')).toBe(false);
+      expect(roleHasPermission(role, 'invoices.manage')).toBe(false);
       expect(roleHasPermission(role, 'payroll.run')).toBe(false);
       expect(roleHasPermission(role, 'reports.financial.view')).toBe(false);
     }

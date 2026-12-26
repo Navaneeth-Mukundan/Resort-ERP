@@ -226,4 +226,18 @@ export function propertyRoutes(app: FastifyInstance): void {
     return ok(await record(await load(request.params.propertyId)));
   });
 
+  // The logo on invoices. The old file is kept: documents already issued show the logo they were issued with.
+  app.post<{ Params: { propertyId: string } }>('/api/v1/properties/:propertyId/logo', { config: { permission: 'properties.manage' } }, async (request) => {
+    const before = await load(request.params.propertyId);
+    const file = await receiveUpload(app, request, { mimeTypes: ['image/jpeg', 'image/png'], propertyId: request.params.propertyId, auditAction: 'property.logo' });
+    await Property.updateOne({ _id: before._id }, { $set: { logoFileId: file._id } });
+    return ok(await record(await load(request.params.propertyId)));
+  });
+
+  app.delete<{ Params: { propertyId: string } }>('/api/v1/properties/:propertyId/logo', { config: { permission: 'properties.manage' } }, async (request) => {
+    const before = await load(request.params.propertyId);
+    await Property.updateOne({ _id: before._id }, { $set: { logoFileId: null } });
+    await writeAudit({ action: 'property.logo_remove', entity: 'property', entityId: String(before._id), propertyId: String(before._id) });
+    return ok(await record(await load(request.params.propertyId)));
+  });
 }

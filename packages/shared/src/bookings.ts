@@ -14,7 +14,8 @@ export const ACTIVE_BOOKING_STATUSES: readonly BookingStatus[] = ['confirmed', '
 export const BOOKING_SOURCES = ['direct', 'website', 'phone', 'walk_in', 'booking_com', 'makemytrip', 'airbnb', 'expedia', 'agent', 'other'] as const;
 export type BookingSource = (typeof BOOKING_SOURCES)[number];
 
-export const PAYMENT_METHODS = ['cash', 'card', 'bank_transfer', 'online'] as const;
+/** `online` and `city_ledger` are recorded by hand until payment links and company accounts exist. */
+export const PAYMENT_METHODS = ['cash', 'card', 'bank_transfer', 'online', 'city_ledger'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 /** Saved views of the booking list. */
@@ -143,13 +144,6 @@ export const duplicateBookingSchema = z
   .strict()
   .refine(dateOrder, dateOrderIssue);
 
-export const recordPaymentSchema = z.object({
-  kind: z.enum(['deposit', 'payment']).default('payment'),
-  amount: z.number().int().min(1).max(1_000_000_000),
-  method: z.enum(PAYMENT_METHODS),
-  reference: z.string().trim().max(80).default(''),
-}).strict();
-
 export type CreateBookingInput = z.input<typeof createBookingSchema>;
 export type QuoteBookingInput = z.input<typeof quoteBookingSchema>;
 export type ModifyBookingInput = z.input<typeof modifyBookingSchema>;
@@ -248,6 +242,10 @@ export interface BookingRecord {
   cancellation: BookingCancellationRecord | null;
   /** A cancellation or no-show fee that was given up, with who and why. */
   writeOff: { amount: number; reason: string; at: string; by: string } | null;
+  /** Taken off by credit notes. The balance is total (or the cancellation fee) − credited − paid. */
+  credited: number;
+  /** The tax invoice in force. While there is one, dates, extras and discount are locked. */
+  invoice: { id: string; number: string } | null;
   /** The guest checked out with money owed: how much, and who allowed it and why. */
   openBalance: { amount: number; reason: string; at: string; by: string } | null;
   /** Cancellation terms of the booking's rate plan (the strictest if the units differ), as agreed when it was made. */

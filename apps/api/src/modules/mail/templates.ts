@@ -13,6 +13,10 @@ const en = {
     inviteSubject: 'You are invited to {org} on {product}',
     inviteBody:
       'Hi,\n\n{inviter} invited you to join {org} on {product} as {role}. Open this link to accept and set your password:\n\n{link}\n\nThe invitation is valid for {days} days.',
+    invoiceSubject: 'Tax invoice {number} from {property}',
+    invoiceBody: 'Dear {name},\n\nThank you for staying with us. Your tax invoice {number} is attached as a PDF.\n\nKind regards,\n{property}',
+    creditNoteSubject: 'Credit note {number} from {property}',
+    creditNoteBody: 'Dear {name},\n\nCredit note {number} is attached as a PDF. It corrects invoice {corrects}.\n\nKind regards,\n{property}',
 };
 const templates: Record<Locale, Partial<typeof en>> = { en, ar: {} };
 
@@ -38,4 +42,14 @@ export function inviteMail(
   values: { inviter: string; org: string; product: string; role: string; link: string; days: number },
 ): MailMessage {
   return { to, subject: fill(pick(locale, 'inviteSubject'), values), text: fill(pick(locale, 'inviteBody'), values) };
+}
+
+export function invoiceMail(
+  to: string,
+  locale: Locale,
+  values: { kind: 'invoice' | 'credit_note'; number: string; name: string; property: string; corrects: string },
+  attachment: NonNullable<MailMessage['attachments']>[number],
+): MailMessage {
+  const key = values.kind === 'invoice' ? 'invoice' : 'creditNote';
+  return { to, subject: fill(pick(locale, `${key}Subject`), values), text: fill(pick(locale, `${key}Body`), values), attachments: [attachment] };
 }

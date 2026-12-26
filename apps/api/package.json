@@ -16,6 +16,7 @@
   "devDependencies": {
     "@resort/config": "workspace:*",
     "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
     "eslint": "^10.17.0",
     "mongodb-memory-server": "^12.1.0",
     "tsx": "^4.23.16",
@@ -23,6 +24,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.3",
+    "@expo-google-fonts/noto-sans-arabic": "^0.4.3",
     "@fastify/cookie": "^11.1.6",
     "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.10",
@@ -33,6 +36,7 @@
     "fastify": "^5.12.10",
     "jose": "^6.3.1",
     "mongoose": "^9.13.6",
+    "pdfkit": "^0.21.0",
     "zod": "^4.6.7"
   }
 }

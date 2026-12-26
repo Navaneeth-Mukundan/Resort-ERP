@@ -29,7 +29,7 @@ async function book(names: string[], from: number, to: number, over: Record<stri
   return res.json().data;
 }
 const act = (b: BookingRecord, action: 'check-in' | 'move' | 'check-out', body: unknown = {}, user = desk, line = 0) => call('POST', `${base()}/bookings/${b.id}/units/${b.units[line]!.lineId}/${action}`, user, body);
-const pay = (b: BookingRecord) => call('POST', `${base()}/bookings/${b.id}/payments`, desk, { amount: b.balance, method: 'cash' });
+const pay = (b: BookingRecord) => call('POST', `${base()}/folios/${b.id}/payments`, desk, { parts: [{ amount: b.balance, method: 'cash' }] });
 const unitStatus = async (name: string) => (await call('GET', `${base()}/units/${units[name]}`, owner)).json().data.status;
 const nightsOf = (b: BookingRecord) =>
   runAsSystem(async () => (await UnitNight.find({ bookingId: new Types.ObjectId(b.id) }).lean<{ unitId: Types.ObjectId; date: string }[]>()).map((n) => `${Object.keys(units).find((k) => units[k] === String(n.unitId))} ${n.date}`).sort());

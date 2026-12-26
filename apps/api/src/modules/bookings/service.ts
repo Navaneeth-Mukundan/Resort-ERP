@@ -25,14 +25,15 @@ import type {
   TaxRule,
 } from '@resort/shared';
 import { AppError, invalid, notFound } from '../../core/errors';
-import { runAsSystem, runWithTenant } from '../../tenancy/context';
+import { requireOrgContext, runAsSystem, runWithTenant } from '../../tenancy/context';
 import { withDeleted } from '../../tenancy/plugin';
 import { Guest } from '../guests/models';
-import { Property } from '../identity/models';
+import { Property, User } from '../identity/models';
 import { RateOverride, RatePlan, Unit, UnitBlock, UnitType } from '../properties/models';
 import type { RatePlanDoc, UnitDoc, UnitTypeDoc } from '../properties/models';
 import { Booking, Counter, TaxConfig, UnitNight } from './models';
 import type { BookingDoc, BookingLineDoc, StayDoc } from './models';
+import { Invoice } from '../billing/models';
 
 type Row<T> = T & { _id: Types.ObjectId };
 export type BookingRow = Row<BookingDoc>;
@@ -59,6 +60,26 @@ export function strictestTerms(all: CancellationTerms[]): CancellationTerms {
 }
 
 const oid = (id: string | Types.ObjectId): Types.ObjectId => (typeof id === 'string' ? new Types.ObjectId(id) : id);
+
+/** The signed-in person, as recorded next to what they did. */
+export async function actor(): Promise<{ by: string; userId: Types.ObjectId | null }> {
+  const { userId } = requireOrgContext();
+  const user = userId ? await User.findOne({ _id: new Types.ObjectId(userId) }).select('name').lean<{ name: string }>() : null;
+  return { by: user?.name ?? 'Staff', userId: userId ? new Types.ObjectId(userId) : null };
+}
+export const actorName = async (): Promise<string> => (await actor()).by;
+
+/** Guests whose name, email or phone matches every word of a search. */
+export async function guestIdsMatching(q: string): Promise<Types.ObjectId[]> {
+  const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const words = q.split(/\s+/).filter(Boolean).slice(0, 5);
+  const guestFilter = words.map((w) => {
+    const rx = new RegExp(escape(w), 'i');
+    const digits = w.replace(/\D/g, '');
+    return { $or: [{ firstName: rx }, { lastName: rx }, { email: rx }, ...(digits.length >= 3 ? [{ phone: new RegExp(escape(digits)) }] : [])] };
+  });
+  return (await Guest.find({ $and: guestFilter }).select('_id').limit(200).lean<{ _id: Types.ObjectId }[]>()).map((g) => g._id);
+}
 
 // ---------------------------------------------------------------------------
 // Tax settings
@@ -356,7 +377,7 @@ async function unavailableError(unitIds: string[], busy: Map<string, Busy>): Pro
   return new AppError('conflict', `Not available for these dates: ${list}`, fields);
 }
 
-const isDuplicateKey = (e: unknown): boolean => {
+export const isDuplicateKey = (e: unknown): boolean => {
   const err = e as { code?: number; writeErrors?: { code?: number }[]; errorResponse?: { code?: number } };
   return err?.code === 11000 || err?.errorResponse?.code === 11000 || Boolean(err?.writeErrors?.some((w) => w.code === 11000));
 };
@@ -480,8 +501,8 @@ export async function searchAvailability(
 // Confirmation numbers and creating a booking
 // ---------------------------------------------------------------------------
 
-async function nextSequence(scope: Scope, year: number): Promise<number> {
-  const filter = { orgId: scope.orgId, propertyId: scope.propertyId, key: `booking:${year}` };
+export async function nextSequence(scope: Scope, key: string): Promise<number> {
+  const filter = { orgId: scope.orgId, propertyId: scope.propertyId, key };
   for (let attempt = 0; ; attempt += 1) {
     try {
       const row = await runAsSystem(() => Counter.findOneAndUpdate(filter, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after' }).lean<{ seq: number }>());
@@ -548,7 +569,7 @@ export async function createBooking(scope: Scope, property: PropertyInfo, input:
   try {
     await assertNotBlocked(scope, stay);
     const year = Number(todayInZone(property.timezone).slice(0, 4));
-    const sequence = await nextSequence(scope, year);
+    const sequence = await nextSequence(scope, `booking:${year}`);
     const deposit = input.deposit ?? { amount: 0, received: null };
     const received = deposit.received ?? null;
     const paid = received ? Math.min(deposit.amount, Number.MAX_SAFE_INTEGER) : 0;
@@ -573,7 +594,7 @@ export async function createBooking(scope: Scope, property: PropertyInfo, input:
       paid,
       balance: resolved.price.grandTotal - paid,
       depositAmount: deposit.amount,
-      payments: received && deposit.amount > 0 ? [{ kind: 'deposit', amount: deposit.amount, method: received.method, reference: received.reference ?? '', at: new Date() }] : [],
+      payments: received && deposit.amount > 0 ? [{ kind: 'deposit', amount: deposit.amount, method: received.method, reference: received.reference ?? '', at: new Date(), ...(await actor()) }] : [],
       notes: input.notes ?? '',
       specialRequests: input.specialRequests ?? '',
       groupName: input.groupName ?? '',
@@ -604,12 +625,15 @@ export async function toBookingRecords(rows: BookingRow[]): Promise<BookingRecor
   const unitIds = [...new Set(rows.flatMap((r) => r.units.flatMap((u) => [String(u.unitId), ...(u.stay?.moves ?? []).flatMap((m) => [String(m.fromUnitId), String(m.toUnitId)])])))].map(oid);
   const typeIds = [...new Set(rows.flatMap((r) => r.units.map((u) => String(u.unitTypeId))))].map(oid);
   const planIds = [...new Set(rows.flatMap((r) => r.units.map((u) => (u.ratePlanId ? String(u.ratePlanId) : ''))).filter(Boolean))].map(oid);
-  const [guests, units, types, plans] = await Promise.all([
+  const invoiceIds = rows.flatMap((r) => (r.invoiceId ? [r.invoiceId] : []));
+  const [guests, units, types, plans, invoices] = await Promise.all([
     withDeleted(Guest.find({ _id: { $in: guestIds } })).lean<Row<{ firstName: string; lastName: string; phone: string; email: string; nationality: string; vip: boolean; blacklisted: boolean }>[]>(),
     withDeleted(Unit.find({ _id: { $in: unitIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
     withDeleted(UnitType.find({ _id: { $in: typeIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
     planIds.length ? withDeleted(RatePlan.find({ _id: { $in: planIds } })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>() : Promise.resolve([]),
+    invoiceIds.length ? Invoice.find({ _id: { $in: invoiceIds } }).select('number').lean<{ _id: Types.ObjectId; number: string }[]>() : Promise.resolve([]),
   ]);
+  const invoiceMap = new Map(invoices.map((i) => [String(i._id), i.number]));
   const guestMap = new Map(guests.map((g) => [String(g._id), g]));
   const unitMap = new Map(units.map((u) => [String(u._id), u.name]));
   const typeMap = new Map(types.map((t) => [String(t._id), t.name]));
@@ -676,6 +700,8 @@ export async function toBookingRecords(rows: BookingRow[]): Promise<BookingRecor
       specialRequests: r.specialRequests ?? '',
       groupName: r.groupName ?? '',
       writeOff: r.writeOff ? { amount: r.writeOff.amount, reason: r.writeOff.reason, at: iso(r.writeOff.at), by: r.writeOff.by } : null,
+      credited: r.credited ?? 0,
+      invoice: r.invoiceId && invoiceMap.has(String(r.invoiceId)) ? { id: String(r.invoiceId), number: invoiceMap.get(String(r.invoiceId))! } : null,
       openBalance: r.openBalance ? { amount: r.openBalance.amount, reason: r.openBalance.reason, at: iso(r.openBalance.at), by: r.openBalance.by } : null,
       taxRules: r.taxRules ?? [],
       cancellation: r.cancellation

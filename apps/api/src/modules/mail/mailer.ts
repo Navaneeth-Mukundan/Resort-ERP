@@ -3,6 +3,7 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string;
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }
 
 export interface Mailer {
@@ -27,6 +28,6 @@ export class ConsoleMailer implements Mailer {
 
   async send(message: MailMessage): Promise<void> {
     this.outbox.push(message);
-    this.logger.info({ mail: { from: this.from, to: message.to, subject: message.subject, text: message.text } }, 'mail (console driver, not sent)');
+    this.logger.info({ mail: { from: this.from, to: message.to, subject: message.subject, text: message.text, attachments: message.attachments?.map((a) => a.filename) } }, 'mail (console driver, not sent)');
   }
 }

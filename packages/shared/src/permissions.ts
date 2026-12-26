@@ -10,6 +10,8 @@ export const PERMISSIONS = [
   'bookings.cancel',
   // Let a guest leave with money still owed (a written reason is required and logged)
   'bookings.checkOutUnpaid',
+  // Take back a check-in or check-out made by mistake, on the same day
+  'bookings.undoStay',
   'guests.view',
   'guests.manage',
   'guests.idDocuments.view',
@@ -28,6 +30,8 @@ export const PERMISSIONS = [
   'payments.record',
   'payments.refund',
   'invoices.view',
+  'invoices.issue',
+  // Credit notes
   'invoices.manage',
   'expenses.view',
   'expenses.create',

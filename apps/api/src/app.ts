@@ -24,6 +24,7 @@ import { organizationRoutes } from './modules/properties/org-routes';
 import { propertyRoutes } from './modules/properties/routes';
 import { guestRoutes } from './modules/guests/routes';
 import { frontDeskRoutes } from './modules/bookings/front-desk-routes';
+import { billingRoutes } from './modules/billing/routes';
 import { bookingRoutes } from './modules/bookings/routes';
 import { unitRoutes } from './modules/properties/unit-routes';
 import { ConsoleMailer } from './modules/mail/mailer';
@@ -86,6 +87,7 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     guestRoutes(scope);
     bookingRoutes(scope);
     frontDeskRoutes(scope);
+    billingRoutes(scope);
     organizationRoutes(scope);
   });
   return app;

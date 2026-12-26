@@ -360,10 +360,10 @@ describe('cancel, no-show and duplicate', () => {
 describe('payments, list and activity', () => {
   it('records a payment against the balance', async () => {
     const b = (await book(day(1000), day(1002), [units[0]!.id])).json().data;
-    const res = await call('POST', `${base()}/bookings/${b.id}/payments`, frontOffice.headers, { amount: 50000, method: 'bank_transfer', reference: 'TRX-9' });
+    const res = await call('POST', `${base()}/folios/${b.id}/payments`, frontOffice.headers, { parts: [{ amount: 50000, method: 'bank_transfer', reference: 'TRX-9' }] });
     expect(res.statusCode).toBe(201);
     expect(res.json().data).toMatchObject({ paid: 50000, balance: b.total - 50000 });
-    expect((await call('POST', `${base()}/bookings/${b.id}/payments`, viewer.headers, { amount: 1, method: 'cash' })).statusCode).toBe(403);
+    expect((await call('POST', `${base()}/folios/${b.id}/payments`, viewer.headers, { parts: [{ amount: 1, method: 'cash' }] })).statusCode).toBe(403);
   });
 
   it('lists with search by name, phone and confirmation number, and filters', async () => {

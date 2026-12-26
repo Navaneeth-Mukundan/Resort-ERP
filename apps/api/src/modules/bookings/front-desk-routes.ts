@@ -1,21 +1,20 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import { checkInSchema, checkOutSchema, daysBetween, moveRoomSchema } from '@resort/shared';
+import { checkInSchema, checkOutSchema, daysBetween, moveRoomSchema, undoStaySchema } from '@resort/shared';
 import type { FrontDeskData, FrontDeskRow } from '@resort/shared';
 import { hasPermission } from '../../auth/access';
 import { ok } from '../../core/envelope';
 import { AppError, conflict, forbidden, invalid, notFound } from '../../core/errors';
-import { requireOrgContext } from '../../tenancy/context';
 import { withDeleted } from '../../tenancy/plugin';
 import { writeAudit } from '../audit/service';
 import { Guest } from '../guests/models';
-import { User } from '../identity/models';
 import { Unit, UnitType } from '../properties/models';
 import type { UnitDoc } from '../properties/models';
 import { Booking, UnitNight } from './models';
 import type { BookingLineDoc, StayDoc } from './models';
-import { CHANGED_MEANWHILE, loadBooking, scopeOf } from './routes';
-import { assertNotBlocked, lockNights, nightPairs, releaseLock, stayStateOf, toBookingRecords, todayInZone } from './service';
+import { autoIssue } from '../billing/service';
+import { CHANGED_MEANWHILE, INVOICED, loadBooking, scopeOf } from './routes';
+import { actorName, assertNotBlocked, lockNights, nightPairs, releaseLock, stayStateOf, toBookingRecords, todayInZone } from './service';
 import type { BookingRow, Scope } from './service';
 
 type P = { Params: { propertyId: string } };
@@ -23,12 +22,6 @@ type PL = { Params: { propertyId: string; bookingId: string; lineId: string } };
 type Unit_ = UnitDoc & { _id: Types.ObjectId };
 
 const newStay = (over: Partial<StayDoc> = {}): StayDoc => ({ checkedInAt: null, checkedInBy: '', checkedOutAt: null, checkedOutBy: '', leftOn: null, keyNumber: '', guestIds: [], moves: [], ...over });
-
-async function actorName(): Promise<string> {
-  const { userId } = requireOrgContext();
-  const user = userId ? await User.findOne({ _id: new Types.ObjectId(userId) }).select('name').lean<{ name: string }>() : null;
-  return user?.name ?? 'Staff';
-}
 
 /** The front desk: arrivals, in-house and departures of the day, check-in, room move and check-out, one unit at a time. */
 export function frontDeskRoutes(app: FastifyInstance): void {
@@ -40,7 +33,7 @@ export function frontDeskRoutes(app: FastifyInstance): void {
     const booking = await loadBooking(scope, params.bookingId);
     const found = booking.units.find((l) => String(l._id) === params.lineId);
     if (!found) throw notFound('Unit of this booking');
-    return { scope, booking, line: found, state: stayStateOf(booking, found), today: todayInZone(property.timezone), departure: found.departure ?? booking.departure, arrival: found.arrival ?? booking.arrival };
+    return { scope, booking, line: found, state: stayStateOf(booking, found), today: todayInZone(property.timezone), zone: property.timezone, departure: found.departure ?? booking.departure, arrival: found.arrival ?? booking.arrival };
   }
 
   /** The unit a guest is about to be given: it exists, is in service, fits the party and nobody is still in it. */
@@ -228,7 +221,7 @@ export function frontDeskRoutes(app: FastifyInstance): void {
     // The nights the guest does not stay can be sold again.
     if (departure > today) await UnitNight.deleteMany({ propertyId: scope.propertyId, bookingId: booking._id, unitId: current.unitId, date: { $gte: today } });
     await setUnitStatus(scope, current.unitId, 'vacant_dirty');
-    if (over) await Guest.updateOne({ _id: booking.guestId }, { $inc: { stayCount: 1, totalSpend: booking.total } });
+    if (over) await Guest.updateOne({ _id: booking.guestId }, { $inc: { stayCount: 1, totalSpend: spendOf(booking) } });
     await audit(scope, booking, 'booking.check_out', [
       { field: 'unit', from: null, to: await unitName(current.unitId) },
       ...(departure > today ? [{ field: 'left early', from: departure, to: today }] : []),
@@ -239,9 +232,52 @@ export function frontDeskRoutes(app: FastifyInstance): void {
           ]
         : []),
     ]);
+    if (over) await autoIssue(app, scope, booking._id);
+    return answer(scope, booking);
+  });
+
+  // ---- Taking back a mistake ---------------------------------------------------------------------------------------
+
+  // The business day is the calendar day at the property until the night audit closes days itself.
+  app.post<PL>(`${line}/undo-check-in`, { config: { permission: 'bookings.undoStay' } }, async (request) => {
+    const { reason } = undoStaySchema.parse(request.body);
+    const { scope, booking, line: current, state, today, zone } = await load(request.params);
+    if (booking.invoiceId) throw conflict(INVOICED);
+    const stay = current.stay;
+    if (state !== 'in_house' || !stay?.checkedInAt || todayInZone(zone, stay.checkedInAt) !== today) throw conflict('Only a check-in of today can be undone');
+    if (stay.moves.length > 0) throw conflict('This guest has changed room since. Move the guest or change the booking instead.');
+    const units = booking.units.map((l) => (l === current ? { ...l, stay: null } : l));
+    // Once nobody of the group has arrived any more, the booking waits for its arrival again.
+    await save(booking, { units, ...(units.some((l) => l.stay) ? {} : { status: 'confirmed' }) });
+    await setUnitStatus(scope, current.unitId, 'vacant_clean');
+    await audit(scope, booking, 'booking.undo_check_in', [{ field: 'unit', from: null, to: await unitName(current.unitId) }, { field: 'reason', from: null, to: reason }]);
+    return answer(scope, booking);
+  });
+
+  app.post<PL>(`${line}/undo-check-out`, { config: { permission: 'bookings.undoStay' } }, async (request) => {
+    const { reason } = undoStaySchema.parse(request.body);
+    const { scope, booking, line: current, state, today, departure, zone } = await load(request.params);
+    if (booking.invoiceId) throw conflict(INVOICED);
+    const stay = current.stay;
+    if (state !== 'checked_out' || !stay?.checkedOutAt || todayInZone(zone, stay.checkedOutAt) !== today) throw conflict('Only a check-out of today can be undone');
+    await roomFor(scope, current.unitId, current);
+    // The nights given back at check-out are taken again, if nobody has booked them since.
+    const lockId = departure > today ? await lockNights(scope, booking._id, nightPairs([{ unitId: String(current.unitId) }], today, departure)) : null;
+    try {
+      if (departure > today) await assertNotBlocked(scope, { arrival: today, departure, units: [{ unitId: String(current.unitId) }] });
+      await save(booking, { status: 'checked_in', openBalance: null, units: booking.units.map((l) => (l === current ? { ...l, stay: { ...stay, checkedOutAt: null, checkedOutBy: '', leftOn: null } } : l)) });
+    } catch (e) {
+      if (lockId) await releaseLock(lockId);
+      throw e;
+    }
+    await setUnitStatus(scope, current.unitId, 'occupied');
+    if (booking.status === 'checked_out') await Guest.updateOne({ _id: booking.guestId }, { $inc: { stayCount: -1, totalSpend: -spendOf(booking) } });
+    await audit(scope, booking, 'booking.undo_check_out', [{ field: 'unit', from: null, to: await unitName(current.unitId) }, { field: 'reason', from: null, to: reason }]);
     return answer(scope, booking);
   });
 }
+
+const spendOf = (b: BookingRow): number => b.total - (b.credited ?? 0);
 
 /** Lines with a stay on every unit, for bookings that were in house before stays were recorded. Others are returned as they are. */
 function withStays(booking: BookingRow): BookingLineDoc[] {

@@ -4,8 +4,10 @@ import type { BookingSource, BookingStatus, PaymentMethod } from '@resort/shared
 import { Guest } from '../modules/guests/models';
 import { Property } from '../modules/identity/models';
 import { writeAudit } from '../modules/audit/service';
+import { Folio } from '../modules/billing/models';
+import { folioPrice, issueInvoice } from '../modules/billing/service';
 import { Booking } from '../modules/bookings/models';
-import { asOrg, createBooking, ensureTaxConfigs, findBusy, loadProperty, releaseBooking, todayInZone } from '../modules/bookings/service';
+import { asOrg, createBooking, ensureTaxConfigs, findBusy, loadProperty, loadTaxRules, nextSequence, releaseBooking, todayInZone } from '../modules/bookings/service';
 import type { BookingRow, Scope } from '../modules/bookings/service';
 import { RatePlan, Unit, UnitType } from '../modules/properties/models';
 import { runAsSystem } from '../tenancy/context';
@@ -131,7 +133,26 @@ async function seedProperty(scope: Scope, index: number): Promise<number> {
       await settle(row, today, rand, pick);
     }
   }
+  await seedBilling(scope, today);
   return count;
+}
+
+/** Tax invoices for the stays that ended in the last two weeks, oldest first, and two bills without a booking. */
+async function seedBilling(scope: Scope, today: string): Promise<void> {
+  const left = await Booking.find({ propertyId: scope.propertyId, status: 'checked_out', departure: { $gte: addDays(today, -14) } }).sort({ departure: 1, confirmationNo: 1 }).select('departure').lean<{ _id: Types.ObjectId; departure: string }[]>();
+  // Bills need the legal details of the seeded properties; a property set up by hand may not have them yet.
+  if (!(await Property.exists({ _id: scope.propertyId, 'invoiceSettings.legalName': { $nin: ['', null] }, 'taxProfile.trn': { $nin: ['', null] } }))) return;
+  for (const b of left) await issueInvoice(scope, String(b._id), new Date(`${b.departure}T10:45:00+04:00`));
+  const taxRules = await loadTaxRules(scope);
+  const { code } = await loadProperty(scope.propertyId);
+  for (const [kind, name, lines] of [
+    ['restaurant', 'Table 7', [{ name: 'Grilled sea bass', quantity: 2, unitPrice: 14500 }, { name: 'Fresh lemonade', quantity: 3, unitPrice: 2800 }]],
+    ['walk_in', 'Day guest', [{ name: 'Pool day pass', quantity: 2, unitPrice: 19500 }]],
+  ] as const) {
+    const pricing = folioPrice(lines, taxRules, today);
+    const year = today.slice(0, 4);
+    await Folio.create({ ...scope, kind, name, lines: [...lines], number: `${code}-F-${year}-${String(await nextSequence(scope, `folio:${year}`)).padStart(5, '0')}`, date: today, taxRules, pricing, total: pricing.grandTotal, balance: pricing.grandTotal });
+  }
 }
 
 /** Gives a created booking the status and money of its place in time. */
@@ -143,11 +164,13 @@ async function settle(row: BookingRow, today: string, rand: () => number, pick: 
 
   const roll = rand();
   const lead = 2 + Math.floor(rand() * 40);
-  const createdAt = new Date(`${addDays(row.arrival, -lead)}T${String(8 + Math.floor(rand() * 10)).padStart(2, '0')}:20:00+04:00`);
+  /** Nothing is booked or paid in the future. */
+  const past = (at: Date) => new Date(Math.min(at.getTime(), Date.now()));
+  const createdAt = past(new Date(`${addDays(row.arrival, -lead)}T${String(8 + Math.floor(rand() * 10)).padStart(2, '0')}:20:00+04:00`));
   const method = pick(METHODS);
   const set: Record<string, unknown> = { createdAt };
-  const payments: { kind: 'deposit' | 'payment'; amount: number; method: PaymentMethod; reference: string; at: Date }[] = [];
-  const pay = (kind: 'deposit' | 'payment', amount: number, at: Date) => payments.push({ kind, amount, method, reference: method === 'card' ? `AUTH ${1000 + Math.floor(rand() * 8999)}` : '', at });
+  const payments: { kind: 'deposit' | 'payment'; amount: number; method: PaymentMethod; reference: string; at: Date; by: string }[] = [];
+  const pay = (kind: 'deposit' | 'payment', amount: number, at: Date) => payments.push({ kind, amount, method, reference: method === 'card' ? `AUTH ${1000 + Math.floor(rand() * 8999)}` : '', at: past(at), by: 'Front desk' });
 
   let cancelled: { kind: 'cancelled' | 'no_show'; penalty: number } | null = null;
   if (status === 'confirmed' && roll < 0.12) cancelled = { kind: 'cancelled', penalty: 0 };
@@ -164,7 +187,7 @@ async function settle(row: BookingRow, today: string, rand: () => number, pick: 
     set.paid = paid;
     set.depositAmount = paid;
     set.balance = charge.charge - paid;
-    set.cancellation = { at: new Date(createdAt.getTime() + 86_400_000 * Math.max(1, lead - 2)), reason: cancelled.kind === 'no_show' ? 'Did not arrive' : pick(['Change of plans', 'Found another property', 'Flight cancelled', 'Family emergency', 'Travel restrictions']), kind: cancelled.kind, penalty: charge.charge, waived: false, refundDue, settlement: 'refund' };
+    set.cancellation = { at: past(new Date(createdAt.getTime() + 86_400_000 * Math.max(1, lead - 2))), reason: cancelled.kind === 'no_show' ? 'Did not arrive' : pick(['Change of plans', 'Found another property', 'Flight cancelled', 'Family emergency', 'Travel restrictions']), kind: cancelled.kind, penalty: charge.charge, waived: false, refundDue, settlement: 'refund' };
     await Booking.updateOne({ _id: row._id }, { $set: { ...set, payments } }, { timestamps: false });
     await releaseBooking(row._id);
     await audit(row, cancelled.kind === 'no_show' ? 'booking.no_show' : 'booking.cancel');

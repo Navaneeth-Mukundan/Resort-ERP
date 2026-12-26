@@ -5,13 +5,14 @@ import {
   DENSITIES,
   EMIRATES,
   LOCALES,
+  LOGO_POSITIONS,
   PROPERTY_STATUSES,
   PROPERTY_TYPES,
   ROLES,
   SETUP_STEPS,
   THEMES,
 } from '@resort/shared';
-import type { Role, StayFee } from '@resort/shared';
+import type { InvoiceSettings, Role, StayFee } from '@resort/shared';
 import { tenancyPlugin } from '../../tenancy/plugin';
 
 /** Global collections (not tenant-scoped): who can sign in, and which organizations exist. */
@@ -106,7 +107,8 @@ export interface PropertyDoc {
   timezone: string;
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };
-  invoiceSettings: { legalName: string; prefix: string; footerNote: string; paymentTermsDays: number };
+  invoiceSettings: InvoiceSettings;
+  logoFileId?: mongoose.Types.ObjectId | null;
   /** File ids, in display order; the first is the cover. */
   photoIds: mongoose.Types.ObjectId[];
 }
@@ -147,7 +149,13 @@ const propertySchema = new Schema<PropertyDoc>({
     prefix: text({ uppercase: true }),
     footerNote: text(),
     paymentTermsDays: { type: Number, default: 0 },
+    autoIssue: { type: Boolean, default: true },
+    logoPosition: { type: String, enum: LOGO_POSITIONS, default: 'start' },
+    showStay: { type: Boolean, default: true },
+    showPayments: { type: Boolean, default: true },
+    bankDetails: text(),
   },
+  logoFileId: { type: Schema.Types.ObjectId, default: null },
   photoIds: { type: [Schema.Types.ObjectId], default: [] },
 });
 propertySchema.plugin(tenancyPlugin, { softDelete: true });

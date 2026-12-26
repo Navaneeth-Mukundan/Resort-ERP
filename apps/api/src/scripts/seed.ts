@@ -38,6 +38,10 @@ interface SeedProperty {
   type: 'resort' | 'villa_compound' | 'hotel';
   location: string;
   city: string;
+  street: string;
+  phone: string;
+  legalName: string;
+  trn: string;
   checkInTime: string;
   checkOutTime: string;
   types: SeedType[];
@@ -54,6 +58,10 @@ const SEED_PROPERTIES: SeedProperty[] = [
     type: 'villa_compound',
     location: 'Saadiyat Island, Abu Dhabi',
     city: 'Abu Dhabi',
+    street: '12 Jacques Chirac Street',
+    phone: '+971 2 555 0100',
+    legalName: 'Saadiyat Beach Villas Hospitality LLC',
+    trn: '100000000000003',
     checkInTime: '15:00',
     checkOutTime: '12:00',
     types: [
@@ -108,6 +116,10 @@ const SEED_PROPERTIES: SeedProperty[] = [
     type: 'resort',
     location: 'Yas Island, Abu Dhabi',
     city: 'Abu Dhabi',
+    street: '5 Yas Drive',
+    phone: '+971 2 555 0200',
+    legalName: 'Yas Resort Hospitality LLC',
+    trn: '100000000000011',
     checkInTime: '14:00',
     checkOutTime: '11:00',
     types: [
@@ -174,7 +186,17 @@ async function seedProperties(orgId: Types.ObjectId): Promise<void> {
       };
       let property = await Property.findOne({ orgId, slug: def.slug });
       if (!property) {
-        property = await Property.create({ orgId, name: def.name, slug: def.slug, ...details, address: { city: def.city } });
+        property = await Property.create({
+          orgId,
+          name: def.name,
+          slug: def.slug,
+          ...details,
+          address: { line1: def.street, city: def.city },
+          contact: { phone: def.phone, email: `stay@${def.slug}.example.com` },
+          // Made-up legal details, so the demo can issue invoices.
+          taxProfile: { vatRegistered: true, trn: def.trn },
+          invoiceSettings: { legalName: def.legalName, footerNote: 'Thank you for staying with us.', bankDetails: 'Example Bank, account name as above, IBAN AE00 0000 0000 0000 0000 000' },
+        });
       } else if (!property.code) {
         await Property.updateOne({ _id: property._id }, { $set: details });
       }

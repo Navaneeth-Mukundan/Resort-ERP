@@ -157,12 +157,12 @@ describe('2. cancellation fees can be collected', () => {
     const counts = (await call('GET', `${base()}/bookings/views`, owner.headers)).json().data.counts;
     expect(counts.unpaid).toBeGreaterThan(0);
 
-    const part = await call('POST', `${base()}/bookings/${b.id}/payments`, owner.headers, { amount: 50000, method: 'cash' });
+    const part = await call('POST', `${base()}/folios/${b.id}/payments`, owner.headers, { parts: [{ amount: 50000, method: 'cash' }] });
     expect(part.statusCode, part.body).toBe(201);
     expect(part.json().data.balance).toBe(55000);
     expect(await unpaid()).toContain(b.id);
-    expect((await call('POST', `${base()}/bookings/${b.id}/payments`, owner.headers, { amount: 60000, method: 'cash' })).statusCode).toBe(409);
-    const rest = await call('POST', `${base()}/bookings/${b.id}/payments`, owner.headers, { amount: 55000, method: 'cash' });
+    expect((await call('POST', `${base()}/folios/${b.id}/payments`, owner.headers, { parts: [{ amount: 60000, method: 'cash' }] })).statusCode).toBe(409);
+    const rest = await call('POST', `${base()}/folios/${b.id}/payments`, owner.headers, { parts: [{ amount: 55000, method: 'cash' }] });
     expect(rest.json().data.balance).toBe(0);
     expect(await unpaid()).not.toContain(b.id);
   });
@@ -300,6 +300,6 @@ describe('5. group bookings', () => {
     expect((await call('POST', `${base()}/bookings`, owner.headers, { arrival: day(260), departure: day(261), guestId, units: [line(units[7]!.id)], vip: true })).statusCode).toBe(422);
     expect((await call('POST', `${base()}/bookings/quote`, owner.headers, { arrival: day(260), departure: day(261), units: [line(units[7]!.id)], guestId })).statusCode).toBe(422);
     expect((await call('POST', `${base()}/bookings/${b.id}/cancel`, owner.headers, { reason: 'Because', refund: true })).statusCode).toBe(422);
-    expect((await call('POST', `${base()}/bookings/${b.id}/payments`, owner.headers, { amount: 100, method: 'cash', note: 'x' })).statusCode).toBe(422);
+    expect((await call('POST', `${base()}/folios/${b.id}/payments`, owner.headers, { parts: [{ amount: 100, method: 'cash', note: 'x' }] })).statusCode).toBe(422);
   });
 });

@@ -15,7 +15,6 @@ import {
   noShowSchema,
   priceDifference,
   quoteBookingSchema,
-  recordPaymentSchema,
   writeOffSchema,
   taxConfigSchema,
   updateTaxConfigSchema,
@@ -51,6 +50,8 @@ import {
   datedLines,
   findBusy,
   findBusyLines,
+  guestIdsMatching,
+  actorName,
   loadProperty,
   moveNights,
   releaseBooking,
@@ -77,6 +78,7 @@ const listConfig: ListConfig = {
 
 const dateParam = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const CHANGED_MEANWHILE = 'This booking was just changed by someone else. Look at it again and retry.';
+export const INVOICED = 'A tax invoice has been issued for this booking. Cancel it with a credit note first.';
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const oid = (id: string, what = 'Booking'): Types.ObjectId => {
@@ -127,7 +129,7 @@ export async function loadBooking(scope: Scope, bookingId: string): Promise<Book
   return row;
 }
 
-/** Bookings: availability, pricing quotes, create, list, change, cancel, no-show, duplicate and deposits. */
+/** Bookings: availability, pricing quotes, create, list, change, cancel, no-show and duplicate. */
 export function bookingRoutes(app: FastifyInstance): void {
   type P = { Params: { propertyId: string } };
   type PB = { Params: { propertyId: string; bookingId: string } };
@@ -349,14 +351,7 @@ export function bookingRoutes(app: FastifyInstance): void {
 
     const q = typeof raw.q === 'string' ? raw.q.trim() : '';
     if (q) {
-      const words = q.split(/\s+/).filter(Boolean).slice(0, 5);
-      const guestFilter = words.map((w) => {
-        const rx = new RegExp(escapeRegex(w), 'i');
-        const digits = w.replace(/\D/g, '');
-        return { $or: [{ firstName: rx }, { lastName: rx }, { email: rx }, ...(digits.length >= 3 ? [{ phone: new RegExp(escapeRegex(digits)) }] : [])] };
-      });
-      const guests = await Guest.find({ $and: guestFilter }).select('_id').limit(200).lean<{ _id: Types.ObjectId }[]>();
-      and.push({ $or: [{ confirmationNo: new RegExp(escapeRegex(q), 'i') }, { groupName: new RegExp(escapeRegex(q), 'i') }, { guestId: { $in: guests.map((g) => g._id) } }] });
+      and.push({ $or: [{ confirmationNo: new RegExp(escapeRegex(q), 'i') }, { groupName: new RegExp(escapeRegex(q), 'i') }, { guestId: { $in: await guestIdsMatching(q) } }] });
     }
 
     const where = { $and: and } as QueryFilter<unknown>;
@@ -451,6 +446,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       if (kept.departure! < today || kept.departure! < (line.stay?.moves.at(-1)?.date ?? '')) throw invalid({ departure: 'A guest who is in house cannot leave in the past' });
     }
     const stayChanged = stayKey(next) !== stayKey(current);
+    if (booking.invoiceId && (stayChanged || patch.applyCurrentPolicy)) throw conflict(INVOICED);
     return { scope, property, booking, patch, next, stayChanged, wantsCurrentPolicy: patch.applyCurrentPolicy === true };
   }
 
@@ -479,7 +475,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       before: booking.pricing,
       after: resolved.price,
       difference: priceDifference(booking.pricing, resolved.price),
-      balanceAfter: resolved.price.grandTotal - booking.paid,
+      balanceAfter: resolved.price.grandTotal - (booking.credited ?? 0) - booking.paid,
       changedNights: resolved.changedNights,
       termsBefore: booking.terms,
       termsCurrent: resolved.terms,
@@ -523,7 +519,7 @@ export function bookingRoutes(app: FastifyInstance): void {
         discount: next.discount ? { type: next.discount.type, value: next.discount.value, reason: next.discount.reason ?? '' } : null,
         pricing: resolved.price,
         total: resolved.price.grandTotal,
-        balance: resolved.price.grandTotal - booking.paid,
+        balance: resolved.price.grandTotal - (booking.credited ?? 0) - booking.paid,
         adults: resolved.lines.reduce((s, l) => s + l.adults, 0),
         children: resolved.lines.reduce((s, l) => s + l.children, 0),
         terms: termsAfter,
@@ -570,21 +566,26 @@ export function bookingRoutes(app: FastifyInstance): void {
     const { scope, property } = await scopeOf(request.params.propertyId);
     const booking = await loadBooking(scope, request.params.bookingId);
     if (booking.status !== 'confirmed') throw conflict(kind === 'no_show' ? 'Only a confirmed booking can be marked as a no-show' : 'Only a confirmed booking can be cancelled. Check the guest out instead.');
+    if (booking.invoiceId) throw conflict(INVOICED);
     const today = todayInZone(property.timezone);
     if (kind === 'no_show' && booking.arrival > today) throw conflict('A booking can only be marked as a no-show once its arrival day has come');
     const preview = cancellationFor(booking, today, kind === 'no_show');
     const penalty = waive ? 0 : preview.charge;
     const refundDue = Math.max(0, booking.paid - penalty);
-    await Booking.updateOne(
-      { _id: booking._id },
+    // Guarded, so a payment or invoice saved meanwhile is not lost from the balance.
+    const closed = await Booking.updateOne(
+      { _id: booking._id, updatedAt: booking.updatedAt },
       {
         $set: {
           status: kind,
           balance: penalty - booking.paid,
+          // Reductions belonged to the full price; the fee is owed as it is.
+          credited: 0,
           cancellation: { at: new Date(), reason, kind, penalty, waived: waive && preview.charge > 0, refundDue, settlement },
         },
       },
     );
+    if (closed.matchedCount === 0) throw conflict(CHANGED_MEANWHILE);
     await releaseBooking(booking._id);
     await writeAudit({
       action: kind === 'no_show' ? 'booking.no_show' : 'booking.cancel',
@@ -668,39 +669,6 @@ export function bookingRoutes(app: FastifyInstance): void {
     return reply.status(201).send(ok(record));
   });
 
-  // ---- Deposits and payments ----------------------------------------------------------------------------------
-
-  app.post<PB>(`${base}/bookings/:bookingId/payments`, { config: { permission: 'payments.record' } }, async (request, reply) => {
-    const { scope } = await scopeOf(request.params.propertyId);
-    const booking = await loadBooking(scope, request.params.bookingId);
-    const body = recordPaymentSchema.parse(request.body);
-    // A cancelled booking owes only its fee. Its folio stays open until that is paid or written off.
-    const closed = booking.status === 'cancelled' || booking.status === 'no_show';
-    if (closed) {
-      if (booking.balance <= 0) throw conflict('Nothing is owed on this booking');
-      if (body.amount > booking.balance) throw conflict('The amount is more than the balance due');
-    }
-    const due = closed ? booking.cancellation?.penalty ?? 0 : booking.total;
-    const paid = booking.paid + body.amount;
-    await Booking.updateOne(
-      { _id: booking._id },
-      { $push: { payments: { kind: body.kind, amount: body.amount, method: body.method, reference: body.reference, at: new Date() } }, $set: { paid, balance: due - paid } },
-    );
-    await writeAudit({
-      action: 'booking.payment',
-      entity: 'booking',
-      entityId: String(booking._id),
-      propertyId: String(scope.propertyId),
-      changes: [
-        { field: body.kind, from: null, to: body.amount },
-        { field: 'method', from: null, to: body.method },
-        { field: 'balance', from: booking.balance, to: due - paid },
-      ],
-    });
-    const [record] = await toBookingRecords([await loadBooking(scope, request.params.bookingId)]);
-    return reply.status(201).send(ok(record));
-  });
-
   // ---- Write-off -----------------------------------------------------------------------------------------------
 
   app.post<PB>(`${base}/bookings/:bookingId/write-off`, { config: { permission: 'payments.refund' } }, async (request) => {
@@ -709,9 +677,8 @@ export function bookingRoutes(app: FastifyInstance): void {
     const body = writeOffSchema.parse(request.body);
     if (booking.status !== 'cancelled' && booking.status !== 'no_show') throw conflict('Only the fee of a cancelled or no-show booking can be written off');
     if (booking.balance <= 0) throw conflict('Nothing is owed on this booking');
-    const ctx = requireOrgContext();
-    const actor = ctx.userId ? await User.findOne({ _id: new Types.ObjectId(ctx.userId) }).select('name').lean<{ name: string }>() : null;
-    await Booking.updateOne({ _id: booking._id }, { $set: { balance: 0, writeOff: { amount: booking.balance, reason: body.reason, at: new Date(), by: actor?.name ?? 'Staff' } } });
+    const res = await Booking.updateOne({ _id: booking._id, updatedAt: booking.updatedAt }, { $set: { balance: 0, writeOff: { amount: booking.balance, reason: body.reason, at: new Date(), by: await actorName() } } });
+    if (res.matchedCount === 0) throw conflict(CHANGED_MEANWHILE);
     await writeAudit({
       action: 'booking.write_off',
       entity: 'booking',
