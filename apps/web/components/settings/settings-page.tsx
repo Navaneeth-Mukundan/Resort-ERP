@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { ChevronRight, ConciergeBell, Percent, ReceiptText } from 'lucide-react';
+import { ChevronRight, ConciergeBell, ContactRound, Percent, ReceiptText } from 'lucide-react';
 import { PageHeader } from '@/components/kit/page-header';
 import { useCurrentProperty } from '@/components/units/use-current-property';
 import { Card } from '@/components/ui/card';
@@ -12,6 +12,7 @@ const SECTIONS = [
   { key: 'taxes', path: 'taxes', icon: Percent },
   { key: 'invoices', path: 'invoices', icon: ReceiptText },
   { key: 'frontDesk', path: 'front-desk', icon: ConciergeBell },
+  { key: 'employees', path: 'employees', icon: ContactRound },
 ] as const;
 
 /** Settings home: one card per section that exists. More sections arrive with their build steps. */

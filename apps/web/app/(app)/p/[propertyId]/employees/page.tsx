@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { EmployeesPage } from '@/components/employees/employees-page';
 
 export default function Page() {
-  return <PlaceholderPage slug="employees" />;
+  return <EmployeesPage />;
 }

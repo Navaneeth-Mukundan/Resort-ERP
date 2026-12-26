@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { CalendarX, CircleCheck, CreditCard, LogIn, LogOut, MoonStar, UserRoundX, Wallet } from 'lucide-react';
+import { CalendarX, CircleCheck, CreditCard, FileClock, FileX, LogIn, LogOut, MoonStar, UserRoundX, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { DashboardData, FrontDeskRow } from '@resort/shared';
 import { formatAed } from '@resort/shared';
@@ -202,11 +202,13 @@ function Alerts({ d, slug }: { d: DashboardData; slug: string }) {
   const a = d.alerts;
   const items: { key: string; icon: LucideIcon; text: string; path: string; tone: string }[] = [
     ...(d.day.overdue ? [{ key: 'day', icon: MoonStar, text: t('dayOpen', { day: formatDay(d.day.date, locale) }), path: 'front-desk/night-audit', tone: 'bg-danger-soft text-danger' }] : []),
+    ...(a.documents.expired > 0 ? [{ key: 'documentsExpired', icon: FileX, text: t('documentsExpired', { count: a.documents.expired }), path: 'employees?tab=documents', tone: 'bg-danger-soft text-danger' }] : []),
     ...(a.pendingApprovals > 0 ? [{ key: 'approvals', icon: Wallet, text: t('pendingApprovals', { count: a.pendingApprovals }), path: 'expenses?tab=approval', tone: 'bg-warning-soft text-warning' }] : []),
     ...(a.overbooked.length > 0 ? [{ key: 'overbooked', icon: CalendarX, text: t('overbooked', { count: a.overbooked.length, first: formatDay(a.overbooked[0]!, locale) }), path: 'calendar', tone: 'bg-danger-soft text-danger' }] : []),
     ...(a.unpaidDepartures > 0 ? [{ key: 'unpaid', icon: CreditCard, text: t('unpaidDepartures', { count: a.unpaidDepartures }), path: 'front-desk', tone: 'bg-warning-soft text-warning' }] : []),
     ...(a.overstays > 0 ? [{ key: 'overstays', icon: LogOut, text: t('overstays', { count: a.overstays }), path: 'front-desk', tone: 'bg-warning-soft text-warning' }] : []),
     ...(a.lateArrivals > 0 ? [{ key: 'late', icon: UserRoundX, text: t('lateArrivals', { count: a.lateArrivals }), path: 'front-desk', tone: 'bg-warning-soft text-warning' }] : []),
+    ...(a.documents.soon > 0 ? [{ key: 'documentsSoon', icon: FileClock, text: t('documentsSoon', { count: a.documents.soon }), path: 'employees?tab=documents', tone: 'bg-warning-soft text-warning' }] : []),
   ];
   return (
     <Card className="lg:col-span-4">
