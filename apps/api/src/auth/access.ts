@@ -1,10 +1,10 @@
-import { ROLE_PERMISSIONS } from '@resort/shared';
-import type { Permission, Role } from '@resort/shared';
+import type { Permission } from '@resort/shared';
 
 export interface Grant {
   /** `null` = every property of the organization. */
   propertyId: string | null;
-  role: Role;
+  /** What the role of this membership allows, system role or custom one. */
+  permissions: readonly Permission[];
 }
 
 export interface AuthContext {
@@ -24,7 +24,7 @@ export interface Access {
  * A grant with `propertyId: null` covers the whole organization; any other grant covers only its property.
  */
 export function resolveAccess(auth: AuthContext, permission: Permission, propertyId?: string): Access {
-  const granting = auth.grants.filter((g) => ROLE_PERMISSIONS[g.role].includes(permission));
+  const granting = auth.grants.filter((g) => g.permissions.includes(permission));
   if (granting.some((g) => g.propertyId === null)) return { allowed: true, propertyIds: null };
   const properties = [...new Set(granting.map((g) => g.propertyId as string))];
   if (propertyId !== undefined) {

@@ -59,12 +59,22 @@ describe('list query contract', () => {
 
 describe('granting roles', () => {
   it('only lets people hand out what they hold', async () => {
-    const { canGrantRole, highestRole } = await import('./roles');
-    expect(canGrantRole(['owner'], 'owner')).toBe(true);
-    expect(canGrantRole(['general-manager'], 'owner')).toBe(false);
-    expect(canGrantRole(['general-manager'], 'front-office')).toBe(true);
-    expect(canGrantRole(['front-office'], 'accountant')).toBe(false);
+    const { canGrant, highestRole } = await import('./roles');
+    expect(canGrant(ROLE_PERMISSIONS['owner'], ROLE_PERMISSIONS['owner'])).toBe(true);
+    expect(canGrant(ROLE_PERMISSIONS['general-manager'], ROLE_PERMISSIONS['owner'])).toBe(false);
+    expect(canGrant(ROLE_PERMISSIONS['general-manager'], ROLE_PERMISSIONS['front-office'])).toBe(true);
+    expect(canGrant(ROLE_PERMISSIONS['front-office'], ROLE_PERMISSIONS['accountant'])).toBe(false);
     expect(highestRole(['viewer', 'accountant'])).toBe('accountant');
+  });
+});
+
+describe('custom roles', () => {
+  it('offers every key once, except those of the owner', async () => {
+    const { OWNER_ONLY, PERMISSION_GROUPS, customRoleSchema, groupPermissions } = await import('./roles');
+    const offered = (Object.keys(PERMISSION_GROUPS) as (keyof typeof PERMISSION_GROUPS)[]).flatMap(groupPermissions);
+    expect([...offered].sort()).toEqual(PERMISSIONS.filter((p) => !OWNER_ONLY.includes(p)).sort());
+    expect(customRoleSchema.safeParse({ name: 'Night auditor', permissions: ['bookings.view'] }).success).toBe(true);
+    expect(customRoleSchema.safeParse({ name: 'Second owner', permissions: ['org.manage'] }).success).toBe(false);
   });
 });
 

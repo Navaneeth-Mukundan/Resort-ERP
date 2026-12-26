@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
-import { CANCELLATION_POLICIES, MEAL_PLANS, UNIT_CATEGORIES, UNIT_FEATURES, UNIT_STATUSES } from '@resort/shared';
-import type { RatePlanFields, UnitFeature } from '@resort/shared';
+import { CANCELLATION_POLICIES, IMPORT_KINDS, MEAL_PLANS, UNIT_CATEGORIES, UNIT_FEATURES, UNIT_STATUSES } from '@resort/shared';
+import type { ImportKind, RatePlanFields, UnitFeature } from '@resort/shared';
 import { tenancyPlugin } from '../../tenancy/plugin';
 
 type Id = mongoose.Types.ObjectId;
@@ -159,7 +159,7 @@ export const RateOverride = mongoose.model<RateOverrideDoc>('RateOverride', rate
 export interface ImportJobDoc {
   orgId?: Id;
   propertyId?: Id;
-  type: 'units';
+  type: 'units' | ImportKind;
   status: 'done' | 'failed';
   total: number;
   imported: number;
@@ -169,7 +169,7 @@ export interface ImportJobDoc {
 
 /** Record of each real import, with the first rows that failed. Dry runs are not recorded. */
 const importJobSchema = new Schema<ImportJobDoc>({
-  type: { type: String, enum: ['units'], required: true },
+  type: { type: String, enum: ['units', ...IMPORT_KINDS], required: true },
   status: { type: String, enum: ['done', 'failed'], required: true },
   total: Number,
   imported: Number,

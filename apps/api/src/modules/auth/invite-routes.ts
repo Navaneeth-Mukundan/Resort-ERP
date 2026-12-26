@@ -1,7 +1,8 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import { PRODUCT_NAME, canGrantRole, createInviteSchema } from '@resort/shared';
-import type { InviteRecord, Role } from '@resort/shared';
+import { PRODUCT_NAME, canGrant, createInviteSchema } from '@resort/shared';
+import type { InviteRecord } from '@resort/shared';
+import { findRole, loadRoles } from '../../auth/roles';
 import { conflict, forbidden, invalid, notFound, unauthenticated } from '../../core/errors';
 import { ok } from '../../core/envelope';
 import { parseListQuery, runList } from '../../core/list';
@@ -23,11 +24,12 @@ const listConfig: ListConfig = {
   defaultSort: 'createdAt:desc',
 };
 
-function toRecord(row: Record<string, unknown>): InviteRecord {
+export function toInviteRecord(row: Record<string, unknown>, roleName: string | null = null): InviteRecord {
   return {
     id: String(row._id),
     email: String(row.email),
-    role: row.role as Role,
+    role: String(row.role),
+    roleName,
     propertyId: row.propertyId ? String(row.propertyId) : null,
     status: row.status as InviteRecord['status'],
     expiresAt: new Date(row.expiresAt as Date).toISOString(),
@@ -46,8 +48,10 @@ export function inviteRoutes(app: FastifyInstance): void {
     // You can only hand out what you hold yourself, and only where you hold it.
     const held = auth.grants
       .filter((g) => g.propertyId === null || g.propertyId === body.propertyId)
-      .map((g) => g.role);
-    if (!canGrantRole(held, body.role)) throw forbidden('You cannot grant a role with more access than your own');
+      .flatMap((g) => g.permissions);
+    const role = await findRole(ctx.orgId, body.role);
+    if (!role) throw invalid({ role: 'Choose a role' });
+    if (!canGrant(held, role.permissions)) throw forbidden('You cannot grant a role with more access than your own');
 
     let propertyId: Types.ObjectId | null = null;
     if (body.propertyId) {
@@ -88,18 +92,20 @@ export function inviteRoutes(app: FastifyInstance): void {
         inviter: inviter?.name ?? '',
         org: org?.name ?? '',
         product: PRODUCT_NAME,
-        role: body.role,
+        role: role.name ?? body.role,
         link: `${app.env.APP_URL}/accept-invite?token=${token}`,
         days: INVITE_TTL_DAYS,
       }),
     );
     await writeAudit({ action: 'invite.create', entity: 'invite', entityId: String(invite._id), propertyId: propertyId ? String(propertyId) : null });
-    return reply.status(201).send(ok(toRecord(invite.toObject() as unknown as Record<string, unknown>)));
+    return reply.status(201).send(ok(toInviteRecord(invite.toObject() as unknown as Record<string, unknown>, role.name)));
   });
 
   app.get('/api/v1/invites', { config: { permission: 'users.view' } }, async (request) => {
     const parsed = parseListQuery(request.query as Record<string, unknown>, listConfig);
-    return runList<InviteDoc, InviteRecord>(Invite, parsed, { map: toRecord });
+    const list = await runList<InviteDoc, InviteRecord>(Invite, parsed, { map: (row) => toInviteRecord(row) });
+    const roles = await loadRoles(requireOrgContext().orgId, list.data.map((i) => i.role));
+    return { ...list, data: list.data.map((i) => ({ ...i, roleName: roles.get(i.role)?.name ?? null })) };
   });
 
   app.delete<{ Params: { id: string } }>('/api/v1/invites/:id', { config: { permission: 'users.manage' } }, async (request) => {

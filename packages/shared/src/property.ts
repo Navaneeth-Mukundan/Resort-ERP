@@ -1,6 +1,10 @@
 import { z } from 'zod';
+import { BOOKING_SOURCES, PAYMENT_METHODS } from './bookings';
+import type { BookingSource, PaymentMethod } from './bookings';
 import { stayFeeSchema } from './front-desk';
 import type { StayFee } from './front-desk';
+import { MEAL_PLANS } from './units';
+import type { MealPlan } from './units';
 
 export const PROPERTY_TYPES = ['resort', 'villa_compound', 'hotel'] as const;
 export const PROPERTY_STATUSES = ['draft', 'active', 'archived'] as const;
@@ -38,6 +42,32 @@ export interface InvoiceSettings {
   showPayments: boolean;
   bankDetails: string;
 }
+
+/** House rules in the property's own words. The website shows them before a guest books. */
+export const POLICY_TOPICS = ['checkIn', 'cancellation', 'children', 'pets', 'smoking', 'other'] as const;
+export type PropertyPolicies = Record<(typeof POLICY_TOPICS)[number], string>;
+
+/** What staff can choose from on new bookings, payments and rate plans. Older records keep what they have. */
+export interface PropertyOptions {
+  paymentMethods: PaymentMethod[];
+  mealPlans: MealPlan[];
+  bookingSources: BookingSource[];
+}
+/** In the order the pickers show them, whatever order they were saved in. */
+export const ALL_OPTIONS: PropertyOptions = {
+  paymentMethods: [...PAYMENT_METHODS],
+  mealPlans: [...MEAL_PLANS],
+  bookingSources: ['direct', 'phone', 'walk_in', 'website', 'booking_com', 'makemytrip', 'airbnb', 'expedia', 'agent', 'other'],
+};
+/** Properties from before these settings offer everything. */
+export const optionsOf = (saved?: Partial<{ [K in keyof PropertyOptions]: readonly string[] }> | null): PropertyOptions => {
+  const pick = <T extends string>(all: T[], chosen?: readonly string[]) => (chosen?.length ? all.filter((x) => chosen.includes(x)) : all);
+  return {
+    paymentMethods: pick(ALL_OPTIONS.paymentMethods, saved?.paymentMethods),
+    mealPlans: pick(ALL_OPTIONS.mealPlans, saved?.mealPlans),
+    bookingSources: pick(ALL_OPTIONS.bookingSources, saved?.bookingSources),
+  };
+};
 
 export const updatePropertySchema = z
   .object({
@@ -87,6 +117,12 @@ export const updatePropertySchema = z
       showPayments: z.boolean(),
       bankDetails: optionalText(500),
     }).partial(),
+    policies: z.object(Object.fromEntries(POLICY_TOPICS.map((k) => [k, optionalText(1000)])) as Record<(typeof POLICY_TOPICS)[number], z.ZodString>).partial(),
+    options: z.object({
+      paymentMethods: z.array(z.enum(PAYMENT_METHODS)).min(1),
+      mealPlans: z.array(z.enum(MEAL_PLANS)).min(1),
+      bookingSources: z.array(z.enum(BOOKING_SOURCES)).min(1),
+    }).partial(),
   })
   .partial();
 export type UpdatePropertyInput = z.input<typeof updatePropertySchema>;
@@ -127,6 +163,8 @@ export interface PropertyRecord {
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };
   invoiceSettings: InvoiceSettings;
+  policies: PropertyPolicies;
+  options: PropertyOptions;
   /** Printed on invoices. */
   logoUrl: string | null;
   photos: PropertyPhoto[];

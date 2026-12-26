@@ -43,6 +43,8 @@ const AUDITED = [
   'lateCheckOutFee',
   'taxProfile',
   'invoiceSettings',
+  'policies',
+  'options',
 ] as const;
 
 const isDuplicate = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { code?: number }).code === 11000;

@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import { DEFAULT_TIMEZONE, NO_STAY_FEE, SETUP_STEPS, kpisOf, revenueOf } from '@resort/shared';
-import type { OverviewResult, PropertyRecord, PropertyStats } from '@resort/shared';
+import { DEFAULT_TIMEZONE, NO_STAY_FEE, POLICY_TOPICS, SETUP_STEPS, kpisOf, optionsOf, revenueOf } from '@resort/shared';
+import type { OverviewResult, PropertyPolicies, PropertyRecord, PropertyStats } from '@resort/shared';
 import { requireOrgContext } from '../../tenancy/context';
 import { withDeleted } from '../../tenancy/plugin';
 import { Booking } from '../bookings/models';
@@ -106,6 +106,8 @@ export async function toPropertyRecord(
       showPayments: doc.invoiceSettings?.showPayments ?? true,
       bankDetails: doc.invoiceSettings?.bankDetails ?? '',
     },
+    policies: Object.fromEntries(POLICY_TOPICS.map((k) => [k, doc.policies?.[k] ?? ''])) as PropertyPolicies,
+    options: optionsOf(doc.options),
     logoUrl: doc.logoFileId ? signFileUrl(app, String(doc.logoFileId)).url : null,
     photos,
     coverUrl: photos[0]?.url ?? null,

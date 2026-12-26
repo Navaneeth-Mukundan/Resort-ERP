@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import mongoose, { Types } from 'mongoose';
 import { inject } from 'vitest';
-import type { Role } from '@resort/shared';
+import type { RoleRef } from '@resort/shared';
 import { buildApp } from '../app';
 import type { AppDeps } from '../app';
 import { createTokens } from '../auth/tokens';
@@ -45,7 +45,7 @@ export async function createOrg(name: string): Promise<TestOrg> {
 /** Creates a user with one grant (role, optionally limited to a property) and returns a bearer token. */
 export async function createUserWithRole(
   orgId: string,
-  role: Role,
+  role: RoleRef,
   options: { propertyId?: string | null; status?: 'active' | 'disabled'; password?: string; email?: string } = {},
 ): Promise<{ userId: string; email: string; token: string; headers: { authorization: string } }> {
   const email = options.email ?? `${newId()}@example.test`;

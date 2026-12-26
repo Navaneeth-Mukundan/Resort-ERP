@@ -7,6 +7,7 @@ import { invalid, notFound } from '../../core/errors';
 import { ok } from '../../core/envelope';
 import { softDeleteDoc } from '../../tenancy/plugin';
 import { writeAudit } from '../audit/service';
+import { assertOffered, loadProperty } from '../bookings/service';
 import { Property } from '../identity/models';
 import { RateOverride, RatePlan, UnitType } from './models';
 import type { RatePlanDoc } from './models';
@@ -69,6 +70,7 @@ export function rateRoutes(app: FastifyInstance): void {
   app.post<P>('/api/v1/properties/:propertyId/rate-plans', { config: { permission: 'rates.manage' } }, async (request, reply) => {
     const propertyId = await requireProperty(request.params.propertyId);
     const body = createRatePlanSchema.parse(request.body);
+    assertOffered(await loadProperty(propertyId), 'mealPlans', body.mealPlan, 'mealPlan');
     const names = await typeNames(propertyId);
     if (!names.has(body.unitTypeId)) throw invalid({ unitTypeId: 'Unit type not found' });
     const doc = await RatePlan.create({ ...body, unitTypeId: new Types.ObjectId(body.unitTypeId), propertyId });
@@ -87,6 +89,7 @@ export function rateRoutes(app: FastifyInstance): void {
     }
     const existing = await RatePlan.findOne({ _id: oid(request.params.planId, 'Rate plan'), propertyId }).lean<Row>();
     if (!existing) throw notFound('Rate plan');
+    if (body.mealPlan && body.mealPlan !== existing.mealPlan) assertOffered(await loadProperty(propertyId), 'mealPlans', body.mealPlan, 'mealPlan');
     const minStay = body.minStay ?? existing.minStay;
     const maxStay = body.maxStay === undefined ? existing.maxStay : body.maxStay;
     if (maxStay != null && maxStay < minStay) throw invalid({ maxStay: 'The maximum stay must not be below the minimum' });

@@ -55,6 +55,9 @@ export function runAsSystem<T>(fn: () => T): T {
   return inside({ orgId: null, userId: null, allowedPropertyIds: null, system: true }, fn);
 }
 
+/** For callback-style hooks: everything `next` starts sees the context. */
+export const enterTenant = (ctx: Omit<TenantContext, 'system'>, next: () => void): void => storage.run({ ...ctx, system: false }, next);
+
 export function currentTenant(): TenantContext | undefined {
   return storage.getStore();
 }

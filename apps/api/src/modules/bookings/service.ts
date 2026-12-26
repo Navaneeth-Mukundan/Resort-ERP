@@ -6,6 +6,7 @@ import {
   confirmationNumber,
   daysBetween,
   eachDay,
+  optionsOf,
   priceBooking,
   priceUnit,
 } from '@resort/shared';
@@ -22,6 +23,7 @@ import type {
   PlanSnapshot,
   PriceBreakdown,
   PricingPlan,
+  PropertyOptions,
   QuoteBookingInput,
   StayState,
   TaxRule,
@@ -522,15 +524,21 @@ export interface PropertyInfo {
   code: string;
   timezone: string;
   weekendDays: number[];
+  options: PropertyOptions;
   /** The open business day. Its date is "today" for everything the front desk does. */
   day: BusinessDay;
 }
 
 export async function loadProperty(propertyId: Types.ObjectId): Promise<PropertyInfo> {
-  const p = await Property.findOne({ _id: propertyId }).select('code timezone weekendDays').lean<{ code?: string; timezone?: string; weekendDays?: number[] }>();
+  const p = await Property.findOne({ _id: propertyId }).select('code timezone weekendDays options').lean<{ code?: string; timezone?: string; weekendDays?: number[]; options?: Partial<PropertyOptions> }>();
   if (!p) throw notFound('Property');
   const timezone = p.timezone || DEFAULT_TIMEZONE;
-  return { code: p.code || 'BKG', timezone, weekendDays: p.weekendDays ?? [5, 6], day: await businessDay(propertyId, timezone) };
+  return { code: p.code || 'BKG', timezone, weekendDays: p.weekendDays ?? [5, 6], options: optionsOf(p.options), day: await businessDay(propertyId, timezone) };
+}
+
+/** Refuses a payment method, source or meal plan the property switched off in its settings. */
+export function assertOffered<K extends keyof PropertyOptions>(property: PropertyInfo, key: K, value: PropertyOptions[K][number], field: string): void {
+  if (!(property.options[key] as readonly string[]).includes(value)) throw invalid({ [field]: 'This is switched off in the settings of the property' });
 }
 
 export const todayInZone = (timeZone: string, now = new Date()): string =>
@@ -556,6 +564,8 @@ const pickStay = (line?: BookingLineDoc): Partial<Pick<BookingLineDoc, '_id' | '
 export interface CreateOptions {
   /** Used by the seed script and duplicate: skip the blacklist check or force a status. */
   status?: BookingStatus;
+  /** Chosen beforehand, so that a repeated website request can find what the first one made. */
+  bookingId?: Types.ObjectId;
 }
 
 /** The whole create flow: price, check, lock the nights, number, save. Used by the API and the seed. */
@@ -570,7 +580,7 @@ export async function createBooking(scope: Scope, property: PropertyInfo, input:
   const resolved = await resolveStay(scope, stay);
   await assertFree(scope, stay);
 
-  const bookingId = new Types.ObjectId();
+  const bookingId = options.bookingId ?? new Types.ObjectId();
   const lockId = await lockNights(scope, bookingId, nightPairs(stay.units, stay.arrival, stay.departure));
   try {
     await assertNotBlocked(scope, stay);

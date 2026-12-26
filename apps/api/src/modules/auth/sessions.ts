@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Types } from 'mongoose';
-import { highestRole, permissionsForRoles } from '@resort/shared';
-import type { Role, SessionInfo } from '@resort/shared';
+import { highestRole, isRole } from '@resort/shared';
+import type { SessionInfo } from '@resort/shared';
+import { loadRoles } from '../../auth/roles';
 import type { Env } from '../../core/env';
 import { runAsSystem } from '../../tenancy/context';
 import { signFileUrl } from '../files/signing';
@@ -82,7 +83,10 @@ export async function buildSessionInfo(app: FastifyInstance, userId: string, org
   );
   if (!user || !org || user.status !== 'active' || memberships.length === 0) return null;
 
-  const roles = memberships.map((m) => m.role as Role);
+  const held = memberships.map((m) => m.role);
+  const roles = await loadRoles(orgId, held);
+  const system = held.filter(isRole);
+  const role = system.length > 0 ? highestRole(system) : held[0]!;
   const orgWide = memberships.some((m) => m.propertyId === null);
   const propertyIds = memberships.flatMap((m) => (m.propertyId ? [m.propertyId] : []));
   const properties = await runAsSystem(() =>
@@ -115,8 +119,9 @@ export async function buildSessionInfo(app: FastifyInstance, userId: string, org
       density: user.density,
     },
     org: { id: String(org._id), name: org.name },
-    role: highestRole(roles),
-    permissions: [...permissionsForRoles(roles)],
+    role,
+    roleName: roles.get(role)!.name,
+    permissions: [...new Set([...roles.values()].flatMap((r) => r.permissions))],
     properties: properties.map((p) => ({ id: String(p._id), slug: p.slug, name: p.name, location: p.location ?? '', status: p.status ?? 'active' })),
   };
 }

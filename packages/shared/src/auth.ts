@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { ROLES } from './roles';
+import { roleRefSchema } from './roles';
 import type { Permission } from './permissions';
-import type { Role } from './roles';
+import type { RoleRef } from './roles';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -36,7 +36,7 @@ export const acceptInviteSchema = z.object({
 });
 export const createInviteSchema = z.object({
   email: emailSchema,
-  role: z.enum(ROLES),
+  role: roleRefSchema,
   propertyId: z.string().regex(/^[0-9a-f]{24}$/).optional(),
   /** Links this employee to the account when the invitation is accepted. */
   employeeId: z.string().regex(/^[0-9a-f]{24}$/).optional(),
@@ -85,8 +85,9 @@ export interface SessionProperty {
 export interface SessionInfo {
   user: SessionUser;
   org: SessionOrg;
-  /** Highest-ranked role the user holds in this org (for display). */
-  role: Role;
+  /** Highest-ranked role the user holds in this org (for display). `roleName` is set for a custom role. */
+  role: RoleRef;
+  roleName: string | null;
   /** Every permission the user holds somewhere in this org. */
   permissions: Permission[];
   /** Properties the user can open (all of them for an org-wide role). */
@@ -104,7 +105,8 @@ export type LoginResult = AuthTokens & SessionInfo;
 export interface InvitePreview {
   email: string;
   orgName: string;
-  role: Role;
+  role: RoleRef;
+  roleName: string | null;
   /** True when the email already has an account (no password needed). */
   existingUser: boolean;
 }
@@ -112,7 +114,8 @@ export interface InvitePreview {
 export interface InviteRecord {
   id: string;
   email: string;
-  role: Role;
+  role: RoleRef;
+  roleName: string | null;
   propertyId: string | null;
   status: 'pending' | 'accepted' | 'revoked';
   expiresAt: string;

@@ -25,6 +25,7 @@ import {
   newToken,
 } from './sessions';
 import { AuthSession } from '../identity/models';
+import { loadRoles } from '../../auth/roles';
 
 export const LOCKOUT_THRESHOLD = 5;
 export const LOCKOUT_MINUTES = 15;
@@ -238,6 +239,7 @@ export function authRoutes(app: FastifyInstance): void {
       email: invite.email,
       orgName: org?.name ?? '',
       role: invite.role,
+      roleName: (await loadRoles(String(invite.orgId), [invite.role])).get(invite.role)!.name,
       existingUser: Boolean(existing),
     };
     return ok(preview);

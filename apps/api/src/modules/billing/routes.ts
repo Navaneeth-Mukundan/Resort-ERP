@@ -9,7 +9,7 @@ import { conflict, forbidden, invalid, notFound } from '../../core/errors';
 import { parseListQuery } from '../../core/list';
 import { requireOrgContext, runAsSystem } from '../../tenancy/context';
 import { INVOICED, scopeOf } from '../bookings/routes';
-import { actor, loadTaxRules, nextSequence, todayInZone } from '../bookings/service';
+import { actor, assertOffered, loadTaxRules, nextSequence, todayInZone } from '../bookings/service';
 import { invoiceMail } from '../mail/templates';
 import { invoicePdf } from './invoice-pdf';
 import { Folio, Invoice } from './models';
@@ -112,9 +112,10 @@ export function billingRoutes(app: FastifyInstance): void {
   });
 
   app.post<PF>(`${folio}/payments`, { config: { permission: 'payments.record' } }, async (request, reply) => {
-    const { scope } = await scopeOf(request.params.propertyId);
+    const { scope, property } = await scopeOf(request.params.propertyId);
     const a = await loadAccount(scope, request.params.folioId);
     const body = recordPaymentsSchema.parse(request.body);
+    body.parts.forEach((p, i) => assertOffered(property, 'paymentMethods', p.method, `parts.${i}.method`));
     const sum = body.parts.reduce((s, p) => s + p.amount, 0);
     const max = maxPaymentOf(a);
     if (max !== null && sum > max) throw conflict(max === 0 ? 'Nothing is owed on this folio' : 'The amount is more than the balance due');

@@ -1,5 +1,7 @@
 import mongoose, { Schema } from 'mongoose';
 import {
+  ALL_OPTIONS,
+  POLICY_TOPICS,
   NO_STAY_FEE,
   STAY_FEE_MODES,
   DENSITIES,
@@ -8,11 +10,10 @@ import {
   LOGO_POSITIONS,
   PROPERTY_STATUSES,
   PROPERTY_TYPES,
-  ROLES,
   SETUP_STEPS,
   THEMES,
 } from '@resort/shared';
-import type { InvoiceSettings, Role, StayFee } from '@resort/shared';
+import type { InvoiceSettings, NotificationKind, Permission, PropertyOptions, PropertyPolicies, RoleRef, StayFee } from '@resort/shared';
 import { tenancyPlugin } from '../../tenancy/plugin';
 
 /** Global collections (not tenant-scoped): who can sign in, and which organizations exist. */
@@ -30,6 +31,8 @@ export interface UserDoc {
   lockedUntil: Date | null;
   lastLoginAt: Date | null;
   passwordChangedAt: Date | null;
+  /** Kinds of notification this person does not want by email. */
+  emailOff?: NotificationKind[];
 }
 
 const userSchema = new Schema<UserDoc>(
@@ -48,6 +51,7 @@ const userSchema = new Schema<UserDoc>(
     lockedUntil: { type: Date, default: null },
     lastLoginAt: { type: Date, default: null },
     passwordChangedAt: { type: Date, default: null },
+    emailOff: { type: [String], default: undefined },
   },
   { timestamps: true },
 );
@@ -72,18 +76,30 @@ export interface MembershipDoc {
   userId: mongoose.Types.ObjectId;
   /** `null` = the role applies to every property of the organization. */
   propertyId: mongoose.Types.ObjectId | null;
-  role: Role;
+  /** A system role, or the id of a custom one. */
+  role: RoleRef;
 }
 
 /** One role for one user, in one organization, optionally limited to one property. */
 const membershipSchema = new Schema<MembershipDoc>({
   userId: { type: Schema.Types.ObjectId, required: true, index: true },
   propertyId: { type: Schema.Types.ObjectId, default: null },
-  role: { type: String, enum: ROLES, required: true },
+  role: { type: String, required: true },
 });
 membershipSchema.plugin(tenancyPlugin);
 membershipSchema.index({ orgId: 1, userId: 1, propertyId: 1, role: 1 }, { unique: true });
 export const Membership = mongoose.model<MembershipDoc>('Membership', membershipSchema);
+
+export interface RoleDoc {
+  orgId?: mongoose.Types.ObjectId;
+  name: string;
+  permissions: Permission[];
+}
+/** Roles an owner made. The system roles live in code. */
+const roleSchema = new Schema<RoleDoc>({ name: { type: String, required: true, trim: true }, permissions: { type: [String], default: [] } });
+roleSchema.plugin(tenancyPlugin);
+roleSchema.index({ orgId: 1, name: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
+export const RoleModel = mongoose.model<RoleDoc>('Role', roleSchema);
 
 export interface PropertyDoc {
   orgId?: mongoose.Types.ObjectId;
@@ -110,6 +126,9 @@ export interface PropertyDoc {
   invoiceSettings: InvoiceSettings;
   /** Absent until the property sets its own approval limit. */
   expenseSettings?: { approvalThreshold?: number };
+  policies?: Partial<PropertyPolicies>;
+  /** Absent until someone narrows them down: everything is offered. */
+  options?: Partial<PropertyOptions>;
   logoFileId?: mongoose.Types.ObjectId | null;
   /** File ids, in display order; the first is the cover. */
   photoIds: mongoose.Types.ObjectId[];
@@ -158,6 +177,8 @@ const propertySchema = new Schema<PropertyDoc>({
     bankDetails: text(),
   },
   expenseSettings: { approvalThreshold: { type: Number, min: 0 } },
+  policies: Object.fromEntries(POLICY_TOPICS.map((k) => [k, text()])),
+  options: Object.fromEntries((Object.keys(ALL_OPTIONS) as (keyof PropertyOptions)[]).map((k) => [k, { type: [String], default: undefined }])),
   logoFileId: { type: Schema.Types.ObjectId, default: null },
   photoIds: { type: [Schema.Types.ObjectId], default: [] },
 });
@@ -169,7 +190,7 @@ export const Property = mongoose.model<PropertyDoc>('Property', propertySchema);
 export interface InviteDoc {
   orgId: mongoose.Types.ObjectId;
   email: string;
-  role: Role;
+  role: RoleRef;
   propertyId: mongoose.Types.ObjectId | null;
   /** The employee this account will belong to. */
   employeeId?: mongoose.Types.ObjectId | null;
@@ -182,7 +203,7 @@ export interface InviteDoc {
 
 const inviteSchema = new Schema<InviteDoc>({
   email: { type: String, required: true, lowercase: true, trim: true },
-  role: { type: String, enum: ROLES, required: true },
+  role: { type: String, required: true },
   propertyId: { type: Schema.Types.ObjectId, default: null },
   employeeId: { type: Schema.Types.ObjectId, default: null },
   tokenHash: { type: String, required: true, unique: true },
