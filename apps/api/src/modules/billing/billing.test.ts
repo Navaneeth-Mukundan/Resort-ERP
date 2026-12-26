@@ -275,7 +275,7 @@ describe('undo', () => {
     expect(back).toMatchObject({ status: 'confirmed', units: [{ stayState: 'expected', stay: null }] });
     expect(data<{ status: string }>(await call('GET', at(`/units/${units.R15}`), owner)).status).toBe('vacant_clean');
     data(await act(b, 'check-in'));
-    await runAsSystem(() => Booking.updateOne({ _id: new Types.ObjectId(b.id) }, { $set: { 'units.0.stay.checkedInAt': new Date(Date.now() - 86_400_000) } }));
+    await runAsSystem(() => Booking.updateOne({ _id: new Types.ObjectId(b.id) }, { $set: { 'units.0.stay.checkedInOn': day(-1) } }));
     expect((await act(b, 'undo-check-in', { reason: 'Wrong guest' }, owner)).statusCode).toBe(409);
   });
 

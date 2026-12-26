@@ -23,6 +23,56 @@ type Unit_ = UnitDoc & { _id: Types.ObjectId };
 
 const newStay = (over: Partial<StayDoc> = {}): StayDoc => ({ checkedInAt: null, checkedInBy: '', checkedOutAt: null, checkedOutBy: '', leftOn: null, keyNumber: '', guestIds: [], moves: [], ...over });
 
+/** Who is expected, in house and leaving on the business day, one row per unit. */
+export async function frontDeskOf(scope: Scope, today: string): Promise<FrontDeskData> {
+  const bookings = await Booking.find({ propertyId: scope.propertyId, status: { $in: ['confirmed', 'checked_in'] }, arrival: { $lte: today } }).sort({ arrival: 1, confirmationNo: 1 }).lean<BookingRow[]>();
+  const lines = bookings.flatMap((b) => b.units.map((l) => ({ b, l, state: stayStateOf(b, l), arrival: l.arrival ?? b.arrival, departure: l.departure ?? b.departure })));
+  const ids = <T>(pick: (x: (typeof lines)[number]) => T) => [...new Map(lines.map((x) => [String(pick(x)), pick(x)])).values()];
+  const [guests, units, types] = await Promise.all([
+    withDeleted(Guest.find({ _id: { $in: ids((x) => x.b.guestId) } })).select('firstName lastName phone vip blacklisted').lean<{ _id: Types.ObjectId; firstName: string; lastName: string; phone: string; vip: boolean; blacklisted: boolean }[]>(),
+    withDeleted(Unit.find({ _id: { $in: ids((x) => x.l.unitId) } })).select('name status unitTypeId').lean<Unit_[]>(),
+    withDeleted(UnitType.find({ propertyId: scope.propertyId })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
+  ]);
+  const guestOf = new Map(guests.map((g) => [String(g._id), g]));
+  const unitOf = new Map(units.map((u) => [String(u._id), u]));
+  const typeOf = new Map(types.map((t) => [String(t._id), t.name]));
+  const row = ({ b, l, arrival, departure }: (typeof lines)[number], overdue: boolean): FrontDeskRow => {
+    const g = guestOf.get(String(b.guestId));
+    const u = unitOf.get(String(l.unitId));
+    return {
+      bookingId: String(b._id),
+      lineId: String(l._id),
+      confirmationNo: b.confirmationNo,
+      guestId: String(b.guestId),
+      guestName: g ? `${g.firstName} ${g.lastName}`.trim() : 'Deleted guest',
+      guestPhone: g?.phone ?? '',
+      vip: g?.vip ?? false,
+      blacklisted: g?.blacklisted ?? false,
+      unitId: String(l.unitId),
+      unitName: u?.name ?? 'Removed unit',
+      unitTypeName: u ? typeOf.get(String(u.unitTypeId)) ?? '' : '',
+      unitStatus: u?.status ?? 'vacant_clean',
+      arrival,
+      departure,
+      nights: daysBetween(arrival, departure),
+      adults: l.adults,
+      children: l.children,
+      keyNumber: l.stay?.keyNumber ?? '',
+      balance: b.balance,
+      unitCount: b.units.length,
+      groupName: b.groupName ?? '',
+      overdue,
+    };
+  };
+  const inHouse = lines.filter((x) => x.state === 'in_house');
+  return {
+    today,
+    arrivals: lines.filter((x) => x.state === 'expected' && x.arrival <= today).map((x) => row(x, x.arrival < today)),
+    inHouse: inHouse.map((x) => row(x, x.departure < today)),
+    departures: inHouse.filter((x) => x.departure <= today).map((x) => row(x, x.departure < today)),
+  };
+}
+
 /** The front desk: arrivals, in-house and departures of the day, check-in, room move and check-out, one unit at a time. */
 export function frontDeskRoutes(app: FastifyInstance): void {
   const base = '/api/v1/properties/:propertyId';
@@ -33,7 +83,7 @@ export function frontDeskRoutes(app: FastifyInstance): void {
     const booking = await loadBooking(scope, params.bookingId);
     const found = booking.units.find((l) => String(l._id) === params.lineId);
     if (!found) throw notFound('Unit of this booking');
-    return { scope, booking, line: found, state: stayStateOf(booking, found), today: todayInZone(property.timezone), zone: property.timezone, departure: found.departure ?? booking.departure, arrival: found.arrival ?? booking.arrival };
+    return { scope, booking, line: found, state: stayStateOf(booking, found), today: property.day.date, zone: property.timezone, departure: found.departure ?? booking.departure, arrival: found.arrival ?? booking.arrival };
   }
 
   /** The unit a guest is about to be given: it exists, is in service, fits the party and nobody is still in it. */
@@ -85,54 +135,7 @@ export function frontDeskRoutes(app: FastifyInstance): void {
 
   app.get<P>(`${base}/front-desk`, { config: { permission: 'bookings.view' } }, async (request) => {
     const { scope, property } = await scopeOf(request.params.propertyId);
-    const today = todayInZone(property.timezone);
-    const bookings = await Booking.find({ propertyId: scope.propertyId, status: { $in: ['confirmed', 'checked_in'] }, arrival: { $lte: today } }).sort({ arrival: 1, confirmationNo: 1 }).lean<BookingRow[]>();
-    const lines = bookings.flatMap((b) => b.units.map((l) => ({ b, l, state: stayStateOf(b, l), arrival: l.arrival ?? b.arrival, departure: l.departure ?? b.departure })));
-    const ids = <T>(pick: (x: (typeof lines)[number]) => T) => [...new Map(lines.map((x) => [String(pick(x)), pick(x)])).values()];
-    const [guests, units, types] = await Promise.all([
-      withDeleted(Guest.find({ _id: { $in: ids((x) => x.b.guestId) } })).select('firstName lastName phone vip blacklisted').lean<{ _id: Types.ObjectId; firstName: string; lastName: string; phone: string; vip: boolean; blacklisted: boolean }[]>(),
-      withDeleted(Unit.find({ _id: { $in: ids((x) => x.l.unitId) } })).select('name status unitTypeId').lean<Unit_[]>(),
-      withDeleted(UnitType.find({ propertyId: scope.propertyId })).select('name').lean<{ _id: Types.ObjectId; name: string }[]>(),
-    ]);
-    const guestOf = new Map(guests.map((g) => [String(g._id), g]));
-    const unitOf = new Map(units.map((u) => [String(u._id), u]));
-    const typeOf = new Map(types.map((t) => [String(t._id), t.name]));
-    const row = ({ b, l, arrival, departure }: (typeof lines)[number], overdue: boolean): FrontDeskRow => {
-      const g = guestOf.get(String(b.guestId));
-      const u = unitOf.get(String(l.unitId));
-      return {
-        bookingId: String(b._id),
-        lineId: String(l._id),
-        confirmationNo: b.confirmationNo,
-        guestId: String(b.guestId),
-        guestName: g ? `${g.firstName} ${g.lastName}`.trim() : 'Deleted guest',
-        guestPhone: g?.phone ?? '',
-        vip: g?.vip ?? false,
-        blacklisted: g?.blacklisted ?? false,
-        unitId: String(l.unitId),
-        unitName: u?.name ?? 'Removed unit',
-        unitTypeName: u ? typeOf.get(String(u.unitTypeId)) ?? '' : '',
-        unitStatus: u?.status ?? 'vacant_clean',
-        arrival,
-        departure,
-        nights: daysBetween(arrival, departure),
-        adults: l.adults,
-        children: l.children,
-        keyNumber: l.stay?.keyNumber ?? '',
-        balance: b.balance,
-        unitCount: b.units.length,
-        groupName: b.groupName ?? '',
-        overdue,
-      };
-    };
-    const inHouse = lines.filter((x) => x.state === 'in_house');
-    const data: FrontDeskData = {
-      today,
-      arrivals: lines.filter((x) => x.state === 'expected' && x.arrival <= today).map((x) => row(x, x.arrival < today)),
-      inHouse: inHouse.map((x) => row(x, x.departure < today)),
-      departures: inHouse.filter((x) => x.departure <= today).map((x) => row(x, x.departure < today)),
-    };
-    return ok(data);
+    return ok(await frontDeskOf(scope, property.day.date));
   });
 
   // ---- Check-in --------------------------------------------------------------------------------------------------
@@ -158,7 +161,7 @@ export function frontDeskRoutes(app: FastifyInstance): void {
     const at = new Date();
     // Nights before today stay on the booked unit when a late guest is given another one.
     const moves = changed && arrival < today ? [{ fromUnitId: current.unitId, toUnitId: unit._id, date: today, at, by, reason: '' }] : [];
-    const stay = newStay({ checkedInAt: at, checkedInBy: by, keyNumber: body.keyNumber, guestIds, moves });
+    const stay = newStay({ checkedInAt: at, checkedInBy: by, checkedInOn: today, keyNumber: body.keyNumber, guestIds, moves });
     if (changed) await relocate(scope, booking, current, unit, today, departure, stay, { status: 'checked_in' });
     else await save(booking, { status: 'checked_in', units: booking.units.map((l) => (l === current ? { ...l, stay } : l)) });
     await setUnitStatus(scope, unit._id, 'occupied');
@@ -238,13 +241,13 @@ export function frontDeskRoutes(app: FastifyInstance): void {
 
   // ---- Taking back a mistake ---------------------------------------------------------------------------------------
 
-  // The business day is the calendar day at the property until the night audit closes days itself.
+  // Only on the business day it was made: once the night audit has closed the day, its nights are posted.
   app.post<PL>(`${line}/undo-check-in`, { config: { permission: 'bookings.undoStay' } }, async (request) => {
     const { reason } = undoStaySchema.parse(request.body);
     const { scope, booking, line: current, state, today, zone } = await load(request.params);
     if (booking.invoiceId) throw conflict(INVOICED);
     const stay = current.stay;
-    if (state !== 'in_house' || !stay?.checkedInAt || todayInZone(zone, stay.checkedInAt) !== today) throw conflict('Only a check-in of today can be undone');
+    if (state !== 'in_house' || !stay?.checkedInAt || (stay.checkedInOn ?? todayInZone(zone, new Date(stay.checkedInAt))) !== today) throw conflict('Only a check-in of today can be undone');
     if (stay.moves.length > 0) throw conflict('This guest has changed room since. Move the guest or change the booking instead.');
     const units = booking.units.map((l) => (l === current ? { ...l, stay: null } : l));
     // Once nobody of the group has arrived any more, the booking waits for its arrival again.
@@ -256,10 +259,10 @@ export function frontDeskRoutes(app: FastifyInstance): void {
 
   app.post<PL>(`${line}/undo-check-out`, { config: { permission: 'bookings.undoStay' } }, async (request) => {
     const { reason } = undoStaySchema.parse(request.body);
-    const { scope, booking, line: current, state, today, departure, zone } = await load(request.params);
+    const { scope, booking, line: current, state, today, departure } = await load(request.params);
     if (booking.invoiceId) throw conflict(INVOICED);
     const stay = current.stay;
-    if (state !== 'checked_out' || !stay?.checkedOutAt || todayInZone(zone, stay.checkedOutAt) !== today) throw conflict('Only a check-out of today can be undone');
+    if (state !== 'checked_out' || !stay?.checkedOutAt || stay.leftOn !== today) throw conflict('Only a check-out of today can be undone');
     await roomFor(scope, current.unitId, current);
     // The nights given back at check-out are taken again, if nobody has booked them since.
     const lockId = departure > today ? await lockNights(scope, booking._id, nightPairs([{ unitId: String(current.unitId) }], today, departure)) : null;

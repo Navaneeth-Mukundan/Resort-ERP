@@ -35,6 +35,8 @@ export interface StayDoc {
   checkedInBy: string;
   checkedOutAt: Date | null;
   checkedOutBy: string;
+  /** The business day of the check-in. Absent on stays from before the night audit. */
+  checkedInOn?: string | null;
   /** The day (at the property) the guest left; the nights after it are given back. */
   leftOn: string | null;
   keyNumber: string;

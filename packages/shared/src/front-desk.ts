@@ -71,6 +71,9 @@ export interface StayRecord {
   checkedInBy: string;
   checkedOutAt: string | null;
   checkedOutBy: string;
+  /** Business days, which the night audit rolls: a mistake can only be taken back on the same one. */
+  checkedInOn: DateString | null;
+  leftOn: DateString | null;
   keyNumber: string;
   /** Guests staying with the main guest. */
   guests: { id: string; name: string; nationality: string }[];

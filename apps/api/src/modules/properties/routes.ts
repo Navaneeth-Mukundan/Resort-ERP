@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import { createPropertySchema, updatePropertySchema } from '@resort/shared';
-import type { PropertyRecord } from '@resort/shared';
+import { DEFAULT_TIMEZONE, createPropertySchema, daysBetween, updatePropertySchema } from '@resort/shared';
+import type { Permission, PropertyRecord } from '@resort/shared';
 import { z } from 'zod';
 import { hasPermission } from '../../auth/access';
 import { conflict, forbidden, invalid, notFound } from '../../core/errors';
@@ -11,8 +11,11 @@ import { softDeleteDoc } from '../../tenancy/plugin';
 import { diffChanges, writeAudit } from '../audit/service';
 import { FileDoc } from '../files/model';
 import { receiveUpload } from '../files/upload';
+import { todayInZone } from '../bookings/service';
+import { scopeOf } from '../bookings/routes';
 import { Property } from '../identity/models';
 import type { PropertyDoc } from '../identity/models';
+import { dashboardOf } from './dashboard';
 import { countsByProperty, propertyOverview, propertyStats, toPropertyRecord, uniqueIdentity } from './service';
 
 type Row = PropertyDoc & { _id: Types.ObjectId };
@@ -92,6 +95,14 @@ export function propertyRoutes(app: FastifyInstance): void {
     return ok(await propertyStats(rows.map((r) => r._id), money));
   });
 
+  // One property's dashboard for its open business day. Money is left out for people who may not see it.
+  app.get<{ Params: { propertyId: string } }>('/api/v1/properties/:propertyId/dashboard', { config: { permission: 'properties.view' } }, async (request) => {
+    const { propertyId } = request.params;
+    const { scope, property } = await scopeOf(propertyId);
+    const can = (p: Permission) => Boolean(request.auth && hasPermission(request.auth, p, propertyId));
+    return ok(await dashboardOf(scope, property, { financial: can('reports.financial.view'), payments: can('payments.view') }));
+  });
+
   // Combined and per-property figures for a period (default: the month so far), worked out from the bookings.
   app.get('/api/v1/properties/overview', { config: { permission: 'reports.financial.view' } }, async (request) => {
     const ctx = requireOrgContext();
@@ -99,10 +110,11 @@ export function propertyRoutes(app: FastifyInstance): void {
     const date = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.coerce.date()]);
     const query = z.object({ from: date.optional(), to: date.optional() }).safeParse(raw);
     if (!query.success) throw invalid({ from: 'Use ISO dates for from and to' });
-    const now = new Date();
-    const from = query.data.from ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const to = query.data.to ?? now;
-    if (new Date(from) > new Date(to)) throw invalid({ from: 'The start must be before the end' });
+    const day = (v: string | Date | undefined) => (v instanceof Date ? todayInZone(DEFAULT_TIMEZONE, v) : v);
+    const from = day(query.data.from);
+    const to = day(query.data.to);
+    if (from && from > (to ?? todayInZone(DEFAULT_TIMEZONE))) throw invalid({ from: 'The start must be before the end' });
+    if (from && daysBetween(from, to ?? todayInZone(DEFAULT_TIMEZONE)) > 731) throw invalid({ from: 'Ask for two years at most' });
 
     const where: Record<string, unknown> = { status: 'active' };
     if (ctx.allowedPropertyIds) where._id = { $in: ctx.allowedPropertyIds.map((id) => new Types.ObjectId(id)) };

@@ -37,6 +37,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'bookings.create',
     'bookings.update',
     'bookings.cancel',
+    'nightAudit.run',
     'guests.manage',
     'guests.idDocuments.view',
     'payments.view',

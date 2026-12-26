@@ -64,9 +64,8 @@ import {
   toBookingRecords,
   toLineDocs,
   toListItems,
-  todayInZone,
 } from './service';
-import type { BookingRow, Scope, StayInput } from './service';
+import type { BookingRow, PropertyInfo, Scope, StayInput } from './service';
 
 type Row<T> = T & { _id: Types.ObjectId };
 
@@ -117,7 +116,7 @@ export function viewFilter(view: BookingView, today: string): QueryFilter<unknow
   }
 }
 
-export async function scopeOf(propertyId: string): Promise<{ scope: Scope; property: Awaited<ReturnType<typeof loadProperty>> }> {
+export async function scopeOf(propertyId: string): Promise<{ scope: Scope; property: PropertyInfo }> {
   const id = oid(propertyId, 'Property');
   if (!(await Property.exists({ _id: id }))) throw notFound('Property');
   return { scope: { orgId: new Types.ObjectId(requireOrgContext().orgId), propertyId: id }, property: await loadProperty(id) };
@@ -127,6 +126,54 @@ export async function loadBooking(scope: Scope, bookingId: string): Promise<Book
   const row = await Booking.findOne({ _id: oid(bookingId), propertyId: scope.propertyId }).lean<BookingRow>();
   if (!row) throw notFound('Booking');
   return row;
+}
+
+/** What the policy charges when a booking is cancelled, or not used, on `today`. */
+export function cancellationFor(booking: BookingRow, today: string, noShow: boolean): CancellationPreview {
+  const charge = cancellationCharge(booking.terms, { arrival: booking.arrival, nights: booking.nights, grandTotal: booking.total, pricing: booking.pricing, ...(booking.taxRules ? { taxRules: booking.taxRules } : {}) }, today, { noShow });
+  return { ...charge, terms: booking.terms, paid: booking.paid, refundDue: Math.max(0, booking.paid - charge.charge), stillOwed: Math.max(0, charge.charge - booking.paid) };
+}
+
+/** Ends a confirmed booking as cancelled or no-show: charges the fee, gives the nights back and logs it. */
+export async function closeBooking(scope: Scope, property: PropertyInfo, bookingId: string, kind: 'cancelled' | 'no_show', reason: string, waive: boolean, settlement: 'refund' | 'credit') {
+  const booking = await loadBooking(scope, bookingId);
+  if (booking.status !== 'confirmed') throw conflict(kind === 'no_show' ? 'Only a confirmed booking can be marked as a no-show' : 'Only a confirmed booking can be cancelled. Check the guest out instead.');
+  if (booking.invoiceId) throw conflict(INVOICED);
+  const today = property.day.date;
+  if (kind === 'no_show' && booking.arrival > today) throw conflict('A booking can only be marked as a no-show once its arrival day has come');
+  const preview = cancellationFor(booking, today, kind === 'no_show');
+  const penalty = waive ? 0 : preview.charge;
+  const refundDue = Math.max(0, booking.paid - penalty);
+  // Guarded, so a payment or invoice saved meanwhile is not lost from the balance.
+  const closed = await Booking.updateOne(
+    { _id: booking._id, updatedAt: booking.updatedAt },
+    {
+      $set: {
+        status: kind,
+        balance: penalty - booking.paid,
+        // Reductions belonged to the full price; the fee is owed as it is.
+        credited: 0,
+        cancellation: { at: new Date(), reason, kind, penalty, waived: waive && preview.charge > 0, refundDue, settlement },
+      },
+    },
+  );
+  if (closed.matchedCount === 0) throw conflict(CHANGED_MEANWHILE);
+  await releaseBooking(booking._id);
+  await writeAudit({
+    action: kind === 'no_show' ? 'booking.no_show' : 'booking.cancel',
+    entity: 'booking',
+    entityId: String(booking._id),
+    propertyId: String(scope.propertyId),
+    changes: [
+      { field: 'status', from: booking.status, to: kind },
+      { field: 'reason', from: null, to: reason },
+      { field: 'penalty', from: null, to: penalty },
+      ...(waive && preview.charge > 0 ? [{ field: 'penalty waived', from: preview.charge, to: 0 }] : []),
+      { field: 'refund due', from: null, to: refundDue },
+    ],
+  });
+  const [record] = await toBookingRecords([await loadBooking(scope, bookingId)]);
+  return record;
 }
 
 /** Bookings: availability, pricing quotes, create, list, change, cancel, no-show and duplicate. */
@@ -203,7 +250,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       .object({ from: dateParam.optional(), days: z.coerce.number().int().min(1).max(MAX_CALENDAR_DAYS).default(14) })
       .safeParse(request.query);
     if (!q.success) throw invalid({ days: `Ask for 1 to ${MAX_CALENDAR_DAYS} days and give the start as YYYY-MM-DD` });
-    const today = todayInZone(property.timezone);
+    const today = property.day.date;
     const from = q.data.from ?? today;
     const lastNight = addDays(from, q.data.days - 1);
 
@@ -321,7 +368,7 @@ export function bookingRoutes(app: FastifyInstance): void {
 
   app.get<P>(`${base}/bookings/views`, { config: { permission: 'bookings.view' } }, async (request) => {
     const { scope, property } = await scopeOf(request.params.propertyId);
-    const today = todayInZone(property.timezone);
+    const today = property.day.date;
     const entries = await Promise.all(
       BOOKING_VIEWS.map(async (v) => [v, await Booking.countDocuments({ propertyId: scope.propertyId, ...(viewFilter(v, today) as object) })] as const),
     );
@@ -337,7 +384,7 @@ export function bookingRoutes(app: FastifyInstance): void {
 
     const and: Record<string, unknown>[] = [{ propertyId: scope.propertyId }, parsed.filter as Record<string, unknown>];
     const view = str('view');
-    if ((BOOKING_VIEWS as readonly string[]).includes(view)) and.push(viewFilter(view as BookingView, todayInZone(property.timezone)) as Record<string, unknown>);
+    if ((BOOKING_VIEWS as readonly string[]).includes(view)) and.push(viewFilter(view as BookingView, property.day.date) as Record<string, unknown>);
     const range = (field: 'arrival' | 'departure', from: string, to: string): void => {
       if (dateParam.safeParse(from).success) and.push({ [field]: { $gte: from } });
       if (dateParam.safeParse(to).success) and.push({ [field]: { $lte: to } });
@@ -424,7 +471,7 @@ export function bookingRoutes(app: FastifyInstance): void {
       discount: patch.discount === undefined ? current.discount ?? null : patch.discount,
     };
     const fields: Record<string, string> = {};
-    const today = todayInZone(property.timezone);
+    const today = property.day.date;
     datedLines(next).forEach((l, i) => {
       if (l.arrival >= l.departure) fields[`units.${i}.departure`] = 'The departure must be after the arrival';
       const old = current.units.find((c) => c.unitId === l.unitId);
@@ -550,68 +597,23 @@ export function bookingRoutes(app: FastifyInstance): void {
 
   // ---- Cancel and no-show -------------------------------------------------------------------------------------
 
-  function cancellationFor(booking: BookingRow, today: string, noShow: boolean): CancellationPreview {
-    const charge = cancellationCharge(booking.terms, { arrival: booking.arrival, nights: booking.nights, grandTotal: booking.total, pricing: booking.pricing, ...(booking.taxRules ? { taxRules: booking.taxRules } : {}) }, today, { noShow });
-    return { ...charge, terms: booking.terms, paid: booking.paid, refundDue: Math.max(0, booking.paid - charge.charge), stillOwed: Math.max(0, charge.charge - booking.paid) };
-  }
-
   app.get<PB>(`${base}/bookings/:bookingId/cancellation-preview`, { config: { permission: 'bookings.cancel' } }, async (request) => {
     const { scope, property } = await scopeOf(request.params.propertyId);
     const booking = await loadBooking(scope, request.params.bookingId);
     const noShow = (request.query as { noShow?: string }).noShow === 'true';
-    return ok(cancellationFor(booking, todayInZone(property.timezone), noShow));
+    return ok(cancellationFor(booking, property.day.date, noShow));
   });
-
-  async function closeBooking(request: FastifyRequest<PB>, kind: 'cancelled' | 'no_show', reason: string, waive: boolean, settlement: 'refund' | 'credit') {
-    const { scope, property } = await scopeOf(request.params.propertyId);
-    const booking = await loadBooking(scope, request.params.bookingId);
-    if (booking.status !== 'confirmed') throw conflict(kind === 'no_show' ? 'Only a confirmed booking can be marked as a no-show' : 'Only a confirmed booking can be cancelled. Check the guest out instead.');
-    if (booking.invoiceId) throw conflict(INVOICED);
-    const today = todayInZone(property.timezone);
-    if (kind === 'no_show' && booking.arrival > today) throw conflict('A booking can only be marked as a no-show once its arrival day has come');
-    const preview = cancellationFor(booking, today, kind === 'no_show');
-    const penalty = waive ? 0 : preview.charge;
-    const refundDue = Math.max(0, booking.paid - penalty);
-    // Guarded, so a payment or invoice saved meanwhile is not lost from the balance.
-    const closed = await Booking.updateOne(
-      { _id: booking._id, updatedAt: booking.updatedAt },
-      {
-        $set: {
-          status: kind,
-          balance: penalty - booking.paid,
-          // Reductions belonged to the full price; the fee is owed as it is.
-          credited: 0,
-          cancellation: { at: new Date(), reason, kind, penalty, waived: waive && preview.charge > 0, refundDue, settlement },
-        },
-      },
-    );
-    if (closed.matchedCount === 0) throw conflict(CHANGED_MEANWHILE);
-    await releaseBooking(booking._id);
-    await writeAudit({
-      action: kind === 'no_show' ? 'booking.no_show' : 'booking.cancel',
-      entity: 'booking',
-      entityId: String(booking._id),
-      propertyId: String(scope.propertyId),
-      changes: [
-        { field: 'status', from: booking.status, to: kind },
-        { field: 'reason', from: null, to: reason },
-        { field: 'penalty', from: null, to: penalty },
-        ...(waive && preview.charge > 0 ? [{ field: 'penalty waived', from: preview.charge, to: 0 }] : []),
-        { field: 'refund due', from: null, to: refundDue },
-      ],
-    });
-    const [record] = await toBookingRecords([await loadBooking(scope, request.params.bookingId)]);
-    return record;
-  }
 
   app.post<PB>(`${base}/bookings/:bookingId/cancel`, { config: { permission: 'bookings.cancel' } }, async (request) => {
     const body = cancelBookingSchema.parse(request.body);
-    return ok(await closeBooking(request, 'cancelled', body.reason, body.waivePenalty, body.settlement));
+    const { scope, property } = await scopeOf(request.params.propertyId);
+    return ok(await closeBooking(scope, property, request.params.bookingId, 'cancelled', body.reason, body.waivePenalty, body.settlement));
   });
 
   app.post<PB>(`${base}/bookings/:bookingId/no-show`, { config: { permission: 'bookings.cancel' } }, async (request) => {
     const body = noShowSchema.parse(request.body ?? {});
-    return ok(await closeBooking(request, 'no_show', body.reason, body.waivePenalty, 'refund'));
+    const { scope, property } = await scopeOf(request.params.propertyId);
+    return ok(await closeBooking(scope, property, request.params.bookingId, 'no_show', body.reason, body.waivePenalty, 'refund'));
   });
 
   // ---- Duplicate -----------------------------------------------------------------------------------------------

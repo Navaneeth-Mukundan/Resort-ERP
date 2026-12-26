@@ -63,7 +63,7 @@ export function billingRoutes(app: FastifyInstance): void {
   app.post<P>(`${base}/folios`, { config: { permission: 'payments.record' } }, async (request, reply) => {
     const { scope, property } = await scopeOf(request.params.propertyId);
     const body = createFolioSchema.parse(request.body);
-    const date = todayInZone(property.timezone);
+    const date = property.day.date;
     const taxRules = await loadTaxRules(scope);
     const pricing = folioPrice(body.lines, taxRules, date);
     const year = date.slice(0, 4);
@@ -215,7 +215,7 @@ export function billingRoutes(app: FastifyInstance): void {
 
   app.get<P>(`${base}/reports/outstanding`, { config: { permission: 'payments.view' } }, async (request) => {
     const { scope, property } = await scopeOf(request.params.propertyId);
-    const body: OutstandingReport = { today: todayInZone(property.timezone), ...(await outstanding(scope)) };
+    const body: OutstandingReport = { today: property.day.date, ...(await outstanding(scope)) };
     return ok(body);
   });
 

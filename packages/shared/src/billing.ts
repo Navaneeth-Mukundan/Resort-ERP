@@ -278,6 +278,8 @@ export interface FolioRecord extends FolioListItem {
   invoiceId: string | null;
   /** What the property still has to fill in before it can issue tax invoices. */
   missingForInvoice: ('legalName' | 'trn' | 'address')[];
+  /** Room nights the night audit has posted so far, before tax. Null when none are. */
+  posted: { nights: number; amount: Fils } | null;
 }
 
 export interface InvoiceRecord extends InvoiceSummary {

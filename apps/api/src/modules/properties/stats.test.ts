@@ -64,7 +64,7 @@ describe('property stats from bookings', () => {
   });
 
   it('counts occupancy, arrivals, departures, in-house, revenue and outstanding', async () => {
-    const arriving = await book(today, day(2), units[0]!); // confirmed, arrives today
+    await book(today, day(2), units[0]!); // confirmed, arrives today
     const inHouse = await book(day(-2), day(1), units[1]!, { deposit: { amount: 50000, received: { method: 'cash', reference: '' } } });
     await setStatus(inHouse.id, 'checked_in');
     const leaving = await book(day(-3), today, units[2]!);
@@ -75,8 +75,8 @@ describe('property stats from bookings', () => {
     const stats = (await call('GET', '/api/v1/properties/stats', owner.headers)).json().data as Record<string, unknown>[];
     const s = stats.find((x) => x.propertyId === propertyId)!;
     expect(s).toMatchObject({ units: 4, occupiedUnits: 2, occupancyRate: 0.5, arrivalsToday: 1, departuresToday: 1, inHouse: 1, hasBookings: true });
-    // Money still owed: every open balance, the cancelled booking owes nothing.
-    expect(s.outstanding).toBe(arriving.total + (inHouse.total - 50000) + leaving.total);
+    // As in the outstanding report: a stay still to come is not due yet, the cancelled booking owes nothing.
+    expect(s.outstanding).toBe(inHouse.total - 50000 + leaving.total);
     const monthStart = `${today.slice(0, 8)}01`;
     const roomNights = nightsIn(monthStart, today, today, day(2)) + nightsIn(monthStart, today, day(-2), day(1)) + nightsIn(monthStart, today, day(-3), today);
     expect(s.revenueMonth).toBe(roomNights * 100000);

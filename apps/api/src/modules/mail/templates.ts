@@ -15,6 +15,9 @@ const en = {
       'Hi,\n\n{inviter} invited you to join {org} on {product} as {role}. Open this link to accept and set your password:\n\n{link}\n\nThe invitation is valid for {days} days.',
     invoiceSubject: 'Tax invoice {number} from {property}',
     invoiceBody: 'Dear {name},\n\nThank you for staying with us. Your tax invoice {number} is attached as a PDF.\n\nKind regards,\n{property}',
+    nightAuditSubject: '{property}: {date} is still open',
+    nightAuditBody:
+      'Hi {name},\n\nThe business day {date} at {property} has not been closed yet. Run the night audit to post the room charges and move to the next day:\n\n{link}',
     creditNoteSubject: 'Credit note {number} from {property}',
     creditNoteBody: 'Dear {name},\n\nCredit note {number} is attached as a PDF. It corrects invoice {corrects}.\n\nKind regards,\n{property}',
 };
@@ -42,6 +45,10 @@ export function inviteMail(
   values: { inviter: string; org: string; product: string; role: string; link: string; days: number },
 ): MailMessage {
   return { to, subject: fill(pick(locale, 'inviteSubject'), values), text: fill(pick(locale, 'inviteBody'), values) };
+}
+
+export function nightAuditMail(to: string, locale: Locale, values: { name: string; property: string; date: string; link: string }): MailMessage {
+  return { to, subject: fill(pick(locale, 'nightAuditSubject'), values), text: fill(pick(locale, 'nightAuditBody'), values) };
 }
 
 export function invoiceMail(

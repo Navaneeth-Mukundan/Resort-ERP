@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import {
   DEFAULT_TAX_CONFIGS,
+  DEFAULT_TIMEZONE,
   addDays,
   confirmationNumber,
   daysBetween,
@@ -15,6 +16,7 @@ import type {
   BookingListItem,
   BookingRecord,
   BookingStatus,
+  BusinessDay,
   CancellationTerms,
   CreateBookingInput,
   PlanSnapshot,
@@ -34,6 +36,7 @@ import type { RatePlanDoc, UnitDoc, UnitTypeDoc } from '../properties/models';
 import { Booking, Counter, TaxConfig, UnitNight } from './models';
 import type { BookingDoc, BookingLineDoc, StayDoc } from './models';
 import { Invoice } from '../billing/models';
+import { businessDay } from '../night-audit/business-day';
 
 type Row<T> = T & { _id: Types.ObjectId };
 export type BookingRow = Row<BookingDoc>;
@@ -519,12 +522,15 @@ export interface PropertyInfo {
   code: string;
   timezone: string;
   weekendDays: number[];
+  /** The open business day. Its date is "today" for everything the front desk does. */
+  day: BusinessDay;
 }
 
 export async function loadProperty(propertyId: Types.ObjectId): Promise<PropertyInfo> {
   const p = await Property.findOne({ _id: propertyId }).select('code timezone weekendDays').lean<{ code?: string; timezone?: string; weekendDays?: number[] }>();
   if (!p) throw notFound('Property');
-  return { code: p.code || 'BKG', timezone: p.timezone || 'Asia/Dubai', weekendDays: p.weekendDays ?? [5, 6] };
+  const timezone = p.timezone || DEFAULT_TIMEZONE;
+  return { code: p.code || 'BKG', timezone, weekendDays: p.weekendDays ?? [5, 6], day: await businessDay(propertyId, timezone) };
 }
 
 export const todayInZone = (timeZone: string, now = new Date()): string =>
@@ -679,6 +685,8 @@ export async function toBookingRecords(rows: BookingRow[]): Promise<BookingRecor
               checkedInBy: u.stay.checkedInBy,
               checkedOutAt: u.stay.checkedOutAt ? iso(u.stay.checkedOutAt) : null,
               checkedOutBy: u.stay.checkedOutBy,
+              checkedInOn: u.stay.checkedInOn ?? (u.stay.checkedInAt ? todayInZone(DEFAULT_TIMEZONE, new Date(u.stay.checkedInAt)) : null),
+              leftOn: u.stay.leftOn,
               keyNumber: u.stay.keyNumber,
               guests: u.stay.guestIds.map((id) => {
                 const other = guestMap.get(String(id));
@@ -817,7 +825,7 @@ export const stayOf = (b: Pick<BookingRow, 'arrival' | 'departure' | 'units' | '
  */
 export async function assertNoUpcomingBookings(propertyId: Types.ObjectId, unitIds: Types.ObjectId[]): Promise<void> {
   const property = await loadProperty(propertyId);
-  const today = todayInZone(property.timezone);
+  const today = property.day.date;
   const rows = await Booking.find({ propertyId, status: { $in: ['confirmed', 'checked_in'] }, departure: { $gt: today }, 'units.unitId': { $in: unitIds } })
     .sort({ arrival: 1 })
     .limit(200)

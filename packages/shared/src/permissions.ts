@@ -12,6 +12,8 @@ export const PERMISSIONS = [
   'bookings.checkOutUnpaid',
   // Take back a check-in or check-out made by mistake, on the same day
   'bookings.undoStay',
+  // Close the business day
+  'nightAudit.run',
   'guests.view',
   'guests.manage',
   'guests.idDocuments.view',

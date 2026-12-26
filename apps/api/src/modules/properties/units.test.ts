@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PNG_BYTES, connectTestDb, createOrg, createUserWithRole, disconnectDb, multipartBody, testApp } from '../../test/helpers';
 import type { TestOrg } from '../../test/helpers';
-import { todayIn } from './units-service';
+import { todayInZone } from '../bookings/service';
 
 let ctx: Awaited<ReturnType<typeof testApp>>;
 let A: TestOrg;
@@ -123,7 +123,7 @@ describe('units', () => {
 describe('out-of-order blocks', () => {
   it('marks a unit out of order while a block covers today, and filters by it', async () => {
     const [u, free] = await addUnits(['O-1', 'O-2']);
-    const today = todayIn('Asia/Dubai');
+    const today = todayInZone('Asia/Dubai');
     const block = await call('POST', `${base()}/units/${u!.id}/blocks`, owner.headers, { from: today, to: '2999-01-01', reason: 'Pool leak' });
     expect(block.statusCode).toBe(201);
     const one = (await call('GET', `${base()}/units/${u!.id}`, owner.headers)).json().data;

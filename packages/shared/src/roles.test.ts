@@ -31,6 +31,10 @@ describe('permissions and roles', () => {
     expect(roleHasPermission('accountant', 'expenses.approve')).toBe(true);
   });
 
+  it('lets the front desk and managers close the day, nobody else', () => {
+    expect(ROLES.filter((r) => roleHasPermission(r, 'nightAudit.run'))).toEqual(['owner', 'general-manager', 'front-office']);
+  });
+
   it('unions several roles', () => {
     const set = permissionsForRoles(['viewer', 'hr']);
     expect(set.has('payroll.run')).toBe(true);

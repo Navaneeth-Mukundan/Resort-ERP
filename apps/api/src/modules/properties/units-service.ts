@@ -3,19 +3,16 @@ import type { FastifyInstance } from 'fastify';
 import type { UnitBlockRecord, UnitRecord, UnitStatus, UnitTypeRecord } from '@resort/shared';
 import { signFileUrl } from '../files/signing';
 import { Property } from '../identity/models';
+import { businessDay } from '../night-audit/business-day';
 import { Unit, UnitBlock, UnitType } from './models';
 import type { UnitBlockDoc, UnitDoc, UnitTypeDoc } from './models';
 
 type Row<T> = T & { _id: Types.ObjectId };
 
-/** Today's date at the property (`YYYY-MM-DD`), in its own time zone. */
+/** The open business day at the property (`YYYY-MM-DD`). */
 export async function propertyToday(propertyId: Types.ObjectId): Promise<string> {
   const property = await Property.findOne({ _id: propertyId }).select('timezone').lean<{ timezone?: string }>();
-  return todayIn(property?.timezone ?? 'Asia/Dubai');
-}
-
-export function todayIn(timeZone: string, now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return (await businessDay(propertyId, property?.timezone ?? 'Asia/Dubai')).date;
 }
 
 export const toBlockRecord = (b: Row<UnitBlockDoc>): UnitBlockRecord => ({

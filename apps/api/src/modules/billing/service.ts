@@ -44,6 +44,7 @@ import { signFileUrl } from '../files/signing';
 import { Guest } from '../guests/models';
 import { Organization, Property } from '../identity/models';
 import type { PropertyDoc } from '../identity/models';
+import { NightAudit } from '../night-audit/models';
 import { Unit } from '../properties/models';
 import { Folio, Invoice } from './models';
 import type { FolioDoc, InvoiceDoc } from './models';
@@ -206,9 +207,21 @@ async function customerOf(a: Account): Promise<{ billTo: BillTo; name: string; e
   return { name, email: guest?.email ?? '', billTo: a.row.billTo ?? { name, trn: '', address: guest?.address ?? '' } };
 }
 
+/** What the night audits have posted to a booking. */
+async function postedNights(scope: Scope, bookingId: Types.ObjectId): Promise<FolioRecord['posted']> {
+  const own = { 'charges.bookingId': String(bookingId) };
+  const [row] = await NightAudit.aggregate<{ nights: number; amount: number }>([
+    { $match: { propertyId: scope.propertyId, closedAt: { $ne: null }, ...own } },
+    { $unwind: '$charges' },
+    { $match: own },
+    { $group: { _id: null, nights: { $sum: 1 }, amount: { $sum: '$charges.amount' } } },
+  ]);
+  return row ? { nights: row.nights, amount: row.amount } : null;
+}
+
 export async function folioRecord(scope: Scope, folioId: string): Promise<FolioRecord> {
   const a = await loadAccount(scope, folioId);
-  const [customer, invoices, names, { missing }] = await Promise.all([customerOf(a), invoicesOf(a), unitNames(a.row.pricing.units.map((u) => u.key)), supplierOf(scope)]);
+  const [customer, invoices, names, { missing }, posted] = await Promise.all([customerOf(a), invoicesOf(a), unitNames(a.row.pricing.units.map((u) => u.key)), supplierOf(scope), postedNights(scope, a.row._id)]);
   return {
     ...listItem(a, customer.name),
     propertyId: String(scope.propertyId),
@@ -221,6 +234,7 @@ export async function folioRecord(scope: Scope, folioId: string): Promise<FolioR
     invoices: invoices.map(summaryOf),
     invoiceId: invoices.some((i) => String(i._id) === String(a.row.invoiceId)) ? String(a.row.invoiceId) : null,
     missingForInvoice: missing,
+    posted,
   };
 }
 
@@ -520,6 +534,15 @@ export async function outstanding(scope: Scope): Promise<{ rows: FolioListItem[]
   return { rows, total: rows.reduce((s, r) => s + r.balance, 0) };
 }
 
+/** What should be settled by the end of `date` and is not: guests who left or leave by then, closed bookings and open folios, owing or in credit. */
+export async function unbalanced(scope: Scope, date: string): Promise<FolioListItem[]> {
+  const [bookings, folios] = await Promise.all([
+    Booking.find({ propertyId: scope.propertyId, balance: { $ne: 0 }, $or: [{ status: { $in: ['checked_out', 'cancelled', 'no_show'] } }, { status: 'checked_in', departure: { $lte: date } }] }).lean<BookingRow[]>(),
+    Folio.find({ propertyId: scope.propertyId, balance: { $ne: 0 } }).lean<FolioRow[]>(),
+  ]);
+  return (await toItems(bookings, folios)).reverse();
+}
+
 /** The moment a day begins at the property. */
 export function startOfDay(date: string, timeZone: string): Date {
   const utc = Date.parse(`${date}T00:00:00Z`);
@@ -570,7 +593,12 @@ const noMoney = (): CashReportRow['methods'] => Object.fromEntries(PAYMENT_METHO
 
 /** What each person took in and paid out on a day, by method. `only`: just that person's. */
 export async function cashReport(scope: Scope, date: string, timeZone: string, only: Types.ObjectId | null): Promise<Omit<CashReport, 'ownOnly'>> {
-  const at = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
+  return { date, ...(await cashBetween(scope, startOfDay(date, timeZone), startOfDay(addDays(date, 1), timeZone), only)) };
+}
+
+/** Payments and refunds from `from` until just before `to`. */
+export async function cashBetween(scope: Scope, from: Date, to: Date, only: Types.ObjectId | null = null): Promise<Pick<CashReport, 'users' | 'totals'>> {
+  const at = { $gte: from, $lt: to };
   const pipeline = [
     { $match: { propertyId: scope.propertyId, 'payments.at': at } },
     { $unwind: '$payments' },
@@ -589,5 +617,5 @@ export async function cashReport(scope: Scope, date: string, timeZone: string, o
     row.methods[g.method][g.refund ? 'out' : 'in'] += amount;
     totals[g.method][g.refund ? 'out' : 'in'] += amount;
   }
-  return { date, users: [...users.values()].sort((x, y) => x.name.localeCompare(y.name)), totals };
+  return { users: [...users.values()].sort((x, y) => x.name.localeCompare(y.name)), totals };
 }

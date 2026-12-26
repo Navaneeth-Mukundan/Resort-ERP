@@ -313,6 +313,42 @@ export function priceBooking(input: PriceInput): PriceBreakdown {
   };
 }
 
+export interface NetNight {
+  /** `UnitPrice.key`: the unit. */
+  key: string;
+  date: DateString;
+  amount: Fils;
+}
+
+/**
+ * What a stay earns without tax and fees: each night after discount, and the extras. Inclusive taxes are taken out of
+ * the entered prices. Rounding is carried from night to night, so the nights always add up to the exact room total.
+ */
+export function netRevenue(p: PriceBreakdown, taxRules: readonly TaxRule[] = []): { nights: NetNight[]; room: Fils; extras: Fils } {
+  const discounted = p.accommodationTotal - (p.discount?.amount ?? 0);
+  let roomTax = 0;
+  if (p.inclusiveTaxTotal > 0) {
+    const unitNights = p.units.reduce((s, u) => s + u.nights.length, 0);
+    const own = computeTaxes(taxRules, { accommodation: discounted, extras: 0 }, p.nights, p.units.length, unitNights).reduce((s, t) => s + (t.inclusive ? t.amount : 0), 0);
+    // Older bookings did not store their tax rules: the tax is then split by price.
+    roomTax = taxRules.length > 0 ? Math.min(own, p.inclusiveTaxTotal) : Math.round((p.inclusiveTaxTotal * discounted) / p.netTotal);
+  }
+  const room = discounted - roomTax;
+  let gross = 0;
+  let given = 0;
+  const nights = p.units
+    .flatMap((u) => u.nights.map((n) => ({ key: u.key, date: n.date, total: n.total })))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ key, date, total }) => {
+      gross += total;
+      const upTo = p.accommodationTotal > 0 ? Math.round((room * gross) / p.accommodationTotal) : 0;
+      const amount = upTo - given;
+      given = upTo;
+      return { key, date, amount };
+    });
+  return { nights, room, extras: p.extrasTotal - (p.inclusiveTaxTotal - roomTax) };
+}
+
 /** Change in what the guest pays when a booking is re-priced: positive means the guest owes more. */
 export const priceDifference = (before: Pick<PriceBreakdown, 'grandTotal'>, after: Pick<PriceBreakdown, 'grandTotal'>): Fils =>
   after.grandTotal - before.grandTotal;
