@@ -40,11 +40,13 @@ import { AuditLog } from '../audit/model';
 import { diffChanges, writeAudit } from '../audit/service';
 import { Guest } from '../guests/models';
 import { Property, User } from '../identity/models';
+import { bookingCancelled, bookingCreated } from '../integrations/events';
 import { Unit, UnitBlock, UnitType } from '../properties/models';
 import { Booking, TaxConfig } from './models';
 import type { TaxConfigDoc } from './models';
 import {
   assertFree,
+  assertOffered,
   createBooking,
   ensureTaxConfigs,
   datedLines,
@@ -345,6 +347,8 @@ export function bookingRoutes(app: FastifyInstance): void {
   app.post<P>(`${base}/bookings`, { config: { permission: 'bookings.create' } }, async (request, reply) => {
     const { scope, property } = await scopeOf(request.params.propertyId);
     const body = createBookingSchema.parse(request.body);
+    assertOffered(property, 'bookingSources', body.source, 'source');
+    if (body.deposit.received) assertOffered(property, 'paymentMethods', body.deposit.received.method, 'deposit.received.method');
     const row = await createBooking(scope, property, body);
     const [record] = await toBookingRecords([row]);
     await writeAudit({
@@ -361,6 +365,7 @@ export function bookingRoutes(app: FastifyInstance): void {
         ...(body.acknowledgeBlacklist ? [{ field: 'blacklist warning acknowledged', from: null, to: true }] : []),
       ],
     });
+    await bookingCreated(app, row);
     return reply.status(201).send(ok(record));
   });
 
@@ -455,6 +460,7 @@ export function bookingRoutes(app: FastifyInstance): void {
     const booking = await loadBooking(scope, request.params.bookingId);
     if (!MODIFIABLE.includes(booking.status)) throw conflict('A cancelled, no-show or checked-out booking can no longer be changed');
     const patch = modifyBookingSchema.parse(request.body);
+    if (patch.source && patch.source !== booking.source) assertOffered(property, 'bookingSources', patch.source, 'source');
     const current = stayOf(booking);
     // Dates given for the whole booking apply to every unit that has none of its own in the request.
     const units: StayInput['units'] = patch.units
@@ -607,7 +613,9 @@ export function bookingRoutes(app: FastifyInstance): void {
   app.post<PB>(`${base}/bookings/:bookingId/cancel`, { config: { permission: 'bookings.cancel' } }, async (request) => {
     const body = cancelBookingSchema.parse(request.body);
     const { scope, property } = await scopeOf(request.params.propertyId);
-    return ok(await closeBooking(scope, property, request.params.bookingId, 'cancelled', body.reason, body.waivePenalty, body.settlement));
+    const record = await closeBooking(scope, property, request.params.bookingId, 'cancelled', body.reason, body.waivePenalty, body.settlement);
+    await bookingCancelled(app, await loadBooking(scope, request.params.bookingId));
+    return ok(record);
   });
 
   app.post<PB>(`${base}/bookings/:bookingId/no-show`, { config: { permission: 'bookings.cancel' } }, async (request) => {
@@ -667,6 +675,7 @@ export function bookingRoutes(app: FastifyInstance): void {
         { field: 'total', from: null, to: row.total },
       ],
     });
+    await bookingCreated(app, row);
     const [record] = await toBookingRecords([row]);
     return reply.status(201).send(ok(record));
   });

@@ -4,6 +4,7 @@ import type { Permission } from '@resort/shared';
 import { forbidden, unauthenticated } from '../core/errors';
 import { resolveAccess } from '../auth/access';
 import type { AuthContext } from '../auth/access';
+import { loadRoles } from '../auth/roles';
 import type { Tokens } from '../auth/tokens';
 import { Membership, User } from '../modules/identity/models';
 import { runAsSystem, tenantStorage } from '../tenancy/context';
@@ -41,10 +42,11 @@ async function loadAuth(tokens: Tokens, request: FastifyRequest): Promise<AuthCo
   );
   if (!user || user.status !== 'active') throw unauthenticated('This account is not active');
   if (memberships.length === 0) throw forbidden('You are not a member of this organization');
+  const roles = await loadRoles(orgId, memberships.map((m) => m.role));
   return {
     userId,
     orgId,
-    grants: memberships.map((m) => ({ propertyId: m.propertyId ? String(m.propertyId) : null, role: m.role })),
+    grants: memberships.map((m) => ({ propertyId: m.propertyId ? String(m.propertyId) : null, permissions: roles.get(m.role)!.permissions })),
   };
 }
 

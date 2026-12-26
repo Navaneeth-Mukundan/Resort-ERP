@@ -2,6 +2,8 @@ import { buildApp } from './app';
 import { connectDbWithRetry, disconnectDb } from './core/db';
 import { loadEnv } from './core/env';
 import { remindExpiringDocuments } from './modules/employees/documents';
+import { sendDueWebhooks } from './modules/integrations/webhooks';
+import { remindUnpaidDeposits } from './modules/notifications/service';
 import { remindOpenDays } from './modules/night-audit/service';
 
 const env = loadEnv();
@@ -15,13 +17,16 @@ process.on('uncaughtException', (err) => app.log.error({ err }, 'uncaught except
 
 const remind = () => {
   void remindOpenDays(app).catch((err: unknown) => app.log.error(err, 'night audit reminder failed'));
+  void remindUnpaidDeposits(app).catch((err: unknown) => app.log.error(err, 'deposit reminder failed'));
   void remindExpiringDocuments(app).catch((err: unknown) => app.log.error(err, 'document expiry reminder failed'));
 };
 const reminder = setInterval(remind, 10 * 60_000);
+const webhooks = setInterval(() => void sendDueWebhooks(app).catch((err: unknown) => app.log.error(err, 'webhooks failed')), 60_000);
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');
   clearInterval(reminder);
+  clearInterval(webhooks);
   try {
     await app.close();
     await disconnectDb();

@@ -29,6 +29,12 @@ import { bookingRoutes } from './modules/bookings/routes';
 import { employeeRoutes } from './modules/employees/routes';
 import { expenseRoutes } from './modules/expenses/routes';
 import { nightAuditRoutes } from './modules/night-audit/routes';
+import { importDataRoutes } from './modules/imports/routes';
+import { exportRoutes } from './modules/imports/export';
+import { publicRoutes } from './modules/integrations/public-routes';
+import { integrationRoutes } from './modules/integrations/routes';
+import { teamRoutes } from './modules/identity/team-routes';
+import { notificationRoutes } from './modules/notifications/routes';
 import { reportRoutes } from './modules/reports/routes';
 import { unitRoutes } from './modules/properties/unit-routes';
 import { ConsoleMailer } from './modules/mail/mailer';
@@ -97,6 +103,12 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     employeeRoutes(scope);
     reportRoutes(scope);
     organizationRoutes(scope);
+    teamRoutes(scope);
+    notificationRoutes(scope);
+    importDataRoutes(scope);
+    exportRoutes(scope);
+    integrationRoutes(scope);
+    publicRoutes(scope);
   });
   return app;
 }

@@ -27,6 +27,8 @@ const schema = z.object({
   COOKIE_SECURE: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
   /** Turn off only in tests that are not about rate limiting. */
   RATE_LIMIT_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** Lets webhooks call this machine and private networks over plain http. For development and tests only. */
+  WEBHOOK_ALLOW_PRIVATE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // S3 settings are read by the S3 adapter once it exists.
   S3_ENDPOINT: optionalString,
   S3_REGION: optionalString,
