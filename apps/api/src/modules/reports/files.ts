@@ -2,7 +2,8 @@ import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { REPORT_TEXT } from '@resort/shared';
 import type { ReportCell, ReportColumn, ReportData, ReportFormat, ReportTable, ReportWords } from '@resort/shared';
-import { ACCENT, FONTS, INK, LINE, MUTED, isArabic } from '../billing/invoice-pdf';
+import { ACCENT, INK, LINE, MUTED, pdfText } from '../../core/pdf-text';
+import type { TextStyle } from '../../core/pdf-text';
 import { amount, day } from '../billing/invoice-text';
 
 export interface ReportHeading {
@@ -126,22 +127,15 @@ export function reportPdf(r: ReportData, h: ReportHeading): Promise<Buffer> {
     pdf.on('end', () => resolve(Buffer.concat(chunks)));
     pdf.on('error', reject);
   });
-  for (const [name, file] of Object.entries(FONTS)) pdf.registerFont(name, file);
   const left = MARGIN;
   const width = pdf.page.width - MARGIN * 2;
   const right = left + width;
   const bottom = pdf.page.height - MARGIN - 20;
 
-  type Style = { strong?: boolean; size?: number; color?: string; align?: 'left' | 'right'; width?: number };
-  const set = (s: string, { strong, size = 9, color = INK }: Style) => pdf.font(isArabic(s) ? 'arabic' : strong ? 'strong' : 'body').fontSize(size).fillColor(color);
-  const options = (s: string, style: Style) => ({ width: style.width ?? width, align: style.align ?? ('left' as const), lineGap: 1.5, ...(isArabic(s) ? { features: [] } : {}) });
-  const height = (s: string, style: Style = {}): number => (s ? set(s, style).heightOfString(s, options(s, style)) : 0);
-  const put = (s: string, x: number, y: number, style: Style = {}): number => {
-    if (!s) return 0;
-    const tall = height(s, style);
-    set(s, style).text(s, x, y, options(s, style));
-    return tall;
-  };
+  type Style = Partial<TextStyle>;
+  const words = pdfText(pdf, 1.5);
+  const height = (s: string, style: Style = {}): number => words.height(s, { width, ...style });
+  const put = (s: string, x: number, y: number, style: Style = {}): number => words.put(s, x, y, { width, ...style });
   const rule = (y: number, color = LINE, weight = 0.6): void => void pdf.moveTo(left, y).lineTo(right, y).lineWidth(weight).strokeColor(color).stroke();
 
   // ---- Letterhead
@@ -178,7 +172,7 @@ export function reportPdf(r: ReportData, h: ReportHeading): Promise<Buffer> {
     const strings = [...t.rows, ...(t.total ? [t.total] : [])].map((row) => row.map((c, i) => show(c, t.columns[i]!.format)));
     // Each column asks for its longest text. When there is too little room the columns with words give way first.
     // One point more than it measures: a width that fits exactly wraps on rounding.
-    const measure = (s: string, strong = false) => set(s, { size, strong }).widthOfString(s, isArabic(s) ? { features: [] } : {}) + PAD + 1;
+    const measure = (s: string, strong = false) => words.widthOf(s, { size, strong }) + PAD + 1;
     const longestWord = (s: string) => Math.max(0, ...s.split(/\s+/).map((w) => measure(`${w} `, true)));
     // Numbers end at the right edge of their column, so what follows them starts a little later.
     const number = (i: number) => i >= 0 && isNumeric(t.columns[i]!.format);
@@ -187,9 +181,9 @@ export function reportPdf(r: ReportData, h: ReportHeading): Promise<Buffer> {
     const wanted = t.columns.map((c, i) => taken(i) - PAD + Math.max(longestWord(headerOf(c)), ...strings.map((row, k) => measure(row[i]!, k >= t.rows.length || t.strong?.includes(k)))));
     const fixed = t.columns.map((c, i) => (c.format === 'text' || c.format === 'country' ? 0 : wanted[i]!));
     const free = width - fixed.reduce((s, w) => s + w, 0);
-    const words = t.columns.map((_, i) => (fixed[i]! > 0 ? 0 : wanted[i]!));
-    const ask = words.reduce((s, w) => s + w, 0);
-    const widths = t.columns.map((_, i) => (fixed[i]! > 0 ? fixed[i]! : ask > 0 ? (words[i]! * Math.max(free, width * 0.2)) / ask : 0));
+    const texts = t.columns.map((_, i) => (fixed[i]! > 0 ? 0 : wanted[i]!));
+    const ask = texts.reduce((s, w) => s + w, 0);
+    const widths = t.columns.map((_, i) => (fixed[i]! > 0 ? fixed[i]! : ask > 0 ? (texts[i]! * Math.max(free, width * 0.2)) / ask : 0));
     const scale = width / Math.max(1, widths.reduce((s, w) => s + w, 0));
     const w = widths.map((x) => x * scale);
     const x = w.map((_, i) => left + w.slice(0, i).reduce((s, n) => s + n, 0));

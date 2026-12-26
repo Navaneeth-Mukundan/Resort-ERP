@@ -1,22 +1,11 @@
-import { createRequire } from 'node:module';
 import PDFDocument from 'pdfkit';
 import { vatSummary } from '@resort/shared';
+import { ACCENT, INK, LINE, MUTED, pdfText } from '../../core/pdf-text';
+import type { TextStyle } from '../../core/pdf-text';
 import type { InvoiceDoc } from './models';
 import { amount, day, percent, text } from './invoice-text';
 
-const require = createRequire(import.meta.url);
-export const FONTS = {
-  body: require.resolve('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'),
-  strong: require.resolve('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
-  arabic: require.resolve('@expo-google-fonts/noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf'),
-};
-export const INK = '#141414';
-export const MUTED = '#6b6b6b';
-export const LINE = '#d9d9d9';
-export const ACCENT = '#ffd84d';
 const MARGIN = 48;
-
-export const isArabic = (s: string): boolean => /[\u0600-\u06ff]/.test(s);
 
 /**
  * The invoice or credit note as an A4 PDF, drawn only from what was stored when it was issued, so it is the same
@@ -30,22 +19,16 @@ export function invoicePdf(doc: InvoiceDoc, logo: Buffer | null): Promise<Buffer
     pdf.on('end', () => resolve(Buffer.concat(chunks)));
     pdf.on('error', reject);
   });
-  for (const [name, file] of Object.entries(FONTS)) pdf.registerFont(name, file);
 
   const left = MARGIN;
   const width = pdf.page.width - MARGIN * 2;
   const right = left + width;
   const bottom = pdf.page.height - MARGIN - 24;
 
-  type Style = { font?: 'body' | 'strong'; size?: number; color?: string; align?: 'left' | 'right'; width?: number };
-  const styled = (s: string, { font = 'body', size = 9, color = INK }: Style) => pdf.font(isArabic(s) ? 'arabic' : font).fontSize(size).fillColor(color);
+  type Style = Partial<TextStyle>;
+  const words = pdfText(pdf, 2);
   /** Draws text at a place and returns how tall it was. */
-  const put = (s: string, x: number, y: number, style: Style = {}): number => {
-    if (!s) return 0;
-    const options = { width: style.width ?? width, align: style.align ?? 'left', lineGap: 2, ...(isArabic(s) ? { features: [] } : {}) } as const;
-    styled(s, style).text(s, x, y, options);
-    return styled(s, style).heightOfString(s, options);
-  };
+  const put = (s: string, x: number, y: number, style: Style = {}): number => words.put(s, x, y, { width, ...style });
   const stack = (rows: [string, Style?][], x: number, y: number, common: Style): number => rows.reduce((at, [s, style]) => (s ? at + put(s, x, at, { ...common, ...style }) + 2 : at), y);
   const rule = (y: number, color = LINE): void => void pdf.moveTo(left, y).lineTo(right, y).lineWidth(0.7).strokeColor(color).stroke();
 
@@ -60,9 +43,9 @@ export function invoicePdf(doc: InvoiceDoc, logo: Buffer | null): Promise<Buffer
     if (logoAtStart) supplierY += 60;
     else titleY += 60;
   }
-  supplierY = stack([[s.legalName, { font: 'strong', size: 12, color: INK }], [s.name === s.legalName ? '' : s.name], [s.address], [text('trn', { trn: s.trn }), { color: INK }], [[s.phone, s.email, s.website].filter(Boolean).join('   ')]], left, supplierY, { color: MUTED, width: half });
+  supplierY = stack([[s.legalName, { strong: true, size: 12, color: INK }], [s.name === s.legalName ? '' : s.name], [s.address], [text('trn', { trn: s.trn }), { color: INK }], [[s.phone, s.email, s.website].filter(Boolean).join('   ')]], left, supplierY, { color: MUTED, width: half });
   const titleX = left + width / 2 + 12;
-  titleY += put(text(doc.type), titleX, titleY, { font: 'strong', size: 20, width: half, align: 'right' }) + 8;
+  titleY += put(text(doc.type), titleX, titleY, { strong: true, size: 20, width: half, align: 'right' }) + 8;
   const facts: [string, string][] = [
     [text('number'), doc.number],
     [text('issueDate'), day(doc.issueDate)],
@@ -72,7 +55,7 @@ export function invoicePdf(doc: InvoiceDoc, logo: Buffer | null): Promise<Buffer
   ];
   for (const [label, value] of facts) {
     put(label, titleX, titleY, { color: MUTED, width: half / 2 });
-    titleY += Math.max(12, put(value, titleX + half / 2, titleY, { font: 'strong', width: half / 2, align: 'right' })) + 3;
+    titleY += Math.max(12, put(value, titleX + half / 2, titleY, { strong: true, width: half / 2, align: 'right' })) + 3;
   }
   let y = Math.max(supplierY, titleY) + 14;
   pdf.rect(left, y, width, 3).fill(ACCENT);
@@ -80,7 +63,7 @@ export function invoicePdf(doc: InvoiceDoc, logo: Buffer | null): Promise<Buffer
 
   // ---- Customer and stay
   const c = doc.customer;
-  const customerEnd = stack([[text('billTo'), { color: MUTED }], [c.name, { font: 'strong', size: 11 }], [c.address, { color: MUTED }], [c.trn ? text('trn', { trn: c.trn }) : '']], left, y, { width: half });
+  const customerEnd = stack([[text('billTo'), { color: MUTED }], [c.name, { strong: true, size: 11 }], [c.address, { color: MUTED }], [c.trn ? text('trn', { trn: c.trn }) : '']], left, y, { width: half });
   const side: [string, Style?][] = [];
   if (doc.layout.showStay && doc.stay) side.push([text('stay'), { color: MUTED }], [text('stayValue', { from: day(doc.stay.from), to: day(doc.stay.to), units: doc.stay.units.join(', ') })]);
   if (doc.reason) side.push([text('reason'), { color: MUTED }], [doc.reason]);
@@ -120,7 +103,7 @@ export function invoicePdf(doc: InvoiceDoc, logo: Buffer | null): Promise<Buffer
   };
   header();
   for (const line of doc.lines) {
-    const needed = styled(line.description, { size: 8.5 }).heightOfString(line.description, { width: descriptionWidth, lineGap: 2 });
+    const needed = words.height(line.description, { size: 8.5, width: descriptionWidth });
     room(needed + 14, header);
     y += Math.max(needed, row(line.description, (n) => n.of(line), { size: 8.5 })) + 6;
     rule(y);
@@ -142,19 +125,19 @@ export function invoicePdf(doc: InvoiceDoc, logo: Buffer | null): Promise<Buffer
   for (const v of summary) sum(text('vatAt', { rate: percent(v.rate), net: amount(v.net) }), amount(v.vat));
   pdf.moveTo(totalsX, y).lineTo(right, y).lineWidth(1).strokeColor(INK).stroke();
   y += 7;
-  sum(text(doc.type === 'invoice' ? 'grandTotal' : 'creditTotal'), `AED ${amount(doc.total)}`, { font: 'strong', size: 11, color: INK });
+  sum(text(doc.type === 'invoice' ? 'grandTotal' : 'creditTotal'), `AED ${amount(doc.total)}`, { strong: true, size: 11, color: INK });
   if (showPayments) {
     sum(text('paid'), amount(doc.paid));
-    sum(text('due'), `AED ${amount(Math.max(0, doc.total - doc.paid))}`, { font: 'strong', color: INK });
+    sum(text('due'), `AED ${amount(Math.max(0, doc.total - doc.paid))}`, { strong: true, color: INK });
   }
 
   // ---- Bank details and notes
   const notes: [string, Style?][] = [
-    ...(doc.type === 'invoice' && doc.layout.bankDetails ? ([[text('bank'), { font: 'strong', color: INK }], [doc.layout.bankDetails]] as [string, Style?][]) : []),
+    ...(doc.type === 'invoice' && doc.layout.bankDetails ? ([[text('bank'), { strong: true, color: INK }], [doc.layout.bankDetails]] as [string, Style?][]) : []),
     [doc.footerNote],
     [text('currency')],
   ];
-  room(40 + notes.reduce((h, [n]) => h + (n ? styled(n, { size: 8.5 }).heightOfString(n, { width, lineGap: 2 }) + 2 : 0), 0));
+  room(40 + notes.reduce((h, [n]) => h + (n ? words.height(n, { size: 8.5, width }) + 2 : 0), 0));
   stack(notes, left, y + 18, { color: MUTED, size: 8.5 });
 
   // ---- Page numbers
