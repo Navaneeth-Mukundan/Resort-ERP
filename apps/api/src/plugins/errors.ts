@@ -63,6 +63,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
     }
 
     request.log.error({ err: error }, 'unhandled error');
+    if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected) return send(new AppError('service_unavailable', 'The database is not reachable'));
     return send(new AppError('internal_error', 'Something went wrong'));
   });
 }

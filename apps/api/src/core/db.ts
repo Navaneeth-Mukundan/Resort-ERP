@@ -1,8 +1,25 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { FastifyBaseLogger } from 'fastify';
 import mongoose from 'mongoose';
 
 export async function connectDb(uri: string): Promise<void> {
   mongoose.set('strictQuery', true);
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
+}
+
+const RETRY_MS = 5000;
+
+/** For the server: tries until the database answers, so an outage or a blocked network at startup does not stop the API. */
+export async function connectDbWithRetry(uri: string, log: FastifyBaseLogger): Promise<void> {
+  for (;;) {
+    try {
+      await connectDb(uri);
+      return log.info('database connected');
+    } catch (err) {
+      log.error({ reason: err instanceof Error ? err.message : String(err), retryInMs: RETRY_MS }, 'database connection failed, trying again');
+      await sleep(RETRY_MS);
+    }
+  }
 }
 
 export async function disconnectDb(): Promise<void> {

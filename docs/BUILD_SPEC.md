@@ -416,7 +416,7 @@ All with date range, property filter (or all properties for owner), export to Ex
 - `local` (developer machine, Atlas free cluster or local MongoDB, local Redis), `staging`, `production`.
 - `.env.example` lists every variable: `MONGODB_URI`, `REDIS_URL`, `JWT_SECRET`, `COOKIE_SECRET`, `S3_*`, `MAIL_*`, `APP_URL`, `API_URL`.
 - Seed script creates a demo organization with one property, 12 rooms + 4 villas, rate plans, guests, bookings over 60 days, expenses and employees, so every screen looks alive in development.
-- `pnpm dev:memory` runs the web app and the API on a temporary in-memory MongoDB, seeded at every start, and prints the demo login. Both listen on this machine only. Nothing is kept when it stops. `pnpm dev` uses `MONGODB_URI` from `.env`.
+- `pnpm dev:memory` runs the web app and the API on a temporary in-memory MongoDB, seeded at every start, and prints the demo login. Both listen on this machine only. Nothing is kept when it stops. `pnpm dev` uses `MONGODB_URI` from `.env`. If that database cannot be reached, the API stays up, answers 503, logs the reason and tries again until it connects. With Atlas, the usual reason is that this machine's IP address is not on the project's Network Access list.
 
 ---
 
