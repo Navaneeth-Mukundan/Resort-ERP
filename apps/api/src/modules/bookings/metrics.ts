@@ -1,10 +1,10 @@
 import type { Types } from 'mongoose';
-import { ACTIVE_BOOKING_STATUSES, addDays, eachDay, netRevenue } from '@resort/shared';
+import { ACTIVE_BOOKING_STATUSES, DEFAULT_TIMEZONE, addDays, eachDay, netFee, netRevenue } from '@resort/shared';
 import type { DateString, PriceBreakdown, TaxRule } from '@resort/shared';
-import { Folio } from '../billing/models';
+import { Folio, Invoice } from '../billing/models';
 import { Unit, UnitBlock } from '../properties/models';
 import { Booking, UnitNight } from './models';
-import { stayStateOf } from './service';
+import { stayStateOf, todayInZone } from './service';
 import type { BookingRow } from './service';
 
 export interface DayMetrics {
@@ -15,8 +15,10 @@ export interface DayMetrics {
   availableNights: number;
   /** The agreed price of the nights after discount, without taxes and fees. */
   roomRevenue: number;
-  /** Extras (on the arrival day) and folios without a booking, without tax. */
+  /** Extras (on the arrival day), folios without a booking, and cancellation and no-show fees (on the day they were charged), without tax. */
   otherRevenue: number;
+  /** Credit notes that lowered a bill, without tax, on their issue date. */
+  credits: number;
 }
 
 /** Units that cannot be sold, per day. The status "out of order" has no history, so it only counts from `today` on. */
@@ -33,15 +35,40 @@ async function closedUnits(propertyId: Types.ObjectId, days: DateString[], today
   return { active: active.size, closed };
 }
 
+type Dated = { at: Date; on?: string };
+/** The business day something counts for. Older rows only have the moment it happened. */
+const dayOf = (x: Dated): DateString => x.on ?? todayInZone(DEFAULT_TIMEZONE, new Date(x.at));
+
+type ClosedRow = { cancellation: Dated & { penalty: number }; writeOff?: (Dated & { amount: number }) | null; pricing: PriceBreakdown; taxRules?: TaxRule[] };
+
+/** Cancelled and no-show bookings whose fee was charged or written off in the period (the caller checks the exact day). */
+function closedBookings(propertyId: Types.ObjectId, from: DateString, to: DateString): Promise<ClosedRow[]> {
+  const during = (field: string) => [{ [`${field}.on`]: { $gte: from, $lte: to } }, { [`${field}.on`]: { $exists: false }, [`${field}.at`]: { $gte: new Date(`${addDays(from, -1)}T00:00:00Z`), $lt: new Date(`${addDays(to, 2)}T00:00:00Z`) } }];
+  return Booking.find({ propertyId, status: { $in: ['cancelled', 'no_show'] }, 'cancellation.penalty': { $gt: 0 }, $or: [...during('cancellation'), ...during('writeOff')] })
+    .select('cancellation writeOff pricing taxRules')
+    .lean<ClosedRow[]>()
+    .exec();
+}
+
+/** Credit notes of the period that lowered a bill. When the booking was cancelled later its whole price is gone, so the note no longer counts. */
+async function creditNotes(propertyId: Types.ObjectId, from: DateString, to: DateString): Promise<{ issueDate: string; net: number }[]> {
+  const notes = await Invoice.find({ propertyId, type: 'credit_note', scope: 'amounts', issueDate: { $gte: from, $lte: to } }).select('folioId issuedAt issueDate net').lean<{ folioId: Types.ObjectId; issuedAt: Date; issueDate: string; net: number }[]>();
+  if (notes.length === 0) return [];
+  const gone = await Booking.find({ _id: { $in: notes.map((n) => n.folioId) }, status: { $in: ['cancelled', 'no_show'] } }).select('cancellation.at').lean<{ _id: Types.ObjectId; cancellation: { at: Date } | null }[]>();
+  const cancelledAt = new Map(gone.map((b) => [String(b._id), +new Date(b.cancellation?.at ?? 0)]));
+  return notes.filter((n) => +n.issuedAt >= (cancelledAt.get(String(n.folioId)) ?? 0));
+}
+
 /**
  * What a property sold and earned on each day between two days, both included. Every figure on the dashboard, the property
  * cards, the overview and the night audit is a sum of these days, so they always agree. Revenue is what the bookings say
- * was agreed, not what was paid; cancelled and no-show bookings are no revenue.
+ * was agreed, not what was paid; of a cancelled or no-show booking only the fee counts. A credit note that cancels a wrong
+ * invoice is left out: the charges stay and are invoiced again.
  */
 // ponytail: reads every booking of the period on each call; store closed days as totals once a property has tens of thousands of bookings.
 export async function dailyMetrics(propertyId: Types.ObjectId, from: DateString, to: DateString, today: DateString, withRevenue = true): Promise<DayMetrics[]> {
   const days = eachDay(from, to);
-  const [sold, { active, closed }, bookings, folios] = await Promise.all([
+  const [sold, { active, closed }, bookings, folios, fees, notes] = await Promise.all([
     UnitNight.aggregate<{ _id: DateString; n: number }>([{ $match: { propertyId, date: { $gte: from, $lte: to } } }, { $group: { _id: '$date', n: { $sum: 1 } } }]),
     closedUnits(propertyId, days, today),
     withRevenue
@@ -50,8 +77,10 @@ export async function dailyMetrics(propertyId: Types.ObjectId, from: DateString,
           .lean<{ arrival: string; pricing: PriceBreakdown; taxRules?: TaxRule[] }[]>()
       : [],
     withRevenue ? Folio.find({ propertyId, date: { $gte: from, $lte: to } }).select('date pricing').lean<{ date: string; pricing: PriceBreakdown }[]>() : [],
+    withRevenue ? closedBookings(propertyId, from, to) : [],
+    withRevenue ? creditNotes(propertyId, from, to) : [],
   ]);
-  const out = new Map(days.map((date) => [date, { date, soldNights: 0, availableNights: active - closed.get(date)!.size, roomRevenue: 0, otherRevenue: 0 }]));
+  const out = new Map(days.map((date) => [date, { date, soldNights: 0, availableNights: active - closed.get(date)!.size, roomRevenue: 0, otherRevenue: 0, credits: 0 }]));
   for (const s of sold) out.get(s._id)!.soldNights = s.n;
   for (const b of bookings) {
     const net = netRevenue(b.pricing, b.taxRules);
@@ -63,6 +92,13 @@ export async function dailyMetrics(propertyId: Types.ObjectId, from: DateString,
     if (arrival) arrival.otherRevenue += net.extras;
   }
   for (const f of folios) out.get(f.date)!.otherRevenue += f.pricing.netTotal - f.pricing.inclusiveTaxTotal;
+  for (const { cancellation: c, writeOff: w, pricing, taxRules } of fees) {
+    const charged = out.get(dayOf(c));
+    if (charged) charged.otherRevenue += netFee(c.penalty, pricing, taxRules);
+    const dropped = w ? out.get(dayOf(w)) : undefined;
+    if (dropped) dropped.otherRevenue -= netFee(w!.amount, pricing, taxRules);
+  }
+  for (const n of notes) out.get(n.issueDate)!.credits += n.net;
   return [...out.values()];
 }
 
@@ -70,8 +106,8 @@ export type PeriodMetrics = Omit<DayMetrics, 'date'>;
 
 export const sumDays = (days: readonly PeriodMetrics[]): PeriodMetrics =>
   days.reduce(
-    (a, d) => ({ soldNights: a.soldNights + d.soldNights, availableNights: a.availableNights + d.availableNights, roomRevenue: a.roomRevenue + d.roomRevenue, otherRevenue: a.otherRevenue + d.otherRevenue }),
-    { soldNights: 0, availableNights: 0, roomRevenue: 0, otherRevenue: 0 },
+    (a, d) => ({ soldNights: a.soldNights + d.soldNights, availableNights: a.availableNights + d.availableNights, roomRevenue: a.roomRevenue + d.roomRevenue, otherRevenue: a.otherRevenue + d.otherRevenue, credits: a.credits + d.credits }),
+    { soldNights: 0, availableNights: 0, roomRevenue: 0, otherRevenue: 0, credits: 0 },
   );
 
 export interface TodayCounts {

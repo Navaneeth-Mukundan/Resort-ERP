@@ -153,7 +153,7 @@ export async function closeBooking(scope: Scope, property: PropertyInfo, booking
         balance: penalty - booking.paid,
         // Reductions belonged to the full price; the fee is owed as it is.
         credited: 0,
-        cancellation: { at: new Date(), reason, kind, penalty, waived: waive && preview.charge > 0, refundDue, settlement },
+        cancellation: { at: new Date(), on: today, reason, kind, penalty, waived: waive && preview.charge > 0, refundDue, settlement },
       },
     },
   );
@@ -674,12 +674,12 @@ export function bookingRoutes(app: FastifyInstance): void {
   // ---- Write-off -----------------------------------------------------------------------------------------------
 
   app.post<PB>(`${base}/bookings/:bookingId/write-off`, { config: { permission: 'payments.refund' } }, async (request) => {
-    const { scope } = await scopeOf(request.params.propertyId);
+    const { scope, property } = await scopeOf(request.params.propertyId);
     const booking = await loadBooking(scope, request.params.bookingId);
     const body = writeOffSchema.parse(request.body);
     if (booking.status !== 'cancelled' && booking.status !== 'no_show') throw conflict('Only the fee of a cancelled or no-show booking can be written off');
     if (booking.balance <= 0) throw conflict('Nothing is owed on this booking');
-    const res = await Booking.updateOne({ _id: booking._id, updatedAt: booking.updatedAt }, { $set: { balance: 0, writeOff: { amount: booking.balance, reason: body.reason, at: new Date(), by: await actorName() } } });
+    const res = await Booking.updateOne({ _id: booking._id, updatedAt: booking.updatedAt }, { $set: { balance: 0, writeOff: { amount: booking.balance, reason: body.reason, at: new Date(), on: property.day.date, by: await actorName() } } });
     if (res.matchedCount === 0) throw conflict(CHANGED_MEANWHILE);
     await writeAudit({
       action: 'booking.write_off',

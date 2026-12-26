@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import { DEFAULT_TIMEZONE, NO_STAY_FEE, SETUP_STEPS, kpisOf } from '@resort/shared';
+import { DEFAULT_TIMEZONE, NO_STAY_FEE, SETUP_STEPS, kpisOf, revenueOf } from '@resort/shared';
 import type { OverviewResult, PropertyRecord, PropertyStats } from '@resort/shared';
 import { requireOrgContext } from '../../tenancy/context';
 import { withDeleted } from '../../tenancy/plugin';
@@ -134,8 +134,8 @@ async function timezones(propertyIds: Types.ObjectId[]): Promise<Map<string, str
 
 /**
  * The business day's numbers per property, from the bookings. A property without bookings reports `hasBookings: false`, so the
- * web shows an empty state instead of presenting zeros as results. Revenue is the month so far (room nights, extras and other
- * folios before tax); money is `null` for callers without financial access.
+ * web shows an empty state instead of presenting zeros as results. Revenue is the month so far,
+ * without taxes and less credit notes; money is `null` for callers without financial access.
  */
 export async function propertyStats(propertyIds: Types.ObjectId[], canSeeMoney: boolean): Promise<PropertyStats[]> {
   requireOrgContext();
@@ -159,7 +159,7 @@ export async function propertyStats(propertyIds: Types.ObjectId[], canSeeMoney: 
         arrivalsToday: day.arrivals.total,
         departuresToday: day.departures.total,
         inHouse: day.inHouse.units,
-        revenueMonth: canSeeMoney ? revenue.roomRevenue + revenue.otherRevenue : null,
+        revenueMonth: canSeeMoney ? revenueOf(revenue) : null,
         outstanding,
         hasBookings: Boolean(any),
       };
@@ -183,7 +183,7 @@ export async function propertyOverview(rows: { _id: Types.ObjectId; name: string
     }),
   );
   const figures = (m: PeriodMetrics) => {
-    const revenue = m.roomRevenue + m.otherRevenue;
+    const revenue = revenueOf(m);
     return { revenue, expenses: 0, profit: revenue, ...kpisOf(m) };
   };
   const calendar = todayInZone(DEFAULT_TIMEZONE);

@@ -349,6 +349,22 @@ export function netRevenue(p: PriceBreakdown, taxRules: readonly TaxRule[] = [])
   return { nights, room, extras: p.extrasTotal - (p.inclusiveTaxTotal - roomTax) };
 }
 
+/** A cancellation or no-show fee without the taxes in it. A fee of the whole stay earns what the stay would have. */
+export function netFee(fee: Fils, p: PriceBreakdown, taxRules: readonly TaxRule[] = []): Fils {
+  if (fee === p.grandTotal) return p.netTotal - p.inclusiveTaxTotal;
+  let net = p.netTotal - p.inclusiveTaxTotal;
+  let gross = p.grandTotal;
+  if (taxRules.length > 0) {
+    // The fee is a number of nights, so only the taxes on nights are in it.
+    const nights = p.accommodationTotal - (p.discount?.amount ?? 0);
+    const unitNights = p.units.reduce((s, u) => s + u.nights.length, 0);
+    const taxes = computeTaxes(taxRules, { accommodation: nights, extras: 0 }, p.nights, p.units.length, unitNights);
+    net = nights - taxes.reduce((s, t) => s + (t.inclusive ? t.amount : 0), 0);
+    gross = nights + taxes.reduce((s, t) => s + (t.inclusive ? 0 : t.amount), 0);
+  }
+  return gross > 0 ? Math.round((fee * net) / gross) : fee;
+}
+
 /** Change in what the guest pays when a booking is re-priced: positive means the guest owes more. */
 export const priceDifference = (before: Pick<PriceBreakdown, 'grandTotal'>, after: Pick<PriceBreakdown, 'grandTotal'>): Fils =>
   after.grandTotal - before.grandTotal;

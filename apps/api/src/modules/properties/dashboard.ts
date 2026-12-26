@@ -1,4 +1,4 @@
-import { ACTIVE_BOOKING_STATUSES, UNIT_STATUSES, addDays, kpisOf } from '@resort/shared';
+import { ACTIVE_BOOKING_STATUSES, UNIT_STATUSES, addDays, kpisOf, revenueOf } from '@resort/shared';
 import type { BookingSource, DashboardData, UnitStatus } from '@resort/shared';
 import { frontDeskOf } from '../bookings/front-desk-routes';
 import { dailyMetrics, outstandingTotal, overbookedDays, sumDays, todayCounts } from '../bookings/metrics';
@@ -37,7 +37,6 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
   for (const u of units) status[blocks.has(String(u._id)) ? 'out_of_order' : u.status ?? 'vacant_clean'] += 1;
 
   const between = (a: string, b: string) => sumDays(days.filter((d) => d.date >= a && d.date <= b));
-  const revenue = (m: { roomRevenue: number; otherRevenue: number }) => m.roomRevenue + m.otherRevenue;
   const now = days.at(-1)!;
   const month = between(monthStart(today), today);
   const lastStart = monthStart(today, 1);
@@ -53,16 +52,16 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
     units: status,
     money: see.financial
       ? {
-          revenueToday: revenue(now),
-          revenueMonth: revenue(month),
+          revenueToday: revenueOf(now),
+          revenueMonth: revenueOf(month),
           // A shorter last month is compared as a whole.
-          revenueLastMonth: revenue(between(lastStart, lastSameDay < lastEnd ? lastSameDay : lastEnd)),
+          revenueLastMonth: revenueOf(between(lastStart, lastSameDay < lastEnd ? lastSameDay : lastEnd)),
           roomRevenueMonth: month.roomRevenue,
           adr,
           revpar,
           byMonth: Array.from({ length: MONTHS }, (_, i) => {
             const start = monthStart(today, MONTHS - 1 - i);
-            return { month: start.slice(0, 7), revenue: revenue(sumDays(days.filter((d) => d.date.startsWith(start.slice(0, 7))))) };
+            return { month: start.slice(0, 7), revenue: revenueOf(sumDays(days.filter((d) => d.date.startsWith(start.slice(0, 7))))) };
           }),
         }
       : null,

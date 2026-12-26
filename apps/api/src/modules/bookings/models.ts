@@ -113,7 +113,8 @@ export interface BookingDoc {
   terms: CancellationTerms;
   /** The tax rules the price was worked out with. Absent on older bookings. */
   taxRules?: TaxRule[];
-  writeOff?: { amount: number; reason: string; at: Date; by: string } | null;
+  /** `on`: the business day it counts for. Absent on older rows, as in `cancellation`. */
+  writeOff?: { amount: number; reason: string; at: Date; on?: string; by: string } | null;
   openBalance?: { amount: number; reason: string; at: Date; by: string } | null;
   /** Taken off by credit notes. Absent on older bookings. */
   credited?: number;
@@ -123,6 +124,7 @@ export interface BookingDoc {
   billTo?: BillToDoc | null;
   cancellation: {
     at: Date;
+    on?: string;
     reason: string;
     kind: 'cancelled' | 'no_show';
     penalty: number;

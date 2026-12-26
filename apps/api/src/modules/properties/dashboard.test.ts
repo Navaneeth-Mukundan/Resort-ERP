@@ -78,7 +78,10 @@ const active = () => bookings.filter((b) => (ACTIVE_BOOKING_STATUSES as readonly
 /** Seed rates and discounts are round, so each night after discount is a whole number of fils. */
 const roomOn = (d: string) =>
   active().reduce((s, b) => s + b.pricing.units.flatMap((u) => u.nights).filter((n) => n.date === d).reduce((x, n) => x + (n.total * (10_000 - (b.discount?.value ?? 0))) / 10_000, 0), 0);
-const otherOn = (d: string) => active().filter((b) => b.arrival === d).reduce((s, b) => s + b.pricing.extrasTotal, 0) + folios.filter((f) => f.date === d).reduce((s, f) => s + f.pricing.extrasTotal, 0);
+const dubai = (at: Date) => new Date(at).toLocaleString('sv-SE', { timeZone: 'Asia/Dubai' }).slice(0, 10);
+/** Cancellation and no-show fees on the day they were charged. The seed's only tax is 5% VAT on top. */
+const feesOn = (d: string) => bookings.filter((b) => b.cancellation && dubai(b.cancellation.at) === d).reduce((s, b) => s + Math.round(b.cancellation!.penalty / 1.05), 0);
+const otherOn = (d: string) => feesOn(d) + active().filter((b) => b.arrival === d).reduce((s, b) => s + b.pricing.extrasTotal, 0) + folios.filter((f) => f.date === d).reduce((s, f) => s + f.pricing.extrasTotal, 0);
 const soldOn = (d: string) => active().filter((b) => b.arrival <= d && b.departure > d).length;
 const availableOn = (d: string) => 12 - (d >= addDays(today, -7) && d <= addDays(today, 7) ? 1 : 0);
 const total = (from: string, to: string, f: (d: string) => number) => eachDay(from, to).reduce((s, d) => s + f(d), 0);
@@ -89,6 +92,7 @@ describe('dashboard numbers for the demo seed', () => {
     expect(folios).toHaveLength(2);
     expect(bookings.some((b) => b.discount)).toBe(true);
     expect(bookings.some((b) => b.status === 'cancelled')).toBe(true);
+    expect(total(addDays(today, -60), today, feesOn)).toBeGreaterThan(0);
     expect(active().some((b) => b.units.some((u) => String(u.unitId) === blockedUnit))).toBe(true);
   });
 

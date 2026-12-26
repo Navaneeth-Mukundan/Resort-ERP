@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { CircleCheck, MoonStar } from 'lucide-react';
-import { addDays, formatAed, kpisOf } from '@resort/shared';
+import { addDays, formatAed, kpisOf, revenueOf } from '@resort/shared';
 import type { NightAuditPreview, NightAuditRecord } from '@resort/shared';
 import { useStamp } from '@/components/bookings/use-stamp';
 import { ConfirmDialog } from '@/components/kit/confirm-dialog';
@@ -115,7 +115,7 @@ function OpenDay({ audit: a, propertyId, slug }: { audit: NightAuditPreview; pro
         <StatCard label={t('stats.inHouse')} value={format.number(totals.inHouseGuests)} subStats={[{ label: t('stats.inHouseUnits'), value: totals.inHouseUnits }, { label: t('stats.toPost'), value: totals.postedNights }]} />
         {m ? (
           <>
-            <StatCard label={t('stats.revenue')} value={aed(m.roomRevenue + m.otherRevenue)} subStats={[{ label: t('stats.room'), value: short(m.roomRevenue) }, { label: t('stats.other'), value: short(m.otherRevenue) }]} />
+            <StatCard label={t('stats.revenue')} value={aed(revenueOf(m))} subStats={[{ label: t('stats.room'), value: short(m.roomRevenue) }, { label: m.credits > 0 ? t('stats.otherLessCredits') : t('stats.other'), value: short(m.otherRevenue - m.credits) }]} />
             <StatCard label={t('stats.payments')} value={aed(m.received)} subStats={[{ label: t('stats.refunded'), value: short(m.refunded) }, { label: t('stats.outstanding'), value: short(m.outstanding) }]} />
           </>
         ) : null}
@@ -256,7 +256,7 @@ function ClosedDays({ propertyId }: { propertyId: string }) {
     n('unbalanced', 'unbalanced'),
     ...(rows[0]!.totals.money
       ? ([
-          { id: 'revenue', header: t('revenue'), enableSorting: false, meta: { numeric: true }, cell: ({ row: { original: r } }) => <MoneyText fils={(r.totals.money?.roomRevenue ?? 0) + (r.totals.money?.otherRevenue ?? 0)} className="text-ink" /> },
+          { id: 'revenue', header: t('revenue'), enableSorting: false, meta: { numeric: true }, cell: ({ row: { original: r } }) => <MoneyText fils={r.totals.money ? revenueOf(r.totals.money) : 0} className="text-ink" /> },
           { id: 'received', header: t('received'), enableSorting: false, meta: { numeric: true }, cell: ({ row: { original: r } }) => <MoneyText fils={(r.totals.money?.received ?? 0) - (r.totals.money?.refunded ?? 0)} className="text-ink" /> },
         ] satisfies DataTableColumn<NightAuditRecord>[])
       : []),

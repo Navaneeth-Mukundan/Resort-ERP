@@ -8,6 +8,7 @@ import {
   extraAmount,
   extraGuests,
   firstNightsCharge,
+  netFee,
   priceBooking,
   priceDifference,
   priceUnit,
@@ -376,5 +377,23 @@ describe('cancellation charge from the priced nights', () => {
   it('still charges the whole stay for a non-refundable plan', () => {
     const terms = { policy: 'non_refundable' as const, freeUntilDays: 0, penaltyNights: 1 };
     expect(cancellationCharge(terms, { arrival: '2026-03-06', nights: 3, grandTotal: nights.grandTotal, pricing: nights, taxRules: [vat] }, '2026-02-01').charge).toBe(nights.grandTotal);
+  });
+});
+
+describe('netFee', () => {
+  const rules = [tax({ id: 'city', name: 'City fee', value: 1000, compound: false, order: 1, appliesTo: ['accommodation'] }), vat];
+  const price = priceBooking({ arrival: '2026-03-02', departure: '2026-03-04', units: [unit()], extras: [{ name: 'Transfer', quantity: 1, unitPrice: 50_000, mode: 'per_stay' }], taxes: rules });
+  it('takes every tax on nights out of a fee of some nights, and the taxes of the stay out of a full one', () => {
+    // One night: 1,000 + 10% city fee + 5% VAT on 1,100.
+    expect(firstNightsCharge(price, rules, 1)).toBe(115_500);
+    expect(netFee(115_500, price, rules)).toBe(100_000);
+    expect(netFee(price.grandTotal, price, rules)).toBe(250_000);
+    expect(netFee(0, price, rules)).toBe(0);
+  });
+  it('takes inclusive tax out too, and works without stored rules', () => {
+    const inclusive = [tax({ inclusive: true })];
+    const p = priceBooking({ arrival: '2026-03-02', departure: '2026-03-04', units: [unit()], extras: [], taxes: inclusive });
+    expect(netFee(105_000, p, inclusive)).toBe(100_000);
+    expect(netFee(105_000, p)).toBe(100_000);
   });
 });

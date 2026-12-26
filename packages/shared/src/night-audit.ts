@@ -29,6 +29,18 @@ export interface Kpis {
   revpar: Fils;
 }
 
+export interface Revenue {
+  /** Nights after discount, without taxes and fees. The only part that counts for ADR and RevPAR. */
+  roomRevenue: Fils;
+  /** Extras, folios without a booking, and cancellation and no-show fees, without tax. */
+  otherRevenue: Fils;
+  /** Credit notes that lowered a bill, without tax, on the day they were issued. */
+  credits: Fils;
+}
+
+/** Total revenue without taxes. */
+export const revenueOf = ({ roomRevenue, otherRevenue, credits }: Revenue): Fils => roomRevenue + otherRevenue - credits;
+
 export const kpisOf = ({ soldNights, availableNights, roomRevenue }: KpiInput): Kpis => ({
   occupancyRate: availableNights > 0 ? soldNights / availableNights : 0,
   adr: soldNights > 0 ? Math.round(roomRevenue / soldNights) : 0,
@@ -93,15 +105,13 @@ export interface DayTotals {
   notArrived: number;
   unbalanced: number;
   postedNights: number;
-  money: {
-    roomRevenue: Fils;
-    otherRevenue: Fils;
+  money: (Revenue & {
     posted: Fils;
     /** Payments since the close before. */
     received: Fils;
     refunded: Fils;
     outstanding: Fils;
-  } | null;
+  }) | null;
 }
 
 export interface NightAuditRecord {

@@ -102,7 +102,7 @@ describe('closing the business day', () => {
       notArrived: 1,
       unbalanced: 2, // the guest who left and the no-show fee
       postedNights: 1,
-      money: { roomRevenue: 90_000 + 100_000 + 100_000, otherRevenue: 20_000, posted: 90_000, received: 50_000, refunded: 0, outstanding: staying.total - 50_000 + left.total + 105_000 },
+      money: { roomRevenue: 90_000 + 100_000 + 100_000, otherRevenue: 20_000 + 100_000, credits: 0, posted: 90_000, received: 50_000, refunded: 0, outstanding: staying.total - 50_000 + left.total + 105_000 },
     });
     expect(data<BookingRecord>(await call('GET', `${p.base}/bookings/${noShow.id}`, owner))).toMatchObject({ status: 'no_show', balance: 105_000 });
     expect(await runAsSystem(() => UnitNight.countDocuments({ bookingId: new Types.ObjectId(noShow.id) }))).toBe(0);

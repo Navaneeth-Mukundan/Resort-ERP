@@ -85,6 +85,7 @@ async function dayState(scope: Scope, property: PropertyInfo, at: Date) {
     money: {
       roomRevenue: metrics!.roomRevenue,
       otherRevenue: metrics!.otherRevenue,
+      credits: metrics!.credits,
       posted: charges.reduce((s, c) => s + c.amount, 0),
       received: paid.reduce((s, p) => s + p.in, 0),
       refunded: paid.reduce((s, p) => s + p.out, 0),
@@ -94,7 +95,7 @@ async function dayState(scope: Scope, property: PropertyInfo, at: Date) {
   return { before, charges, arrivals, overstays: desk.departures.filter((r) => r.overdue), unbalanced: open, totals };
 }
 
-const visible = (t: FullTotals, canSeeMoney: boolean): DayTotals => ({ ...t, money: canSeeMoney ? t.money : null });
+const visible = (t: FullTotals, canSeeMoney: boolean): DayTotals => ({ ...t, money: canSeeMoney ? { ...t.money, credits: t.money.credits ?? 0 } : null });
 
 const toRecord = (r: AuditRow, canSeeMoney: boolean): NightAuditRecord => ({ id: String(r._id), date: r.date, closedAt: r.closedAt!.toISOString(), closedBy: r.closedBy, totals: visible(r.totals!, canSeeMoney) });
 
