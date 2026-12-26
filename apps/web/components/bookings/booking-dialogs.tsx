@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Plus, Trash2 } from 'lucide-react';
-import { PAYMENT_METHODS, addDays, daysBetween, formatAed } from '@resort/shared';
-import type { BookingRecord, CancellationTerms, PaymentMethod } from '@resort/shared';
+import { addDays, daysBetween, formatAed } from '@resort/shared';
+import type { BookingRecord, CancellationTerms } from '@resort/shared';
 import { DatePicker } from '@/components/kit/date-picker';
 import { MoneyText } from '@/components/kit/money-text';
 import { toast } from '@/components/kit/toast';
@@ -13,14 +13,13 @@ import { Field } from '@/components/properties/wizard/field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
-import { Input, Select, Textarea } from '@/components/ui/input';
+import { Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { bookingsApi, useAvailability, useBookingMutation, useCancellationPreview, usePreviewChange } from '@/lib/api/hooks/bookings';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { formatDay, todayString } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
-import { parseAed } from './aed';
 
 interface DialogProps {
   booking: BookingRecord;
@@ -403,69 +402,6 @@ export function DuplicateDialog({ booking, propertyId, slug, open, onOpenChange 
             }
           >
             {t('confirm')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-
-export function PaymentDialog({ booking, propertyId, open, onOpenChange }: DialogProps) {
-  const t = useTranslations('bookings.payment');
-  const message = useApiErrorMessage();
-  const closed = booking.status === 'cancelled' || booking.status === 'no_show';
-  const [kind, setKind] = useState<'deposit' | 'payment'>(booking.paid === 0 && !closed ? 'deposit' : 'payment');
-  const [amount, setAmount] = useState(booking.balance > 0 ? (booking.balance / 100).toFixed(2) : '');
-  const [method, setMethod] = useState<PaymentMethod>('card');
-  const [reference, setReference] = useState('');
-  const fils = useMemo(() => parseAed(amount), [amount]);
-  const run = useBookingMutation(() => bookingsApi.pay(propertyId, booking.id, { kind, amount: fils ?? 0, method, reference }));
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogTitle>{t('title')}</DialogTitle>
-        <DialogDescription>{closed ? t('textFee', { balance: formatAed(booking.balance) }) : t('text', { balance: formatAed(booking.balance) })}</DialogDescription>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {closed ? null : (
-            <Field label={t('kind')}>
-              {(p) => (
-                <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as 'deposit' | 'payment')}>
-                  <option value="deposit">{t('kinds.deposit')}</option>
-                  <option value="payment">{t('kinds.payment')}</option>
-                </Select>
-              )}
-            </Field>
-          )}
-          <Field label={t('amount')} invalid={!fils}>{(p) => <Input {...p} dir="ltr" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
-          <Field label={t('method')}>
-            {(p) => (
-              <Select {...p} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-                {PAYMENT_METHODS.map((m) => (
-                  <option key={m} value={m}>{t(`methods.${m}`)}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label={t('reference')}>{(p) => <Input {...p} value={reference} onChange={(e) => setReference(e.target.value)} />}</Field>
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('close')}</Button>
-          <Button
-            disabled={!fils || run.isPending}
-            loading={run.isPending}
-            onClick={() =>
-              run.mutate(undefined, {
-                onSuccess: () => {
-                  toast({ title: t('done', { amount: formatAed(fils ?? 0) }), tone: 'success' });
-                  onOpenChange(false);
-                },
-                onError: (e) => toast({ title: message(e), tone: 'danger' }),
-              })
-            }
-          >
-            {t('save')}
           </Button>
         </DialogFooter>
       </DialogContent>

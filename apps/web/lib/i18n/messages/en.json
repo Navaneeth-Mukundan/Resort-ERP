@@ -1401,7 +1401,8 @@
           "cash": "Cash",
           "card": "Card",
           "bank_transfer": "Bank transfer",
-          "online": "Online"
+          "online": "Online",
+          "city_ledger": "City ledger (company account)"
         },
         "reference": "Reference"
       },
@@ -1510,28 +1511,6 @@
       "confirm": "Create booking",
       "done": "Booking {number} created"
     },
-    "payment": {
-      "title": "Record a payment",
-      "text": "The balance is {balance}.",
-      "kind": "Type",
-      "kinds": {
-        "deposit": "Deposit",
-        "payment": "Payment"
-      },
-      "amount": "Amount (AED)",
-      "method": "Method",
-      "methods": {
-        "cash": "Cash",
-        "card": "Card",
-        "bank_transfer": "Bank transfer",
-        "online": "Online"
-      },
-      "reference": "Reference",
-      "close": "Close",
-      "save": "Record payment",
-      "done": "{amount} recorded",
-      "textFee": "The cancellation fee still to collect is {balance}."
-    },
     "detail": {
       "eyebrow": "Booking",
       "subtitle": "{guest}, {arrival} to {departure}, {nights, plural, one {# night} other {# nights}}",
@@ -1589,7 +1568,8 @@
         "cash": "Cash",
         "card": "Card",
         "bank_transfer": "Bank transfer",
-        "online": "Online"
+        "online": "Online",
+        "city_ledger": "City ledger"
       },
       "noPayments": "No payments yet.",
       "policy": "Cancellation policy",
@@ -1620,7 +1600,14 @@
           "write_off": "Fee written off",
           "check_in": "Checked in",
           "move_room": "Moved to another unit",
-          "check_out": "Checked out"
+          "check_out": "Checked out",
+          "undo_check_in": "Check-in undone",
+          "undo_check_out": "Check-out undone",
+          "refund": "Refund paid out",
+          "invoice": "Tax invoice issued",
+          "invoice_email": "Invoice emailed",
+          "credit_note": "Credit note issued",
+          "folio_update": "Billing details changed"
         },
         "fields": {
           "confirmationNo": "Number",
@@ -1654,7 +1641,12 @@
           "key": "Key",
           "other guests": "Other guests",
           "left early": "Left early",
-          "left unpaid": "Left unpaid"
+          "left unpaid": "Left unpaid",
+          "refund": "Refund",
+          "invoice": "Invoice",
+          "credit note": "Credit note",
+          "credited": "Credited",
+          "bill to": "Bill to"
         }
       },
       "writeOff": "Write off the fee",
@@ -1666,7 +1658,13 @@
         "title": "{amount} is still owed after check-out",
         "settled": "The balance left at check-out has been paid",
         "text": "{by} allowed check-out with {amount} open on {at}: {reason}"
-      }
+      },
+      "refund": "Refund",
+      "invoiced": "Tax invoice {number} has been issued.",
+      "invoicedLocked": "Tax invoice {number} has been issued, so dates, extras and discount are locked. Cancel it with a credit note to change them.",
+      "openInvoice": "Open invoice",
+      "openFolio": "Open folio",
+      "credited": "Credit notes"
     },
     "writeOff": {
       "title": "Write off the fee",
@@ -1679,7 +1677,7 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "Property settings. Taxes and front desk rules are here; the rest arrives with later steps.",
+    "description": "Property settings. Taxes, invoices and front desk rules are here; the rest arrives with later steps.",
     "taxes": {
       "title": "Taxes and fees",
       "cardText": "VAT, service charge, municipality and tourism fees, in the order they are applied.",
@@ -1774,6 +1772,55 @@
       "saved": "Front desk settings saved",
       "readOnly": "You can see these settings but not change them.",
       "loadError": "The settings could not be loaded."
+    },
+    "invoices": {
+      "title": "Invoices",
+      "cardText": "Legal details, logo, numbering and what the invoice shows.",
+      "description": "What is printed on tax invoices and credit notes. Documents already issued never change.",
+      "loadError": "The invoice settings could not be loaded.",
+      "supplier": "Legal details",
+      "supplierText": "A UAE tax invoice needs the legal name, the TRN and an address. No invoice can be issued without them.",
+      "legalName": "Legal name",
+      "trn": "Tax registration number (TRN)",
+      "trnHint": "15 digits.",
+      "address": "Street address",
+      "city": "City",
+      "logo": "Logo",
+      "logoText": "Shown at the top of invoices and credit notes.",
+      "upload": "Drop a logo here or choose a file",
+      "uploadHint": "PNG or JPG. A wide logo on a white or clear background works best.",
+      "removeLogo": "Remove",
+      "logoSaved": "Logo saved",
+      "logoRemoved": "Logo removed",
+      "logoPosition": "Logo position",
+      "positions": {
+        "start": "Above the legal name",
+        "end": "Above the document title"
+      },
+      "numbers": "Numbers and issuing",
+      "prefix": "Number prefix",
+      "prefixHint": "The next numbers look like {example}. Change it before the first invoice if you can.",
+      "terms": "Payment terms (days)",
+      "termsHint": "Sets the due date when something is still owed.",
+      "autoIssue": {
+        "title": "Issue at check-out",
+        "text": "The invoice is issued when the last guest of a booking checks out. It can always be issued from the folio."
+      },
+      "content": "What the invoice shows",
+      "showStay": {
+        "title": "Dates and units",
+        "text": "Arrival, departure and the units of the stay."
+      },
+      "showPayments": {
+        "title": "Paid and still due",
+        "text": "What was paid when the invoice was issued."
+      },
+      "bank": "Bank details",
+      "bankHint": "For guests and companies who pay by transfer.",
+      "footer": "Footer note",
+      "save": "Save",
+      "saved": "Invoice settings saved",
+      "readOnly": "Only owners and managers can change these settings."
     }
   },
   "reservations": {
@@ -1861,7 +1908,9 @@
       "checkIn": "Check in",
       "move": "Move room",
       "checkOut": "Check out",
-      "card": "Registration card"
+      "card": "Registration card",
+      "undoCheckIn": "Undo check-in",
+      "undoCheckOut": "Undo check-out"
     },
     "states": {
       "expected": "Not arrived yet",
@@ -1893,7 +1942,8 @@
       "use": "{name}: {amount}",
       "newTotal": "New total {total}, balance {balance}",
       "add": "Add charge",
-      "added": "{name} added to the bill"
+      "added": "{name} added to the bill",
+      "invoiced": "Tax invoice {number} has been issued. Cancel it with a credit note before adding charges."
     },
     "checkIn": {
       "title": "Check in to {unit}",
@@ -1955,7 +2005,9 @@
       "confirm": "Check out",
       "confirmOpen": "Check out with balance open",
       "done": "{guest} has left {unit}",
-      "shortened": "The stay now ends today"
+      "shortened": "The stay now ends today",
+      "invoiced": "Tax invoice {number} was issued.",
+      "notInvoiced": "No tax invoice was issued. Check the legal name, TRN and address in Settings, Invoices, then issue it from the folio."
     },
     "card": {
       "title": "Registration card",
@@ -1985,6 +2037,347 @@
       "declaration": "I confirm that the details above are correct and that I am responsible for the charges of this stay.",
       "signature": "Guest signature",
       "date": "Date"
+    },
+    "undo": {
+      "checkIn": {
+        "title": "Undo the check-in of {unit}",
+        "text": "{guest} goes back to today's arrivals. Payments and charges stay as they are.",
+        "confirm": "Undo check-in",
+        "done": "The check-in was undone"
+      },
+      "checkOut": {
+        "title": "Undo the check-out of {unit}",
+        "text": "{guest} is in house again until the booked departure, if the unit is still free.",
+        "confirm": "Undo check-out",
+        "done": "The check-out was undone"
+      },
+      "invoiced": "Tax invoice {number} has been issued. Cancel it with a credit note first, then come back here.",
+      "reason": "Reason",
+      "reasonHint": "This is logged with your name.",
+      "close": "Close",
+      "openInvoice": "Open invoice"
+    }
+  },
+  "billing": {
+    "title": "Billing",
+    "description": "Folios, tax invoices, payments and the day's cash.",
+    "tabsLabel": "Billing sections",
+    "newFolio": "New folio",
+    "loadError": "This could not be loaded.",
+    "retry": "Try again",
+    "noAccess": "You do not have access to billing.",
+    "tabs": {
+      "folios": "Folios",
+      "invoices": "Invoices",
+      "payments": "Payments",
+      "outstanding": "Outstanding",
+      "cash": "Cash report"
+    },
+    "views": {
+      "current": "Open now",
+      "refund_due": "Refund due",
+      "upcoming": "Upcoming stays",
+      "closed": "Closed",
+      "all": "All folios"
+    },
+    "search": {
+      "folios": "Search by number or name",
+      "invoices": "Number, customer or TRN",
+      "payments": "Folio, name or reference"
+    },
+    "empty": {
+      "folios": "No folios here",
+      "invoices": "No invoices yet",
+      "payments": "No payments found"
+    },
+    "columns": {
+      "folio": "Folio",
+      "name": "Name",
+      "kind": "Status",
+      "dates": "Dates",
+      "total": "Total",
+      "paid": "Paid",
+      "balance": "Balance",
+      "number": "Number",
+      "type": "Type",
+      "customer": "Customer",
+      "issued": "Issued",
+      "state": "State",
+      "when": "When",
+      "method": "Method",
+      "by": "Taken by",
+      "amount": "Amount"
+    },
+    "filters": {
+      "view": "Show",
+      "type": "Type",
+      "anyType": "Any type",
+      "method": "Method",
+      "anyMethod": "Any method",
+      "from": "From",
+      "to": "To"
+    },
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "bank_transfer": "Bank transfer",
+      "online": "Online",
+      "city_ledger": "City ledger"
+    },
+    "paymentKinds": {
+      "deposit": "Deposit",
+      "payment": "Payment",
+      "refund": "Refund"
+    },
+    "range": "{from} to {to}",
+    "inCredit": "{amount} in credit",
+    "settled": "Settled",
+    "corrects": "Corrects {number}",
+    "fullyCredited": "Cancelled by credit note",
+    "partlyCredited": "{amount} credited",
+    "issued": "Issued",
+    "notRecorded": "Not recorded",
+    "missing": {
+      "legalName": "legal name",
+      "trn": "TRN",
+      "address": "address"
+    },
+    "folio": {
+      "kinds": {
+        "booking": "Booking",
+        "restaurant": "Restaurant",
+        "walk_in": "Walk-in"
+      },
+      "subtitle": "{name}, {from} to {to}",
+      "subtitleDay": "{name}, {date}",
+      "loadError": "This folio could not be loaded.",
+      "back": "Back to billing",
+      "pay": "Record payment",
+      "refund": "Refund",
+      "issue": "Issue tax invoice",
+      "missing": "No tax invoice can be issued yet. Missing: {fields}.",
+      "openSettings": "Open invoice settings",
+      "statement": "Statement",
+      "editLines": "Edit items",
+      "empty": "Nothing on this folio yet.",
+      "columns": {
+        "description": "Description",
+        "charge": "Charge",
+        "credit": "Paid or credited",
+        "balance": "Balance"
+      },
+      "balance": "Balance due",
+      "creditDue": "The guest is in credit",
+      "total": "Charges",
+      "credited": "Credit notes",
+      "paid": "Paid",
+      "openBooking": "Open booking",
+      "billTo": "Bill to",
+      "edit": "Edit",
+      "trn": "TRN {trn}",
+      "documents": "Invoices and credit notes",
+      "noDocuments": "None issued yet.",
+      "cancelled": "Cancelled"
+    },
+    "entries": {
+      "room": "{unit}",
+      "nights": "{from} to {to}, {count, plural, one {# night} other {# nights}} at {price}",
+      "extraGuests": "Extra guests in {unit}",
+      "quantity": "{count} at {price}",
+      "included": "{amount}, already in the prices",
+      "discount": "Discount",
+      "cancellation_fee": "Cancellation fee",
+      "credit_note": "Credit note {number}",
+      "write_off": "Written off",
+      "deposit": "Deposit by {method}",
+      "payment": "Payment by {method}",
+      "refund": "Refund by {method}",
+      "atBy": "{at}, by {by}"
+    },
+    "payment": {
+      "title": "Record a payment",
+      "text": "The balance is {balance}.",
+      "textCredit": "The guest has {credit} in credit.",
+      "kind": "Type",
+      "kinds": {
+        "deposit": "Deposit",
+        "payment": "Payment"
+      },
+      "amount": "Amount (AED)",
+      "method": "Method",
+      "reference": "Reference",
+      "company": "Company",
+      "hints": {
+        "cash": "Optional.",
+        "card": "The number on the card slip.",
+        "bank_transfer": "The transfer number, if you have it.",
+        "online": "Recorded by hand until payment links arrive.",
+        "city_ledger": "The company that will pay. Company accounts arrive later."
+      },
+      "split": "Split over another method",
+      "removePart": "Remove part {number}",
+      "after": "{total} now, {balance} left after this",
+      "over": "That is more than the {max} owed.",
+      "close": "Close",
+      "save": "Record payment",
+      "done": "{amount} recorded"
+    },
+    "refund": {
+      "title": "Refund the guest",
+      "text": "The guest has {credit} in credit.",
+      "textNone": "The guest has nothing in credit. {paid} has been paid so far.",
+      "amount": "Amount (AED)",
+      "method": "Paid back by",
+      "reference": "Reference",
+      "referenceNeeded": "The number on the refund slip, or the company.",
+      "reason": "Reason",
+      "reasonHint": "This is logged with your name.",
+      "overPaid": "Only {paid} has been paid.",
+      "owes": "I know the guest will then owe {amount}, for example because a payment was recorded by mistake.",
+      "close": "Close",
+      "confirm": "Pay out refund",
+      "done": "{amount} refunded"
+    },
+    "lines": {
+      "title": "New folio",
+      "editTitle": "Edit items",
+      "text": "A bill without a booking, for the restaurant or a walk-in guest. Taxes are added to the prices as set in Settings.",
+      "kind": "Type",
+      "kinds": {
+        "restaurant": "Restaurant",
+        "walk_in": "Walk-in"
+      },
+      "name": "Name",
+      "nameHint": "The table or the customer.",
+      "item": "Item",
+      "quantity": "Quantity",
+      "price": "Price (AED)",
+      "remove": "Remove item {number}",
+      "add": "Add item",
+      "subtotal": "{amount} before tax",
+      "close": "Close",
+      "open": "Open folio",
+      "save": "Save",
+      "opened": "Folio {number} opened",
+      "saved": "Items saved"
+    },
+    "billTo": {
+      "title": "Bill to",
+      "text": "Who the tax invoice is made out to. A business needs its TRN on it.",
+      "issueTitle": "Issue the tax invoice",
+      "issueText": "The invoice is for {total}. After this it cannot be edited: corrections are made with a credit note.",
+      "name": "Customer name",
+      "trn": "Customer TRN",
+      "trnHint": "15 digits, for business customers.",
+      "address": "Address",
+      "close": "Close",
+      "save": "Save",
+      "saved": "Billing details saved",
+      "issue": "Issue invoice",
+      "issued": "Invoice {number} issued"
+    },
+    "creditNote": {
+      "title": "Credit invoice {number}",
+      "text": "An issued invoice is never edited. A credit note corrects it and gets its own number.",
+      "scopeLabel": "What is wrong?",
+      "scopes": {
+        "amounts": {
+          "title": "The guest pays less",
+          "text": "Take an amount off one or more lines. The balance goes down too."
+        },
+        "whole": {
+          "title": "The invoice is wrong",
+          "text": "Cancel all of it. The charges stay on the folio and you can issue a new invoice."
+        }
+      },
+      "left": "{amount} including VAT",
+      "all": "All of it",
+      "amountFor": "Amount to credit for {line}",
+      "reason": "Reason",
+      "reasonHint": "Printed on the credit note.",
+      "tooMuch": "That is more than is left on the invoice.",
+      "total": "{amount} will be credited, VAT included.",
+      "close": "Close",
+      "confirm": "Issue credit note",
+      "done": "Credit note {number} issued"
+    },
+    "email": {
+      "title": "Email {number}",
+      "text": "The PDF is attached.",
+      "to": "Email address",
+      "close": "Close",
+      "send": "Send",
+      "done": "Sent to {to}"
+    },
+    "invoice": {
+      "types": {
+        "invoice": "Tax Invoice",
+        "credit_note": "Tax Credit Note"
+      },
+      "subtitle": "{customer}, issued {date}",
+      "loadError": "This document could not be loaded.",
+      "back": "Back to invoices",
+      "cancelled": "Cancelled by credit note",
+      "pdf": "Open PDF",
+      "email": "Email",
+      "credit": "Credit note",
+      "trn": "TRN {trn}",
+      "number": "Number",
+      "issueDate": "Issue date",
+      "dueDate": "Due date",
+      "corrects": "Corrects invoice",
+      "folio": "Folio",
+      "billTo": "Bill to",
+      "stay": "Stay",
+      "stayValue": "{from} to {to}, {units}",
+      "reason": "Reason",
+      "columns": {
+        "description": "Description",
+        "quantity": "Qty",
+        "unitPrice": "Unit price",
+        "discount": "Discount",
+        "net": "Net",
+        "vatRate": "VAT %",
+        "vat": "VAT",
+        "total": "Total"
+      },
+      "lineCredited": "{amount} credited",
+      "subtotal": "Total excluding VAT",
+      "vatAt": "VAT at {rate}",
+      "grandTotal": "Total including VAT",
+      "creditTotal": "Total credited including VAT",
+      "paid": "Paid by issue date",
+      "due": "Balance due",
+      "bank": "Bank details",
+      "issuedBy": "Issued {at} by {by}.",
+      "issued": "Issued {at}.",
+      "locked": "This document is final. A mistake is corrected with a credit note.",
+      "creditNotes": "Credit notes",
+      "emails": "Emails",
+      "noEmails": "Not emailed yet.",
+      "emailed": "{to}, {at}"
+    },
+    "outstanding": {
+      "total": "Owed to the property",
+      "folios": "Open folios",
+      "left": "From guests who have left",
+      "none": "Nobody owes anything",
+      "overdue": "{days, plural, one {# day} other {# days}} overdue"
+    },
+    "cash": {
+      "title": "Cash report, {date}",
+      "date": "Day",
+      "print": "Print",
+      "cashIn": "Cash in",
+      "cashOut": "Cash out",
+      "drawer": "Net cash",
+      "text": "What each person took in. Refunds paid out are below it, with a minus.",
+      "ownOnly": "Your own payments and refunds of the day.",
+      "none": "No payments on this day",
+      "person": "Person",
+      "net": "Net",
+      "all": "Everyone",
+      "cityLedger": "City ledger amounts were moved to a company account. No money was received for them."
     }
   }
 }

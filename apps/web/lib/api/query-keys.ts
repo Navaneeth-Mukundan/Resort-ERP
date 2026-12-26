@@ -45,6 +45,14 @@ export const queryKeys = {
     frontDesk: (propertyId: string) => ['bookings', propertyId, 'front-desk'] as const,
     calendar: (propertyId: string, from: string, days: number) => ['bookings', propertyId, 'calendar', from, days] as const,
   },
+  billing: {
+    all: ['billing'] as const,
+    list: (propertyId: string, what: string, params: unknown) => ['billing', propertyId, what, params] as const,
+    folio: (propertyId: string, id: string) => ['billing', propertyId, 'folio', id] as const,
+    invoice: (propertyId: string, id: string) => ['billing', propertyId, 'invoice', id] as const,
+    outstanding: (propertyId: string) => ['billing', propertyId, 'outstanding'] as const,
+    cash: (propertyId: string, date: string) => ['billing', propertyId, 'cash', date] as const,
+  },
   organization: ['organization'] as const,
   files: {
     all: ['files'] as const,

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { ChevronRight, ConciergeBell, Percent } from 'lucide-react';
+import { ChevronRight, ConciergeBell, Percent, ReceiptText } from 'lucide-react';
 import { PageHeader } from '@/components/kit/page-header';
 import { useCurrentProperty } from '@/components/units/use-current-property';
 import { Card } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { propertyPath } from '@/lib/shell/paths';
 
 const SECTIONS = [
   { key: 'taxes', path: 'taxes', icon: Percent },
+  { key: 'invoices', path: 'invoices', icon: ReceiptText },
   { key: 'frontDesk', path: 'front-desk', icon: ConciergeBell },
 ] as const;
 

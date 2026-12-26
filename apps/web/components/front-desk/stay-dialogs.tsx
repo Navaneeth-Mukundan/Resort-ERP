@@ -4,9 +4,10 @@ import { useBooking } from '@/lib/api/hooks/bookings';
 import { CheckInDialog } from './check-in-dialog';
 import { CheckOutDialog } from './check-out-dialog';
 import { RoomMoveDialog } from './room-move-dialog';
+import { UndoDialog } from './undo-dialog';
 
 export interface StayTarget {
-  kind: 'checkIn' | 'move' | 'checkOut';
+  kind: 'checkIn' | 'move' | 'checkOut' | 'undo';
   bookingId: string;
   lineId: string;
   /** Room move: the unit the guest was dragged to. */
@@ -21,5 +22,6 @@ export function StayDialogs({ target, propertyId, slug, onClose }: { target: Sta
   const props = { booking, line, propertyId, slug, onClose };
   if (target.kind === 'checkIn') return <CheckInDialog {...props} />;
   if (target.kind === 'move') return <RoomMoveDialog {...props} unitId={target.unitId} />;
+  if (target.kind === 'undo') return <UndoDialog {...props} />;
   return <CheckOutDialog {...props} />;
 }

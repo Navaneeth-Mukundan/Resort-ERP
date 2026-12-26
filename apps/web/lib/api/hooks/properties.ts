@@ -27,6 +27,12 @@ export const propertiesApi = {
   },
   orderPhotos: (id: string, photoIds: string[]) => api.put<PropertyRecord>(`/api/v1/properties/${id}/photos`, { body: { photoIds } }),
   removePhoto: (id: string, fileId: string) => api.delete<PropertyRecord>(`/api/v1/properties/${id}/photos/${fileId}`),
+  setLogo: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post<PropertyRecord>(`/api/v1/properties/${id}/logo`, { body: form });
+  },
+  removeLogo: (id: string) => api.delete<PropertyRecord>(`/api/v1/properties/${id}/logo`),
   unitTypes: (id: string) => api.get<UnitTypeRecord[]>(`/api/v1/properties/${id}/unit-types`),
   addUnitType: (id: string, input: UnitTypeInput) => api.post<UnitTypeRecord>(`/api/v1/properties/${id}/unit-types`, { body: input }),
   removeUnitType: (id: string, typeId: string) => api.delete<null>(`/api/v1/properties/${id}/unit-types/${typeId}`),

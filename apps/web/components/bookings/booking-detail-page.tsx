@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { CalendarClock, Copy, CreditCard, Eraser, EyeOff, MoreHorizontal, Pencil, Ban, ShieldAlert } from 'lucide-react';
+import { CalendarClock, Copy, CreditCard, Eraser, EyeOff, MoreHorizontal, Pencil, Ban, ReceiptText, ShieldAlert, Undo2 } from 'lucide-react';
 import { DEFAULT_TIMEZONE, formatAed } from '@resort/shared';
 import type { ActivityRecord, BookingRecord } from '@resort/shared';
+import { PaymentDialog } from '@/components/billing/payment-dialog';
+import { RefundDialog } from '@/components/billing/refund-dialog';
 import { Avatar } from '@/components/kit/avatar';
 import { ErrorState } from '@/components/kit/error-state';
 import { KeyValueList } from '@/components/kit/key-value-list';
@@ -29,12 +31,12 @@ import { useSession } from '@/lib/auth/session';
 import { formatDay, todayString } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
 import { BookingSourceLabel, BookingStatusBadge } from './badges';
-import { CancelDialog, DuplicateDialog, ModifyDialog, PaymentDialog, PolicyText, WriteOffDialog } from './booking-dialogs';
+import { CancelDialog, DuplicateDialog, ModifyDialog, PolicyText, WriteOffDialog } from './booking-dialogs';
 import { NightlyTable, PriceBreakdown } from './price-breakdown';
 import { useStamp } from './use-stamp';
 
-const MONEY_FIELDS = new Set(['total', 'penalty', 'refund due', 'deposit received', 'deposit', 'payment', 'balance', 'written off', 'left unpaid']);
-const KNOWN_FIELDS = ['confirmationNo', 'stay', 'units', 'total', 'deposit received', 'deposit', 'payment', 'method', 'balance', 'status', 'reason', 'penalty', 'penalty waived', 'refund due', 'duplicated from', 'arrival', 'departure', 'guests', 'extras', 'discount', 'source', 'groupName', 'notes', 'specialRequests', 'policy', 'written off', 'blacklist warning acknowledged', 'unit', 'key', 'other guests', 'left early', 'left unpaid'];
+const MONEY_FIELDS = new Set(['total', 'penalty', 'refund due', 'deposit received', 'deposit', 'payment', 'balance', 'written off', 'left unpaid', 'refund', 'credited']);
+const KNOWN_FIELDS = ['refund', 'invoice', 'credit note', 'credited', 'bill to', 'confirmationNo', 'stay', 'units', 'total', 'deposit received', 'deposit', 'payment', 'method', 'balance', 'status', 'reason', 'penalty', 'penalty waived', 'refund due', 'duplicated from', 'arrival', 'departure', 'guests', 'extras', 'discount', 'source', 'groupName', 'notes', 'specialRequests', 'policy', 'written off', 'blacklist warning acknowledged', 'unit', 'key', 'other guests', 'left early', 'left unpaid'];
 
 export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations('bookings.detail');
@@ -47,7 +49,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const countries = useCountries();
   const booking = useBooking(propertyId, bookingId);
   const activity = useBookingActivity(propertyId, bookingId);
-  const [dialog, setDialog] = useState<'modify' | 'cancel' | 'noShow' | 'duplicate' | 'payment' | 'writeOff' | null>(null);
+  const [dialog, setDialog] = useState<'modify' | 'cancel' | 'noShow' | 'duplicate' | 'payment' | 'refund' | 'writeOff' | null>(null);
   const [stayTarget, setStayTarget] = useState<StayTarget | null>(null);
   const stamp = useStamp();
 
@@ -89,7 +91,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     const key = a.action.replace('booking.', '');
     return {
       id: a.id,
-      title: ['create', 'update', 'cancel', 'no_show', 'payment', 'write_off', 'check_in', 'move_room', 'check_out'].includes(key) ? t(`activity.actions.${key}`) : a.action,
+      title: ['create', 'update', 'cancel', 'no_show', 'payment', 'write_off', 'check_in', 'move_room', 'check_out', 'undo_check_in', 'undo_check_out', 'refund', 'invoice', 'invoice_email', 'credit_note', 'folio_update'].includes(key) ? t(`activity.actions.${key}`) : a.action,
       detail: a.changes.length
         ? a.changes.map((c) => (c.from == null ? t('activity.set', { field: fieldLabel(c.field), to: value(c.field, c.to) }) : t('activity.change', { field: fieldLabel(c.field), from: value(c.field, c.from), to: value(c.field, c.to) }))).join(' · ')
         : undefined,
@@ -111,15 +113,21 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           <>
             <BookingStatusBadge status={b.status} />
             {open && can('bookings.update') ? (
-              <Button onClick={() => setDialog('modify')}>
+              <Button disabled={Boolean(b.invoice)} onClick={() => setDialog('modify')}>
                 <Pencil className="size-4" aria-hidden />
                 {t('modify')}
               </Button>
             ) : null}
-            {(!closed || b.balance > 0) && can('payments.record') ? (
+            {(open || b.balance > 0) && can('payments.record') ? (
               <Button variant="secondary" onClick={() => setDialog('payment')}>
                 <CreditCard className="size-4" aria-hidden />
                 {t('recordPayment')}
+              </Button>
+            ) : null}
+            {b.balance < 0 && b.paid > 0 && can('payments.refund') ? (
+              <Button variant={open ? 'secondary' : 'primary'} onClick={() => setDialog('refund')}>
+                <Undo2 className="size-4 rtl:-scale-x-100" aria-hidden />
+                {t('refund')}
               </Button>
             ) : null}
             <DropdownMenu>
@@ -144,7 +152,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                     </DropdownMenuItem>
                   </>
                 ) : null}
-                {b.status === 'confirmed' && can('bookings.cancel') ? (
+                {b.status === 'confirmed' && !b.invoice && can('bookings.cancel') ? (
                   <>
                     <DropdownMenuSeparator />
                     {b.arrival <= today ? (
@@ -169,6 +177,14 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         <p role="alert" className="mb-6 flex items-center gap-2 rounded-card bg-danger-soft p-4 text-small text-danger">
           <ShieldAlert className="size-4 shrink-0" aria-hidden />
           {t('blacklisted', { guest: g.name })}
+        </p>
+      ) : null}
+
+      {b.invoice ? (
+        <p className="mb-6 flex flex-wrap items-center gap-2 rounded-card bg-surface-2 p-4 text-small text-ink">
+          <ReceiptText className="size-4 shrink-0 text-muted" aria-hidden />
+          <span className="flex-1">{open ? t('invoicedLocked', { number: b.invoice.number }) : t('invoiced', { number: b.invoice.number })}</span>
+          {can('invoices.view') ? <Link href={propertyPath(slug, `billing/invoices/${b.invoice.id}`)} className="text-body-strong underline underline-offset-4">{t('openInvoice')}</Link> : null}
         </p>
       ) : null}
 
@@ -286,6 +302,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             <KeyValueList
               items={[
                 { label: t('total'), value: <MoneyText fils={b.total} className="text-ink" /> },
+                ...(b.credited > 0 ? [{ label: t('credited'), value: <MoneyText fils={-b.credited} /> }] : []),
                 { label: t('paid'), value: <MoneyText fils={b.paid} className="text-success" /> },
                 { label: closed ? t('feeBalance') : t('balance'), value: <MoneyText fils={b.balance} className={b.balance > 0 ? 'text-warning' : 'text-ink'} /> },
                 ...(b.deposit.amount > 0 ? [{ label: t('depositAsked'), value: <MoneyText fils={b.deposit.amount} className="text-ink" /> }] : []),
@@ -296,13 +313,14 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 {b.payments.map((p) => (
                   <li key={p.id} className="flex items-baseline justify-between gap-3 py-2 text-small">
                     <span className="text-muted">{t('paymentRow', { kind: t(`paymentKinds.${p.kind}`), method: t(`methods.${p.method}`), at: formatDay(todayString(DEFAULT_TIMEZONE, new Date(p.at)), locale) })}</span>
-                    <MoneyText fils={p.amount} className="text-ink" />
+                    <MoneyText fils={p.kind === 'refund' ? -p.amount : p.amount} className={p.kind === 'refund' ? undefined : 'text-ink'} />
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="text-small text-muted">{t('noPayments')}</p>
             )}
+            {can('payments.view') ? <Button variant="secondary" asChild><Link href={propertyPath(slug, `billing/folios/${b.id}`)}>{t('openFolio')}</Link></Button> : null}
           </Card>
 
           <Card className="space-y-2">
@@ -322,7 +340,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       {dialog === 'noShow' ? <CancelDialog {...common} noShow open onOpenChange={(o) => !o && setDialog(null)} /> : null}
       {dialog === 'duplicate' ? <DuplicateDialog {...common} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
       {dialog === 'writeOff' ? <WriteOffDialog {...common} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
-      {dialog === 'payment' ? <PaymentDialog {...common} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
+      {dialog === 'payment' ? <PaymentDialog propertyId={propertyId} folioId={b.id} balance={b.balance} maxPayment={open ? null : Math.max(0, b.balance)} deposit={open && b.paid === 0} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'refund' ? <RefundDialog propertyId={propertyId} folioId={b.id} balance={b.balance} paid={b.paid} onClose={() => setDialog(null)} /> : null}
     </>
   );
 }

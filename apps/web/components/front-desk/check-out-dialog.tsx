@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatAed } from '@resort/shared';
+import { RefundDialog } from '@/components/billing/refund-dialog';
 import { PriceBreakdown } from '@/components/bookings/price-breakdown';
 import { toast } from '@/components/kit/toast';
 import { Field } from '@/components/properties/wizard/field';
@@ -20,7 +21,7 @@ import { BalanceBox, Section } from './stay-parts';
 import type { StayDialogProps } from './stay-parts';
 
 /** Checks one unit out: the bill, late charges, payment, an early departure, and a reason when money stays open. */
-export function CheckOutDialog({ booking, line, propertyId, slug, onClose }: StayDialogProps) {
+export function CheckOutDialog({ booking, line, propertyId, onClose }: StayDialogProps) {
   const t = useTranslations('frontDesk.checkOut');
   const message = useApiErrorMessage();
   const locale = useLocale();
@@ -28,10 +29,12 @@ export function CheckOutDialog({ booking, line, propertyId, slug, onClose }: Sta
   const today = todayString();
   const property = useProperty(propertyId);
   const [reason, setReason] = useState('');
+  /** After the last unit leaves with money to give back: pay it out right away. */
+  const [refund, setRefund] = useState<{ balance: number; paid: number } | null>(null);
 
   const leavesEarly = line.departure > today;
   // A guest who arrived today has no night left to pay for if the stay were shortened.
-  const canShorten = leavesEarly && line.arrival < today;
+  const canShorten = leavesEarly && line.arrival < today && !booking.invoice;
   const input = canShorten ? { units: linesWith(booking, line.lineId, { departure: today }) } : null;
   const preview = usePreviewChange(propertyId, booking.id, input);
   const p = preview.isPlaceholderData ? undefined : preview.data;
@@ -41,6 +44,7 @@ export function CheckOutDialog({ booking, line, propertyId, slug, onClose }: Sta
   const mayLeaveOpen = can('bookings.checkOutUnpaid');
   const run = useStayMutation(() => bookingsApi.checkOut(propertyId, booking.id, line.lineId, { keepPrice: leavesEarly, balanceReason: owes ? reason : '' }));
 
+  if (refund) return <RefundDialog propertyId={propertyId} folioId={booking.id} balance={refund.balance} paid={refund.paid} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
@@ -48,12 +52,12 @@ export function CheckOutDialog({ booking, line, propertyId, slug, onClose }: Sta
         <DialogDescription>{t('text', { guest: booking.guest.name, number: booking.confirmationNo, departure: formatDay(line.departure, locale) })}</DialogDescription>
         <div className="mt-6 space-y-5">
           <PriceBreakdown breakdown={booking.pricing} unitNames={Object.fromEntries(booking.units.map((u) => [u.unitId, u.unitName]))} />
-          <BalanceBox booking={booking} propertyId={propertyId} slug={slug} />
+          <BalanceBox booking={booking} propertyId={propertyId} />
           {!last ? <p className="text-small text-muted">{t('othersInHouse')}</p> : null}
 
           {leavesEarly ? (
             <Section title={t('early')}>
-              <p className="text-small text-muted">{canShorten ? t('earlyText', { departure: formatDay(line.departure, locale), total: formatAed(booking.total) }) : t('earlySameDay')}</p>
+              <p className="text-small text-muted">{canShorten || booking.invoice ? t('earlyText', { departure: formatDay(line.departure, locale), total: formatAed(booking.total) }) : t('earlySameDay')}</p>
               {canShorten && preview.isError ? <p role="alert" className="text-small text-danger">{message(preview.error)}</p> : null}
               {canShorten && p ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -95,9 +99,12 @@ export function CheckOutDialog({ booking, line, propertyId, slug, onClose }: Sta
             loading={run.isPending}
             onClick={() =>
               run.mutate(undefined, {
-                onSuccess: () => {
-                  toast({ title: t('done', { guest: booking.guest.name, unit: line.unitName }), tone: 'success' });
-                  onClose();
+                onSuccess: (b) => {
+                  const over = b.status === 'checked_out';
+                  toast({ title: t('done', { guest: booking.guest.name, unit: line.unitName }), tone: 'success', ...(over && b.invoice ? { description: t('invoiced', { number: b.invoice.number }) } : {}) });
+                  if (over && !b.invoice && b.total > 0 && property.data?.invoiceSettings.autoIssue) toast({ title: t('notInvoiced'), tone: 'warning' });
+                  if (over && b.balance < 0 && can('payments.refund')) setRefund({ balance: b.balance, paid: b.paid });
+                  else onClose();
                 },
                 onError: (e) => toast({ title: message(e), tone: 'danger' }),
               })

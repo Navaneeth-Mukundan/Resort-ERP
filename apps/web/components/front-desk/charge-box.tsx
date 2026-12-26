@@ -28,6 +28,7 @@ export function ChargeBox({ booking, propertyId, suggestion }: { booking: Bookin
   const p = input && !preview.isPlaceholderData ? preview.data : undefined;
   const add = useBookingMutation(() => bookingsApi.modify(propertyId, booking.id, { ...input!, ...(p?.requiresConfirmation ? { confirmTotal: p.after.grandTotal } : {}) }));
 
+  if (booking.invoice) return <p className="text-small text-muted">{t('invoiced', { number: booking.invoice.number })}</p>;
   return (
     <div className="space-y-3">
       {suggestion ? (

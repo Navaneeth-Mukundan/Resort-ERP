@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { CreditCard } from 'lucide-react';
 import type { AvailabilityUnit, BookingRecord, BookingUnitRecord } from '@resort/shared';
-import { PaymentDialog } from '@/components/bookings/booking-dialogs';
+import { PaymentDialog } from '@/components/billing/payment-dialog';
 import { MoneyText } from '@/components/kit/money-text';
 import { Field } from '@/components/properties/wizard/field';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
 }
 
 /** What the booking costs, what is paid and what is owed, with a button to take a payment. */
-export function BalanceBox({ booking, propertyId, slug }: Pick<StayDialogProps, 'booking' | 'propertyId' | 'slug'>) {
+export function BalanceBox({ booking, propertyId }: Pick<StayDialogProps, 'booking' | 'propertyId'>) {
   const t = useTranslations('frontDesk.money');
   const { can } = useSession();
   const [paying, setPaying] = useState(false);
@@ -47,7 +47,7 @@ export function BalanceBox({ booking, propertyId, slug }: Pick<StayDialogProps, 
           {t('take')}
         </Button>
       ) : null}
-      {paying ? <PaymentDialog booking={booking} propertyId={propertyId} slug={slug} open onOpenChange={(o) => !o && setPaying(false)} /> : null}
+      {paying ? <PaymentDialog propertyId={propertyId} folioId={booking.id} balance={booking.balance} maxPayment={null} deposit={booking.paid === 0 && booking.status === 'confirmed'} onClose={() => setPaying(false)} /> : null}
     </div>
   );
 }

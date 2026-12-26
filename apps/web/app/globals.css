@@ -164,6 +164,8 @@
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
 }
+/* An uploaded logo is drawn for white paper: on the dark theme it gets a light plate (the text color is near white there). */
+@utility logo-plate { [data-theme='dark'] & { background-color: var(--text); border-radius: 8px; padding: 6px; } }
 @utility animate-fade-up { animation: fade-up var(--duration-slow) var(--easing-standard) both; }
 @utility animate-dialog-in { animation: dialog-in var(--duration-base) var(--easing-standard) both; }
 @utility animate-fade-in { animation: fade-in var(--duration-base) var(--easing-standard) both; }

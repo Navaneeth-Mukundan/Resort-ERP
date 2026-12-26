@@ -28,7 +28,7 @@ import { BalanceBox, RoomSelect, Section } from './stay-parts';
 import type { StayDialogProps } from './stay-parts';
 
 /** Checks one unit of a booking in: the guest and their ID, who else is staying, the unit, money and the key. */
-export function CheckInDialog({ booking, line, propertyId, slug, onClose }: StayDialogProps) {
+export function CheckInDialog({ booking, line, propertyId, onClose }: StayDialogProps) {
   const t = useTranslations('frontDesk.checkIn');
   const message = useApiErrorMessage();
   const locale = useLocale();
@@ -152,7 +152,7 @@ export function CheckInDialog({ booking, line, propertyId, slug, onClose }: Stay
           </Section>
 
           <Section title={t('money')}>
-            <BalanceBox booking={booking} propertyId={propertyId} slug={slug} />
+            <BalanceBox booking={booking} propertyId={propertyId} />
             {property.data ? (
               <ChargeBox booking={booking} propertyId={propertyId} suggestion={{ name: t('earlyFee'), amount: suggestedFee(booking, line.unitId, property.data.earlyCheckInFee, 'first'), hint: t('from', { time: property.data.checkInTime }) }} />
             ) : null}

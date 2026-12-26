@@ -16,7 +16,6 @@ import type {
   ModifyBookingInput,
   ModifyPreview,
   MoveRoomInput,
-  PaymentMethod,
   PriceBreakdown,
   QuoteBookingInput,
   TaxConfigFields,
@@ -61,14 +60,14 @@ export const bookingsApi = {
   noShow: (propertyId: string, id: string, input: { reason?: string; waivePenalty?: boolean }) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/no-show`, { body: input }),
   duplicate: (propertyId: string, id: string, input: { arrival: string; departure: string; autoAssign: boolean }) =>
     api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/duplicate`, { body: input }),
-  pay: (propertyId: string, id: string, input: { kind: 'deposit' | 'payment'; amount: number; method: PaymentMethod; reference: string }) =>
-    api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/payments`, { body: input }),
   writeOff: (propertyId: string, id: string, input: { reason: string }) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/write-off`, { body: input }),
   calendar: (propertyId: string, from: string, days: number) => api.get<CalendarData>(`${base(propertyId)}/calendar`, { query: { from, days } }),
   frontDesk: (propertyId: string) => api.get<FrontDeskData>(`${base(propertyId)}/front-desk`),
   checkIn: (propertyId: string, id: string, lineId: string, input: CheckInInput) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/check-in`, { body: input }),
   moveRoom: (propertyId: string, id: string, lineId: string, input: MoveRoomInput) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/move`, { body: input }),
   checkOut: (propertyId: string, id: string, lineId: string, input: CheckOutInput) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/check-out`, { body: input }),
+  undoCheckIn: (propertyId: string, id: string, lineId: string, reason: string) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/undo-check-in`, { body: { reason } }),
+  undoCheckOut: (propertyId: string, id: string, lineId: string, reason: string) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/undo-check-out`, { body: { reason } }),
   taxes: (propertyId: string) => api.get<TaxConfigRecord[]>(`${base(propertyId)}/tax-configs`),
   createTax: (propertyId: string, input: TaxConfigFields) => api.post<TaxConfigRecord>(`${base(propertyId)}/tax-configs`, { body: input }),
   updateTax: (propertyId: string, id: string, input: Partial<TaxConfigFields>) => api.patch<TaxConfigRecord>(`${base(propertyId)}/tax-configs/${id}`, { body: input }),
@@ -145,10 +144,10 @@ export function useTaxConfigs(propertyId: string) {
   return useQuery({ queryKey: queryKeys.bookings.taxes(propertyId), queryFn: () => bookingsApi.taxes(propertyId), enabled: Boolean(propertyId) });
 }
 
-/** Any booking change refreshes the booking lists, counts, calendar-style availability and the open booking. */
+/** Any booking or billing change refreshes the booking lists, counts, availability, the open booking and its folio. */
 export function useBookingMutation<TInput, TResult>(fn: (input: TInput) => Promise<TResult>) {
   const queryClient = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all }) });
+  return useMutation({ mutationFn: fn, onSuccess: () => Promise.all([queryKeys.bookings.all, queryKeys.billing.all].map((queryKey) => queryClient.invalidateQueries({ queryKey }))) });
 }
 
 /** Check-in, room move and check-out also change the unit's status and the guest's stay count. Refreshes after a failure too: part of the work may be saved. */
@@ -158,6 +157,6 @@ export function useStayMutation<TInput, TResult>(fn: (input: TInput) => Promise<
     mutationFn: fn,
     // Price previews are left out: the dialog they belong to closes, and the server refuses a preview of a finished stay.
     onSettled: () =>
-      Promise.all([queryKeys.bookings.all, queryKeys.properties.all, queryKeys.guests.all].map((queryKey) => queryClient.invalidateQueries({ queryKey, predicate: (q) => q.queryKey[2] !== 'preview' }))),
+      Promise.all([queryKeys.bookings.all, queryKeys.billing.all, queryKeys.properties.all, queryKeys.guests.all].map((queryKey) => queryClient.invalidateQueries({ queryKey, predicate: (q) => q.queryKey[2] !== 'preview' }))),
   });
 }
