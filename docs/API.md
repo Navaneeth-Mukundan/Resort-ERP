@@ -164,7 +164,7 @@ All routes live under `/api/v1/properties/:propertyId`.
 | `GET /night-audit` | `reports.operational.view` | What closing the open day would do: arrivals not checked in with their no-show fee, overstays, unbalanced folios, the room charges to post, and the totals. `canClose: false` while the business day is ahead of the calendar |
 | `POST /night-audit/close` | `nightAudit.run` | `{ date, noShows: [bookingId] }`. `date` must be the open business day, else 409. Marking no-shows also needs `bookings.cancel`. Cannot be undone |
 | `GET /night-audits?page&pageSize` | `reports.operational.view` | Closed days with their totals, newest first |
-| `GET /dashboard` | `properties.view` | Everything on the property dashboard. `money` is `null` without `reports.financial.view`, `outstanding` without `payments.view`, `expenses` without `expenses.view`; `alerts.pendingApprovals` is 0 without `expenses.approve` |
+| `GET /dashboard` | `properties.view` | Everything on the property dashboard. `money` is `null` without `reports.financial.view`, `outstanding` without `payments.view`, `expenses` without `expenses.view`; `alerts.pendingApprovals` is 0 without `expenses.approve`; `alerts.documents` (`expired`, `soon` = within 60 days) is 0 without `employees.documents.view` |
 
 **Business date.** The day after the last closed day. Until the first close it follows the calendar. Check-in, check-out, undo, room moves, cancellation fees, new folios, the calendar, the outstanding report and the dashboard use it. Invoices keep the calendar date as their issue date, and the cash report keeps the calendar day.
 
@@ -207,3 +207,36 @@ All routes live under `/api/v1/properties/:propertyId`. People with `expenses.vi
 **Cost.** Amount without VAT that can be claimed back. The dashboard, budgets and profit count approved expenses only, on the date of the bill, paid or not.
 
 **Petty cash.** Expenses paid with `petty_cash` appear in the book by themselves on `paidOn`, waiting ones included, rejected ones not. Reconciling a finished month books the difference on its last day, opens the next month with the counted cash and locks the month: the amount and payment of its expenses can no longer change.
+
+## Employees
+
+Employees are listed over all the properties the caller has the permission at, so most routes have no property in the path. An employee at a property you cannot see answers 404.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /employees?propertyId&departmentId&status&q&sort&page&pageSize` | `employees.view` | `status`: `current` (everybody who has not left), `active`, `suspended`, `left`. `q` searches name, number, phone and email. `sort`: `firstName`, `number`, `joiningDate`. `onLeave` is approved leave today |
+| `POST /employees`, `PUT /employees/:id` | `employees.manage` | Without a `number` the property's next one is taken. Another `propertyId` is a transfer and needs the permission at both properties |
+| `GET /employees/:id` | `employees.view` | `notes` is `null` without `employees.manage`, `pay` is `null` without `payroll.view` |
+| `PUT /employees/:id/pay` | `employees.manage` and `payroll.view` | `{ basic, housing, transport, other }` in fils, `bankName`, `iban` (check digits verified), `routingCode` (9 digits), `wpsPersonId` (14 digits). The audit log keeps the last four characters of account and person numbers |
+| `POST`, `DELETE /employees/:id/photo` | `employees.manage` | Multipart `file`. Does not appear in `/files` |
+| `GET /employees/:id/documents` | `employees.documents.view` | One current document per type: `passport`, `visa`, `emirates_id`, `labour_card`, `contract` |
+| `POST /employees/:id/documents` | `employees.manage` and `employees.documents.view` | `{ type, number, issueDate, expiryDate }`. Takes the place of the one of the same type, which is kept in the database |
+| `PUT`, `DELETE /employees/:id/documents/:docId` | same | Corrects or removes one. A new expiry date starts its alerts again |
+| `POST .../:docId/files`, `DELETE .../:docId/files/:fileId` | same | Multipart, up to 4 JPG, PNG, WebP or PDF, stored encrypted (AES-256-GCM, like guest IDs) |
+| `GET .../:docId/files/:fileId/url` | `employees.documents.view` | A link that works for 60 seconds. Every request is audit-logged |
+| `GET /employee-documents/expiring?propertyId` | `employees.documents.view` | Expired, or expiring within 60 days, for staff who have not left. `daysLeft` is negative once expired |
+| `GET /properties/:propertyId/attendance?date` | `employees.view` | Everybody employed there on that day. Without a date: today at the property |
+| `PUT /properties/:propertyId/attendance` | `employees.manage` | `{ date, entries: [{ employeeId, status, overtimeHours }] }`. `status`: `present`, `absent`, `half_day`, `off`, `leave`, or `null` to take the mark away. Rows that are not sent stay. 409 for someone on approved leave, 422 for a day still to come |
+| `GET /employees/:id/attendance?month` | `employees.view` | Every day of the month, with totals |
+| `GET /employees/:id/leave-balance` | `employees.view` | Worked out from the joining date (or the opening balance) each time |
+| `GET /leaves?propertyId&employeeId&type&status&sort&page&pageSize` | `employees.view` | `approvable` says whether the caller may approve it |
+| `POST /leaves` | `employees.manage` | `{ employeeId, type, from, to, reason }`. 409 when a waiting or approved request covers one of the days. Asking for more than the balance is allowed |
+| `POST /leaves/:id/decision` | `employees.manage` | `{ decision: "approve" }`, or `"reject"` / `"cancel"` with a `reason`. An approved leave can still be cancelled |
+| `GET /departments`, `GET /leave-rules` | `employees.view` | An organization without any gets the standard departments and the UAE rules |
+| `POST`, `PUT /:id`, `DELETE /:id` on `/departments`, `PUT /leave-rules` | `employees.manage` for all properties | A department or designation in use can only be switched off |
+
+**Leave.** Types are annual, sick, unpaid and other; days are calendar days. Nobody approves their own leave (the employee's email is the one they sign in with), except the owner. Approved leave decides the attendance of its days, whatever was marked.
+
+**Leave rules.** The starting values follow the UAE labour law: 30 days a year, 2 days a month between 6 and 12 months of service, 90 days of sick leave after 6 months (15 on full pay, 30 on half pay). `verified` is `null` until someone confirms them with HR, and again when the numbers change without a confirmation.
+
+**Expiry alerts.** From 08:00 property time, HR and the owner get one email per property with the documents that reached 60, 30 or 7 days before expiry. Each alert goes out once; when no email could be sent it is tried again.

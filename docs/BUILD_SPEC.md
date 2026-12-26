@@ -161,7 +161,7 @@ Organization (the owner's company)
 | Owner | everything in all properties, organization settings, billing |
 | General Manager | everything in assigned properties except organization settings |
 | Front Office | calendar, bookings, front desk, guests, guest billing (no refunds above a limit) |
-| Accountant | billing, payments, expenses, payroll, reports |
+| Accountant | billing, payments, expenses, payroll, reports, employees (view only) |
 | HR | employees, attendance, leave, payroll |
 | Housekeeping | room status board, tasks |
 | Restaurant (Phase 2) | POS only |
@@ -297,6 +297,7 @@ Indexes: every list filter field, `{ orgId, propertyId }` compound on all scoped
 - **Document expiry tracker:** passport, visa, Emirates ID, labour card; alerts at 60 / 30 / 7 days to HR and owner.
 - Attendance: daily sheet (bulk mark present/absent/off), monthly calendar view, overtime hours.
 - Leave requests and approvals, leave balances (annual leave per UAE rules, configurable).
+- As built (step 15): departments, designations and leave rules belong to the organization. The leave rules start from the UAE labour law and stay marked "verify with HR" until someone confirms them. Leave counts calendar days, and HR enters requests for staff (there is no self-service yet). Nobody approves their own leave, except the owner. Salary and bank details need `payroll.view`: owner, general manager, HR and accountant (view only). Attendance has no check-in and check-out times yet. The bell shows real document alerts only, until step 17 adds the rest.
 
 ### 7.12 Reports (Phase 1 set)
 All with date range, property filter (or all properties for owner), export to Excel and PDF:
