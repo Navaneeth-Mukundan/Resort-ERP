@@ -7,7 +7,7 @@ import type { PropertyRecord } from '@resort/shared';
 import { toast } from '@/components/kit/toast';
 import { Button } from '@/components/ui/button';
 import { AddUnitsForm } from '@/components/units/add-units-form';
-import { ImportDialog } from '@/components/units/import-dialog';
+import { ImportDialog } from '@/components/imports/import-dialog';
 import { propertiesApi, usePropertyMutation, useUnitTypes, useUnits } from '@/lib/api/hooks/properties';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 
@@ -33,7 +33,7 @@ export function UnitsStep({ property }: { property: PropertyRecord }) {
         </Button>
       </div>
       <AddUnitsForm propertyId={property.id} />
-      <ImportDialog propertyId={property.id} open={importing} onOpenChange={setImporting} />
+      <ImportDialog propertyId={property.id} kind="units" open={importing} onOpenChange={setImporting} />
       {rows.length === 0 ? (
         <p className="text-small text-muted">{t('empty')}</p>
       ) : (

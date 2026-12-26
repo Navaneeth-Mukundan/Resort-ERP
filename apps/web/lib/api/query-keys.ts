@@ -71,6 +71,19 @@ export const queryKeys = {
     one: (id: string, query: unknown) => ['reports', id, query] as const,
     template: ['reports', 'template'] as const,
   },
+  team: {
+    all: ['team'] as const,
+    roles: ['team', 'roles'] as const,
+    members: (propertyId: string) => ['team', 'members', propertyId] as const,
+  },
+  notifications: {
+    list: ['notifications', 'list'] as const,
+    preferences: ['notifications', 'preferences'] as const,
+  },
+  integrations: {
+    all: (propertyId: string) => ['integrations', propertyId] as const,
+    list: (propertyId: string, what: string, page = 1) => ['integrations', propertyId, what, page] as const,
+  },
   organization: ['organization'] as const,
   files: {
     all: ['files'] as const,

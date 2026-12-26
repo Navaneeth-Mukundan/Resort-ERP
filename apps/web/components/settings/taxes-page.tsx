@@ -228,8 +228,8 @@ export function TaxesPage() {
       ) : taxes.isError ? (
         <ErrorState description={t('loadError')} action={<Button variant="secondary" onClick={() => taxes.refetch()}>{t('retry')}</Button>} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="space-y-4 lg:col-span-2">
+        <div className="grid gap-6 xl:grid-cols-3">
+          <Card className="space-y-4 xl:col-span-2">
             <CardTitle>{t('listTitle')}</CardTitle>
             <p className="text-small text-muted">{t('orderHint')}</p>
             {rules.length === 0 ? (
@@ -276,7 +276,7 @@ export function TaxesPage() {
               </ol>
             )}
           </Card>
-          <Card className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+          <Card className="space-y-4 xl:sticky xl:top-6 xl:self-start">
             <CardTitle>{t('example.title')}</CardTitle>
             <p className="text-small text-muted">{t('example.text')}</p>
             <Example rules={rules} />

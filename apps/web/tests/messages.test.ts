@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import en from '@/lib/i18n/messages/en.json';
-import { REPORT_TEXT } from '@resort/shared';
+import { API_SCOPES, IMPORT_COLUMNS, IMPORT_FIELDS, NOTIFICATION_KINDS, OWNER_ONLY, PERMISSIONS, REPORT_TEXT, WEBHOOK_EVENTS } from '@resort/shared';
 import ar from '@/lib/i18n/messages/ar.json';
 
 type Tree = { [key: string]: string | Tree };
@@ -36,5 +36,18 @@ describe('messages', () => {
   it('has the same report words on the page as in the Excel and PDF files', () => {
     const { labels, ...words } = REPORT_TEXT;
     expect({ ...en.reports.text, labels }).toEqual({ ...words, labels });
+  });
+
+  it('names every permission, import column, notification, scope and event the settings list', () => {
+    const known = new Set(english.map(([k]) => k));
+    const wanted = [
+      ...PERMISSIONS.filter((p) => !OWNER_ONLY.includes(p)).map((p) => `settings.team.permissions.${p}`),
+      ...Object.entries(IMPORT_COLUMNS).flatMap(([kind, columns]) => columns.map((c) => `dataImport.columns.${kind}.${c.key}`)),
+      ...IMPORT_FIELDS.map((f) => `dataImport.columns.units.${f}`),
+      ...NOTIFICATION_KINDS.map((k) => `settings.notifications.kinds.${k}.name`),
+      ...API_SCOPES.map((x) => `settings.integrations.keys.scopes.${x}.name`),
+      ...WEBHOOK_EVENTS.map((x) => `settings.integrations.webhooks.events.${x}.name`),
+    ];
+    expect(wanted.filter((k) => !known.has(k))).toEqual([]);
   });
 });

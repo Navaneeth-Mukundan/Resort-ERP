@@ -1,5 +1,5 @@
-import { SettingsPage } from '@/components/settings/settings-page';
+import { SettingsSection } from '@/components/settings/settings-hub';
 
 export default function Page() {
-  return <SettingsPage />;
+  return <SettingsSection />;
 }

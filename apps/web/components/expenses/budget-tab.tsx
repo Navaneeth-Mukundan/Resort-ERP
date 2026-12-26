@@ -101,7 +101,7 @@ export function BudgetTab({ propertyId }: { propertyId: string }) {
 }
 
 /** Name, place and monthly budget of a category. The budget counts from the month on screen. */
-function CategoryDialog({ propertyId, month, categories, category, onClose }: { propertyId: string; month: string; categories: ExpenseCategoryRecord[]; category?: ExpenseCategoryRecord; onClose: () => void }) {
+export function CategoryDialog({ propertyId, month, categories, category, onClose }: { propertyId: string; month: string; categories: ExpenseCategoryRecord[]; category?: ExpenseCategoryRecord; onClose: () => void }) {
   const t = useTranslations('expenses.category');
   const message = useApiErrorMessage();
   const monthName = useMonthName();

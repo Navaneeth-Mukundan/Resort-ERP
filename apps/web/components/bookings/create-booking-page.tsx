@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
-import { PAYMENT_METHODS, addDays, daysBetween, formatAed } from '@resort/shared';
+import { addDays, daysBetween, formatAed } from '@resort/shared';
 import type { AvailabilityType, BookingSource, ExtraMode, GuestRecord, PaymentMethod, QuoteBookingInput } from '@resort/shared';
 import { MoneyText } from '@/components/kit/money-text';
 import { PageHeader } from '@/components/kit/page-header';
@@ -12,7 +12,7 @@ import { DatePicker } from '@/components/kit/date-picker';
 import { Stepper } from '@/components/kit/stepper';
 import { toast } from '@/components/kit/toast';
 import { Field } from '@/components/properties/wizard/field';
-import { useCurrentProperty } from '@/components/units/use-current-property';
+import { useCurrentProperty, useOffered } from '@/components/units/use-current-property';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardEyebrow, CardTitle } from '@/components/ui/card';
@@ -32,7 +32,6 @@ import { parseAed, parsePercent } from './aed';
 import { GuestPicker } from './guest-picker';
 import { PriceBreakdown } from './price-breakdown';
 
-const SOURCES: BookingSource[] = ['direct', 'phone', 'walk_in', 'website', 'booking_com', 'makemytrip', 'airbnb', 'expedia', 'agent', 'other'];
 const EXTRA_MODE_LIST: ExtraMode[] = ['per_stay', 'per_night', 'per_person', 'per_person_night'];
 
 interface Line {
@@ -94,12 +93,15 @@ export function CreateBookingPage() {
   const [discountType, setDiscountType] = useState<'none' | 'percent' | 'fixed'>('none');
   const [discountValue, setDiscountValue] = useState('');
   const [discountReason, setDiscountReason] = useState('');
-  const [source, setSource] = useState<BookingSource>(walkIn ? 'walk_in' : 'direct');
+  const options = useOffered();
+  const [chosenSource, setSource] = useState<BookingSource>(walkIn ? 'walk_in' : 'direct');
+  const source = options.bookingSources.includes(chosenSource) ? chosenSource : options.bookingSources[0]!;
   const [groupName, setGroupName] = useState('');
   const [notes, setNotes] = useState('');
   const [depositAmount, setDepositAmount] = useState('');
   const [received, setReceived] = useState(false);
-  const [method, setMethod] = useState<PaymentMethod>('card');
+  const [chosenMethod, setMethod] = useState<PaymentMethod>('card');
+  const method = options.paymentMethods.includes(chosenMethod) ? chosenMethod : options.paymentMethods[0]!;
   const [reference, setReference] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -467,7 +469,7 @@ export function CreateBookingPage() {
                   <Field label={t('pricing.source')}>
                     {(p) => (
                       <Select {...p} value={source} onChange={(e) => setSource(e.target.value as BookingSource)}>
-                        {SOURCES.map((s) => (
+                        {options.bookingSources.map((s) => (
                           <option key={s} value={s}>{ts(s)}</option>
                         ))}
                       </Select>
@@ -504,7 +506,7 @@ export function CreateBookingPage() {
                     <Field label={t('deposit.method')}>
                       {(p) => (
                         <Select {...p} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-                          {PAYMENT_METHODS.map((m) => (
+                          {options.paymentMethods.map((m) => (
                             <option key={m} value={m}>{t(`deposit.methods.${m}`)}</option>
                           ))}
                         </Select>

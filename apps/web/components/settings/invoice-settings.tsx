@@ -49,7 +49,7 @@ function Form({ property }: { property: PropertyRecord }) {
   );
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <Card className="space-y-4">
           <div>
             <CardTitle>{t('supplier')}</CardTitle>

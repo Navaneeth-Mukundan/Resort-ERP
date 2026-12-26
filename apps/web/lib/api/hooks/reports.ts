@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { RegistrationTemplate, ReportData, ReportFile, ReportId, ReportQuery } from '@resort/shared';
 import { api } from '../client';
 import { queryKeys } from '../query-keys';
+import { saveFile } from '@/lib/save-file';
 
 const base = '/api/v1/reports';
 const TEMPLATE = `${base}/guest-registration/template`;
@@ -17,10 +18,7 @@ export function useReport(id: ReportId, q: ReportQuery) {
 export function useReportFile(id: ReportId, q: ReportQuery) {
   return useMutation({
     mutationFn: async (format: ReportFile) => {
-      const url = URL.createObjectURL(await api.file(`${base}/${id}/export`, { query: { ...query(q), format }, timeoutMs: SLOW }));
-      const link = Object.assign(document.createElement('a'), { href: url, download: `${id}-${q.from}-${q.to}.${format}` });
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saveFile(`${id}-${q.from}-${q.to}.${format}`, await api.file(`${base}/${id}/export`, { query: { ...query(q), format }, timeoutMs: SLOW }));
     },
   });
 }

@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Download, FileSpreadsheet } from 'lucide-react';
-import { IMPORT_FIELDS, IMPORT_REQUIRED, MAX_IMPORT_ROWS } from '@resort/shared';
-import type { ImportField, ImportResult, ParsedSheet } from '@resort/shared';
+import { IMPORT_COLUMNS, IMPORT_CREATES, IMPORT_FIELDS, IMPORT_REQUIRED, MAX_IMPORT_ROWS } from '@resort/shared';
+import type { ImportOutcome, ImportSheet } from '@resort/shared';
 import { Stepper } from '@/components/kit/stepper';
 import { FileDropzone } from '@/components/kit/file-dropzone';
 import { toast } from '@/components/kit/toast';
@@ -12,55 +12,47 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/input';
-import { unitsApi } from '@/lib/api/hooks/units';
-import { usePropertyMutation } from '@/lib/api/hooks/properties';
+import { importsApi, useImportMutation } from '@/lib/api/hooks/imports';
+import type { DataKind } from '@/lib/api/hooks/imports';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
+import { saveFile } from '@/lib/save-file';
 import { cn } from '@/lib/utils';
 
 type Step = 'upload' | 'map' | 'review' | 'done';
 const STEPS: Step[] = ['upload', 'map', 'review', 'done'];
 
-/** Saves a text file the browser builds itself (no request involved). */
-function download(filename: string, content: BlobPart, type: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 const csvCell = (v: string | number): string => `"${String(v).replace(/"/g, '""')}"`;
 
-/**
- * Excel import for units: download the template, upload, match columns, check every row (dry run), then
- * import. Used inside a dialog on the Units page and in the add-property wizard.
- */
-export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClose: () => void }) {
-  const t = useTranslations('unitImport');
-  const tf = useTranslations('unitImport.fields');
+const columnsOf = (kind: DataKind): { key: string; required: boolean }[] =>
+  kind === 'units' ? IMPORT_FIELDS.map((key) => ({ key, required: IMPORT_REQUIRED.includes(key) })) : IMPORT_COLUMNS[kind].map((c) => ({ key: c.key, required: c.required ?? false }));
+
+/** Excel import: download the template, upload, match columns, check every row (dry run), then import. */
+export function ImportFlow({ propertyId, kind, onClose }: { propertyId: string; kind: DataKind; onClose: () => void }) {
+  const t = useTranslations('dataImport');
+  const tk = useTranslations(`dataImport.kinds.${kind}`);
+  const tf = useTranslations(`dataImport.columns.${kind}`);
+  const columns = columnsOf(kind);
+  const creates = kind === 'units' || IMPORT_CREATES.includes(kind);
   const message = useApiErrorMessage();
   const [step, setStep] = useState<Step>('upload');
   const [reading, setReading] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<ParsedSheet | null>(null);
-  const [mapping, setMapping] = useState<Partial<Record<ImportField, number>>>({});
-  const [createTypes, setCreateTypes] = useState(false);
+  const [sheet, setSheet] = useState<ImportSheet | null>(null);
+  const [mapping, setMapping] = useState<Record<string, number>>({});
+  const [createMissing, setCreateMissing] = useState(false);
   const [skipInvalid, setSkipInvalid] = useState(false);
   const [onlyErrors, setOnlyErrors] = useState(true);
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [result, setResult] = useState<ImportOutcome | null>(null);
 
-  const check = usePropertyMutation((dryRun: boolean) =>
-    unitsApi.importRun(propertyId, { mapping, rows: sheet?.rows ?? [], dryRun, createMissingTypes: createTypes, skipInvalid }),
-  );
+  const check = useImportMutation((dryRun: boolean) => importsApi.run(propertyId, kind, { mapping, rows: sheet?.rows ?? [], dryRun, createMissing, skipInvalid }));
 
-  const mappedOk = IMPORT_REQUIRED.every((f) => mapping[f] !== undefined);
+  const mappedOk = columns.every((c) => !c.required || mapping[c.key] !== undefined);
   const stepIndex = STEPS.indexOf(step);
 
   async function downloadTemplate() {
     try {
-      const file = await unitsApi.importTemplate(propertyId);
+      const file = await importsApi.template(propertyId, kind);
       const bytes = Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
-      download(file.filename, bytes, file.contentType);
+      saveFile(file.filename, bytes, file.contentType);
       toast({ title: t('templateSaved'), tone: 'success' });
     } catch (e) {
       toast({ title: message(e), tone: 'danger' });
@@ -72,7 +64,7 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
     if (!file) return;
     setReading(file.name);
     try {
-      const parsed = await unitsApi.importParse(propertyId, file);
+      const parsed = await importsApi.parse(propertyId, kind, file);
       setSheet(parsed);
       setMapping(parsed.suggested);
       setStep('map');
@@ -106,13 +98,13 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
 
   function downloadErrors() {
     if (!result) return;
-    const lines = [['Row', 'Unit', 'Type', 'Problems'].map(csvCell).join(',')];
-    for (const r of result.rows.filter((x) => !x.ok)) lines.push([r.row, r.name, r.type, r.errors.join('; ')].map(csvCell).join(','));
+    const lines = [['Row', 'Name', 'Detail', 'Problems'].map(csvCell).join(',')];
+    for (const r of result.rows.filter((x) => !x.ok)) lines.push([r.row, r.name, r.detail, r.errors.join('; ')].map(csvCell).join(','));
     // The byte-order mark makes Excel read the file as UTF-8.
-    download('unit-import-errors.csv', `\uFEFF${lines.join('\r\n')}`, 'text/csv;charset=utf-8');
+    saveFile(`${kind}-import-errors.csv`, `\uFEFF${lines.join('\r\n')}`, 'text/csv;charset=utf-8');
   }
 
-  const sample = (field: ImportField): string => {
+  const sample = (field: string): string => {
     const index = mapping[field];
     if (index === undefined || !sheet) return '';
     return sheet.rows.find((r) => (r[index] ?? '') !== '')?.[index] ?? '';
@@ -126,7 +118,7 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
 
       {step === 'upload' ? (
         <div className="space-y-4">
-          <p className="text-body text-muted">{t('description')}</p>
+          <p className="text-body text-muted">{tk('text')}</p>
           <Button variant="outline" onClick={() => void downloadTemplate()}>
             <Download className="size-4" aria-hidden />
             {t('downloadTemplate')}
@@ -149,9 +141,8 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
             <h3 className="text-h2 text-ink">{t('mapTitle')}</h3>
             <p className="mt-1 text-small text-muted">{t('mapText', { rows: sheet.rows.length })}</p>
           </div>
-          <ul className="divide-y divide-hairline rounded-panel bg-surface-2">
-            {IMPORT_FIELDS.map((field) => {
-              const required = IMPORT_REQUIRED.includes(field);
+          <ul className="divide-y divide-default rounded-panel bg-surface-2">
+            {columns.map(({ key: field, required }) => {
               const id = `map-${field}`;
               const value = sample(field);
               return (
@@ -184,10 +175,12 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
               );
             })}
           </ul>
-          <div className="flex items-center gap-2">
-            <Checkbox id="create-types" checked={createTypes} onCheckedChange={(v) => setCreateTypes(v === true)} />
-            <Label htmlFor="create-types">{t('createTypes')}</Label>
-          </div>
+          {creates ? (
+            <div className="flex items-center gap-2">
+              <Checkbox id="create-missing" checked={createMissing} onCheckedChange={(v) => setCreateMissing(v === true)} />
+              <Label htmlFor="create-missing">{t(`create.${kind as 'units' | 'employees' | 'expenses'}`)}</Label>
+            </div>
+          ) : null}
           {!mappedOk ? <p className="text-small text-warning">{t('needsMapping')}</p> : null}
           <div className="flex justify-between gap-2">
             <Button variant="ghost" onClick={() => setStep('upload')}>{t('back')}</Button>
@@ -209,7 +202,7 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
             ))}
           </dl>
           <p className="text-small text-muted">{result.invalid === 0 ? t('reviewClean') : t('reviewErrors', { count: result.invalid })}</p>
-          {result.createdTypes.length > 0 ? <p className="text-small text-muted">{t('newTypesNote', { names: result.createdTypes.join(', ') })}</p> : null}
+          {result.created.length > 0 ? <p className="text-small text-muted">{t('createdNote', { names: result.created.join(', ') })}</p> : null}
 
           {result.invalid > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -230,17 +223,17 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
                 <thead className="sticky top-0 bg-surface-2 text-muted">
                   <tr>
                     <th scope="col" className="px-3 py-2 text-start font-normal">{t('table.row')}</th>
-                    <th scope="col" className="px-3 py-2 text-start font-normal">{t('table.unit')}</th>
-                    <th scope="col" className="px-3 py-2 text-start font-normal">{t('table.type')}</th>
+                    <th scope="col" className="px-3 py-2 text-start font-normal">{t('table.name')}</th>
+                    <th scope="col" className="px-3 py-2 text-start font-normal">{t('table.detail')}</th>
                     <th scope="col" className="px-3 py-2 text-start font-normal">{t('table.result')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {shownRows.map((r) => (
-                    <tr key={r.row} className="border-t border-hairline align-top">
+                    <tr key={r.row} className="border-t border-default align-top">
                       <td className="px-3 py-2">{r.row}</td>
-                      <td className="px-3 py-2" dir="ltr">{r.name || '—'}</td>
-                      <td className="px-3 py-2">{r.type || '—'}</td>
+                      <td className="px-3 py-2">{r.name || '—'}</td>
+                      <td className="px-3 py-2">{r.detail || '—'}</td>
                       <td className={cn('px-3 py-2', r.ok ? 'text-success' : 'text-danger')}>{r.ok ? t('rowOk') : r.errors.join('. ')}</td>
                     </tr>
                   ))}
@@ -272,7 +265,7 @@ export function ImportFlow({ propertyId, onClose }: { propertyId: string; onClos
           </span>
           <p className="text-h1 text-ink">{t('doneTitle', { count: result.imported })}</p>
           {result.invalid > 0 ? <p className="text-small text-muted">{t('doneSkipped', { count: result.invalid })}</p> : null}
-          {result.createdTypes.length > 0 ? <p className="text-small text-muted">{t('doneTypes', { names: result.createdTypes.join(', ') })}</p> : null}
+          {result.created.length > 0 ? <p className="text-small text-muted">{t('doneCreated', { names: result.created.join(', ') })}</p> : null}
           <Button onClick={onClose}>{t('close')}</Button>
         </div>
       ) : null}

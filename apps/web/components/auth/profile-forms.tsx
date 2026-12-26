@@ -19,6 +19,7 @@ import { LOCALE_COOKIE, localeNames, locales } from '@/lib/i18n/config';
 import type { Locale } from '@/lib/i18n/config';
 import { useTheme } from '@/lib/theme/theme-provider';
 import type { Density, Theme } from '@/lib/theme/tokens';
+import { useRoleName } from '@/lib/use-role-name';
 import { AuthField } from './auth-field';
 import { FormBanner } from './form-banner';
 
@@ -30,7 +31,7 @@ function useSessionOrThrow() {
 
 export function ProfileDetails() {
   const t = useTranslations('profile');
-  const tr = useTranslations('roles');
+  const roleName = useRoleName();
   const tf = useTranslations('auth.fieldErrors');
   const { session, update } = useSessionOrThrow();
   const explain = useAuthErrors();
@@ -97,7 +98,7 @@ export function ProfileDetails() {
           <AuthField label={t('name')} autoComplete="name" value={name} onValueChange={setName} error={fields.name} />
           <AuthField label={t('phone')} type="tel" autoComplete="tel" value={phone} onValueChange={setPhone} error={fields.phone} />
           <AuthField label={t('email')} value={session.user.email} onValueChange={() => undefined} readOnly hint={t('emailHint')} />
-          <AuthField label={t('role')} value={tr(session.role)} onValueChange={() => undefined} readOnly />
+          <AuthField label={t('role')} value={roleName(session.role, session.roleName)} onValueChange={() => undefined} readOnly />
         </div>
         <Button type="submit" loading={busy}>
           {t('save')}

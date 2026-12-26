@@ -283,6 +283,7 @@ export function ExpensesPage() {
       ) : null}
       <View propertyId={propertyId} />
       {can('expenses.create') && params.get('add') === '1' ? <ExpenseDialog propertyId={propertyId} onClose={() => go(tab)} /> : null}
+      {params.get('expense') ? <ExpenseDrawer propertyId={propertyId} id={params.get('expense')!} onClose={() => go(tab)} /> : null}
     </>
   );
 }

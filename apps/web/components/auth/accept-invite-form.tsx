@@ -12,13 +12,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { authApi } from '@/lib/api/hooks/auth';
 import { landingPath, useSession } from '@/lib/auth/session';
 import { useAuthErrors } from '@/lib/auth/use-auth-errors';
+import { useRoleName } from '@/lib/use-role-name';
 import { AuthField } from './auth-field';
 import { FormBanner } from './form-banner';
 
 export function AcceptInviteForm() {
   const t = useTranslations('auth.invite');
   const tf = useTranslations('auth.fieldErrors');
-  const tr = useTranslations('roles');
+  const roleName = useRoleName();
   const token = useSearchParams().get('token') ?? '';
   const router = useRouter();
   const { start } = useSession();
@@ -95,7 +96,7 @@ export function AcceptInviteForm() {
     <form onSubmit={submit} noValidate className="space-y-6">
       <header className="space-y-2">
         <h2 className="font-display text-display text-ink">{t('title')}</h2>
-        <p className="text-body text-muted">{t('subtitle', { org: invite.orgName, role: tr(invite.role) })}</p>
+        <p className="text-body text-muted">{t('subtitle', { org: invite.orgName, role: roleName(invite.role, invite.roleName) })}</p>
         <p className="text-small text-faint">{invite.email}</p>
       </header>
       {banner ? <FormBanner>{banner}</FormBanner> : null}

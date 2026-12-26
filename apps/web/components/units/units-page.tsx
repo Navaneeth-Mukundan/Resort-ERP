@@ -25,7 +25,7 @@ import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { useSession } from '@/lib/auth/session';
 import { propertyPath } from '@/lib/shell/paths';
 import { AddUnitsForm } from './add-units-form';
-import { ImportDialog } from './import-dialog';
+import { ImportDialog } from '@/components/imports/import-dialog';
 import { SectionNav } from './section-nav';
 import { UnitCard } from './unit-card';
 import { UnitDrawer } from './unit-drawer';
@@ -269,7 +269,7 @@ export function UnitsPage() {
           </div>
         </DialogContent>
       </Dialog>
-      <ImportDialog propertyId={propertyId} open={importing} onOpenChange={setImporting} />
+      <ImportDialog propertyId={propertyId} kind="units" open={importing} onOpenChange={setImporting} />
     </>
   );
 }

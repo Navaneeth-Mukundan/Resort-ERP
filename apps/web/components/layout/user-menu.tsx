@@ -12,6 +12,7 @@ import type { Locale } from '@/lib/i18n/config';
 import { useSession } from '@/lib/auth/session';
 import { useTheme } from '@/lib/theme/theme-provider';
 import type { Density, Theme } from '@/lib/theme/tokens';
+import { useRoleName } from '@/lib/use-role-name';
 
 function Setting({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -25,7 +26,7 @@ function Setting({ label, children }: { label: string; children: React.ReactNode
 /** Avatar menu: theme, density and language toggles, profile, log out. */
 export function UserMenu() {
   const t = useTranslations('userMenu');
-  const tr = useTranslations('roles');
+  const roleName = useRoleName();
   const { session, signOut } = useSession();
   const userName = session?.user.name ?? '';
   const avatar = session?.user.avatarUrl ? { src: session.user.avatarUrl } : {};
@@ -50,7 +51,7 @@ export function UserMenu() {
           <Avatar name={userName} {...avatar} size="lg" />
           <div className="min-w-0">
             <p className="truncate text-h2 text-ink">{userName}</p>
-            <p className="truncate text-small text-muted">{session ? tr(session.role) : ''}</p>
+            <p className="truncate text-small text-muted">{session ? roleName(session.role, session.roleName) : ''}</p>
             <p className="truncate text-caption text-faint">{session?.user.email}</p>
           </div>
         </div>

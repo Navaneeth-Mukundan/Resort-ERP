@@ -44,9 +44,34 @@
   "notifications": {
     "title": "Notifications",
     "empty": "You're all caught up.",
-    "documentExpired": "{document} expired on {day}",
-    "documentExpires": "{document} expires on {day}",
-    "more": "{count, plural, one {# more document to renew} other {# more documents to renew}}"
+    "markAllRead": "Mark all as read",
+    "unread": "Unread",
+    "settings": "Choose your emails",
+    "where": "{at}, {property}",
+    "kinds": {
+      "website_booking": {
+        "title": "New website booking",
+        "text": "{guest} arrives on {arrival}. {number}, {amount}."
+      },
+      "booking_cancelled": {
+        "title": "Booking cancelled",
+        "text": "{guest}, arrival {arrival}. {number}, {amount}."
+      },
+      "deposit_unpaid": {
+        "title": "Deposit not paid",
+        "text": "{guest} arrives on {arrival} and still owes {amount} of the deposit. {number}."
+      },
+      "expense_approval": {
+        "title": "Expense waiting for approval",
+        "text": "{by} handed in {amount} for {category}."
+      },
+      "documentExpired": "{document} expired on {day}",
+      "documentExpires": "{document} expires on {day}",
+      "night_audit": {
+        "title": "Night audit not done",
+        "text": "The business day {day} is still open."
+      }
+    }
   },
   "userMenu": {
     "open": "Open user menu",
@@ -919,9 +944,7 @@
       "goToTypes": "Go to unit types"
     }
   },
-  "unitImport": {
-    "title": "Import units from Excel",
-    "description": "Download the template, fill it in, then upload it. Nothing is saved until you confirm.",
+  "dataImport": {
     "steps": {
       "upload": "Upload",
       "map": "Match columns",
@@ -939,21 +962,6 @@
     "notInFile": "Not in the file",
     "required": "Required",
     "example": "e.g. {value}",
-    "fields": {
-      "name": "Unit name",
-      "type": "Unit type",
-      "bedrooms": "Bedrooms",
-      "bathrooms": "Bathrooms",
-      "maxAdults": "Max adults",
-      "maxChildren": "Max children",
-      "beds": "Beds",
-      "floor": "Floor or zone",
-      "sizeM2": "Size (m²)",
-      "features": "Features",
-      "notes": "Notes"
-    },
-    "createTypes": "Create unit types that do not exist yet",
-    "needsMapping": "Match the Unit name and Unit type columns to continue.",
     "check": "Check the file",
     "checking": "Checking…",
     "back": "Back",
@@ -965,25 +973,145 @@
     },
     "reviewClean": "Every row is valid. Nothing has been saved yet.",
     "reviewErrors": "{count, plural, one {# row has errors} other {# rows have errors}}. Fix them in your file and upload it again, or skip them.",
-    "row": "Row {row}",
     "rowOk": "Ready",
-    "rowErrors": "Needs attention",
     "onlyErrors": "Show only rows with errors",
-    "table": {
-      "row": "Row",
-      "unit": "Unit",
-      "type": "Type",
-      "result": "Result"
-    },
     "errorReport": "Download error report",
     "skipInvalid": "Skip rows with errors and import the rest",
-    "import": "{count, plural, one {Import # unit} other {Import # units}}",
     "importing": "Importing…",
-    "doneTitle": "{count, plural, one {# unit imported} other {# units imported}}",
     "doneSkipped": "{count, plural, one {# row was skipped.} other {# rows were skipped.}}",
-    "doneTypes": "New unit types: {names}.",
-    "newTypesNote": "New unit types will be created: {names}.",
-    "failed": "The import did not finish. Nothing was changed."
+    "needsMapping": "Match every required column to continue.",
+    "create": {
+      "units": "Create unit types that do not exist yet",
+      "employees": "Create departments and designations that do not exist yet",
+      "expenses": "Create categories and vendors that do not exist yet"
+    },
+    "table": {
+      "row": "Row",
+      "name": "Name",
+      "detail": "Detail",
+      "result": "Result"
+    },
+    "createdNote": "These will be created: {names}.",
+    "doneCreated": "Also created: {names}.",
+    "import": "{count, plural, one {Import # row} other {Import # rows}}",
+    "doneTitle": "{count, plural, one {# row imported} other {# rows imported}}",
+    "columns": {
+      "units": {
+        "name": "Unit name",
+        "type": "Unit type",
+        "bedrooms": "Bedrooms",
+        "bathrooms": "Bathrooms",
+        "maxAdults": "Max adults",
+        "maxChildren": "Max children",
+        "beds": "Beds",
+        "floor": "Floor or zone",
+        "sizeM2": "Size (m²)",
+        "features": "Features",
+        "notes": "Notes"
+      },
+      "guests": {
+        "firstName": "First name",
+        "lastName": "Last name",
+        "title": "Title",
+        "email": "Email",
+        "phone": "Phone",
+        "nationality": "Nationality",
+        "idType": "ID type",
+        "idNumber": "ID number",
+        "idExpiry": "ID expiry",
+        "dateOfBirth": "Date of birth",
+        "address": "Address",
+        "company": "Company",
+        "vip": "VIP",
+        "tags": "Tags",
+        "notes": "Notes"
+      },
+      "employees": {
+        "number": "Employee number",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "department": "Department",
+        "designation": "Designation",
+        "joiningDate": "Joining date",
+        "employmentType": "Employment type",
+        "status": "Status",
+        "leavingDate": "Leaving date",
+        "email": "Email",
+        "phone": "Phone",
+        "nationality": "Nationality",
+        "dateOfBirth": "Date of birth",
+        "address": "Address",
+        "emergencyName": "Emergency contact",
+        "emergencyPhone": "Emergency phone",
+        "basic": "Basic salary",
+        "housing": "Housing allowance",
+        "transport": "Transport allowance",
+        "other": "Other allowances",
+        "iban": "IBAN",
+        "notes": "Notes"
+      },
+      "bookings": {
+        "reference": "Reference",
+        "guest": "Guest name",
+        "email": "Email",
+        "phone": "Phone",
+        "nationality": "Nationality",
+        "arrival": "Arrival",
+        "departure": "Departure",
+        "unit": "Unit",
+        "adults": "Adults",
+        "children": "Children",
+        "source": "Source",
+        "total": "Total",
+        "paid": "Paid",
+        "method": "Payment method",
+        "status": "Status",
+        "notes": "Notes"
+      },
+      "expenses": {
+        "date": "Date",
+        "category": "Category",
+        "amount": "Amount",
+        "vat": "VAT",
+        "vatRecoverable": "VAT recoverable",
+        "vendor": "Vendor",
+        "method": "Payment method",
+        "paidOn": "Paid on",
+        "notes": "Notes"
+      }
+    },
+    "kinds": {
+      "units": {
+        "name": "Units",
+        "short": "Villas, rooms and apartments with their types.",
+        "title": "Import units",
+        "text": "Download the template, fill it in, then upload it. Nothing is saved until you confirm."
+      },
+      "guests": {
+        "name": "Guests",
+        "short": "Names, contact details and IDs.",
+        "title": "Import guests",
+        "text": "Download the template, fill it in, then upload it. Nothing is saved until you confirm. Guests who are already here are reported as errors, not added twice."
+      },
+      "bookings": {
+        "name": "Past bookings",
+        "short": "Finished stays from before you started here, for your reports.",
+        "title": "Import past bookings",
+        "text": "Download the template, fill it in, then upload it. Nothing is saved until you confirm. Only stays that are over can be imported. Guests get no message, and no invoice is issued."
+      },
+      "expenses": {
+        "name": "Expenses",
+        "short": "What was spent, by day and category.",
+        "title": "Import expenses",
+        "text": "Download the template, fill it in, then upload it. Nothing is saved until you confirm. Expenses above your approval limit wait for approval."
+      },
+      "employees": {
+        "name": "Employees",
+        "short": "Staff with their department and joining date.",
+        "title": "Import employees",
+        "text": "Download the template, fill it in, then upload it. Nothing is saved until you confirm. This does not give anyone access. Invite people under Users and roles."
+      }
+    }
   },
   "guests": {
     "title": "Guests",
@@ -1663,10 +1791,9 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "Property settings. Taxes, invoices, front desk rules, departments and leave rules are here; the rest arrives with later steps.",
+    "description": "Everything about this property in one place.",
     "taxes": {
       "title": "Taxes and fees",
-      "cardText": "VAT, service charge, municipality and tourism fees, in the order they are applied.",
       "description": "What is added to a booking's price and in which order. Existing bookings keep the taxes they were made with.",
       "add": "Add a tax or fee",
       "listTitle": "Taxes and fees",
@@ -1738,7 +1865,6 @@
     },
     "frontDesk": {
       "title": "Front desk",
-      "cardText": "Suggested early check-in and late check-out fees, and the days of your weekend.",
       "description": "What the front desk suggests at check-in and check-out. Staff can change the amount for each booking.",
       "early": "Early check-in fee",
       "earlyText": "Suggested when a guest arrives before {time}.",
@@ -1752,8 +1878,6 @@
       "amount": "Amount (AED)",
       "percent": "Share of one night (%)",
       "zeroHint": "Before tax. Use 0 for no fee.",
-      "weekend": "Weekend days",
-      "weekendText": "Shaded on the reservations calendar. Weekend prices are set on each rate plan.",
       "save": "Save",
       "saved": "Front desk settings saved",
       "readOnly": "You can see these settings but not change them.",
@@ -1761,7 +1885,6 @@
     },
     "invoices": {
       "title": "Invoices",
-      "cardText": "Legal details, logo, numbering and what the invoice shows.",
       "description": "What is printed on tax invoices and credit notes. Documents already issued never change.",
       "loadError": "The invoice settings could not be loaded.",
       "supplier": "Legal details",
@@ -1810,7 +1933,6 @@
     },
     "employees": {
       "title": "Departments and leave",
-      "cardText": "Departments, designations and the rules for annual and sick leave.",
       "description": "These apply to the whole organization, at every property.",
       "departments": "Departments",
       "add": "Add department",
@@ -1859,6 +1981,438 @@
         "confirm": "These rules were checked with HR",
         "save": "Save rules",
         "saved": "Leave rules saved"
+      }
+    },
+    "back": "All settings",
+    "groups": {
+      "property": "Property",
+      "money": "Money",
+      "bookings": "Bookings",
+      "team": "Team",
+      "system": "System"
+    },
+    "sections": {
+      "details": "Property details",
+      "photos": "Photos",
+      "hours": "Times and weekend",
+      "policies": "Policies",
+      "taxes": "Taxes and fees",
+      "invoices": "Invoices",
+      "payment-methods": "Payment methods",
+      "expense-categories": "Expense categories",
+      "front-desk": "Front desk",
+      "meal-plans": "Meal plans",
+      "booking-sources": "Booking sources",
+      "users": "Users and roles",
+      "employees": "Departments and leave",
+      "notifications": "Notifications",
+      "data": "Import and export",
+      "integrations": "Integrations"
+    },
+    "property": {
+      "save": "Save",
+      "saved": "Settings saved",
+      "readOnly": "Only owners and managers can change these settings.",
+      "conflict": "Another property already uses this code or web address.",
+      "loadError": "The property could not be loaded.",
+      "retry": "Try again"
+    },
+    "details": {
+      "title": "Property details",
+      "description": "Name, address and contact details, as guests and invoices see them."
+    },
+    "photos": {
+      "title": "Photos",
+      "description": "The cover photo is shown on the property card."
+    },
+    "hours": {
+      "title": "Times and weekend",
+      "description": "Check-in and check-out times, and the days that count as your weekend.",
+      "weekend": "Weekend days",
+      "weekendText": "Shaded on the reservations calendar. Weekend prices are set on each rate plan."
+    },
+    "policies": {
+      "title": "Policies",
+      "description": "House rules in your own words. Your website can show them before a guest books.",
+      "topics": {
+        "checkIn": {
+          "name": "Check-in and check-out",
+          "hint": "For example the documents guests need, or how late they can arrive."
+        },
+        "cancellation": {
+          "name": "Cancellation",
+          "hint": "A summary for guests. The fee itself comes from the rate plan."
+        },
+        "children": {
+          "name": "Children and extra beds",
+          "hint": "Ages, cots and extra beds."
+        },
+        "pets": {
+          "name": "Pets",
+          "hint": "Whether pets are welcome, and where."
+        },
+        "smoking": {
+          "name": "Smoking",
+          "hint": "Where smoking is allowed."
+        },
+        "other": {
+          "name": "Other rules",
+          "hint": "Quiet hours, visitors, the pool."
+        }
+      }
+    },
+    "options": {
+      "note": "This only changes what can be chosen from now on. Existing records keep what they have.",
+      "paymentMethods": {
+        "title": "Payment methods",
+        "description": "What staff can choose when they take a payment."
+      },
+      "mealPlans": {
+        "title": "Meal plans",
+        "description": "What a rate plan can include."
+      },
+      "bookingSources": {
+        "title": "Booking sources",
+        "description": "Where a new booking can come from."
+      }
+    },
+    "expenseCategories": {
+      "title": "Expense categories",
+      "description": "What expenses are sorted by, with the budget of this month.",
+      "add": "New category",
+      "edit": "Edit {name}",
+      "off": "Not in use",
+      "noBudget": "No budget"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Your own choice. Colleagues set theirs themselves.",
+      "email": "Emails",
+      "emailText": "The bell always shows all of these. Choose which ones you also get by email.",
+      "none": "Your role gets no notifications.",
+      "saved": "Your choice is saved",
+      "retry": "Try again",
+      "kinds": {
+        "website_booking": {
+          "name": "New website booking",
+          "text": "A guest booked on your website."
+        },
+        "booking_cancelled": {
+          "name": "Booking cancelled",
+          "text": "By a guest on the website or by a colleague."
+        },
+        "deposit_unpaid": {
+          "name": "Arrival with an unpaid deposit",
+          "text": "The guest arrives today or tomorrow."
+        },
+        "expense_approval": {
+          "name": "Expense waiting for approval",
+          "text": "Someone handed in an expense that needs a decision."
+        },
+        "document_expiring": {
+          "name": "Staff document expiring",
+          "text": "A passport, visa or other paper runs out soon."
+        },
+        "night_audit": {
+          "name": "Night audit not done",
+          "text": "The business day was not closed in time."
+        }
+      }
+    },
+    "data": {
+      "title": "Import and export",
+      "description": "Bring in lists from Excel, and take your own data out.",
+      "import": "Import from Excel",
+      "importText": "Download the template, fill it in and upload it. Every row is checked before anything is saved.",
+      "start": "Import",
+      "export": "Export everything",
+      "exportText": "One Excel file with the guests, bookings, payments, invoices, expenses, employees and units of all your properties. It includes salaries, so keep it safe. ID numbers of guests are shortened and uploaded documents are not in it.",
+      "exportAll": "Export to Excel",
+      "exporting": "Preparing the file…",
+      "exported": "Your export is ready"
+    },
+    "team": {
+      "title": "Users and roles",
+      "description": "Who can open this property, and what they can do in it.",
+      "invite": "Invite someone",
+      "loadError": "The users could not be loaded.",
+      "retry": "Try again",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "you": "You",
+      "allProperties": "All properties",
+      "lastSeen": "Last signed in {at}",
+      "neverSeen": "Has not signed in yet",
+      "roleOf": "Role of {name}",
+      "changed": "The role of {name} is changed",
+      "lastOwner": "This cannot be changed. The organization needs at least one owner, and nobody can hold the same role twice.",
+      "remove": "Remove {name}",
+      "removeTitle": "Remove {name}?",
+      "removeText": "They can no longer open {property}. What they did stays in the records.",
+      "removeTextAll": "They lose access to all properties. What they did stays in the records.",
+      "removeConfirm": "Remove access",
+      "removed": "{name} is removed",
+      "invitations": "Open invitations",
+      "expires": "Can be accepted until {at}",
+      "revoke": "Withdraw",
+      "revokeFor": "Withdraw the invitation of {email}",
+      "revoked": "The invitation to {email} is withdrawn",
+      "roles": "Roles",
+      "rolesText": "The standard roles fit most teams. An owner can add roles of their own.",
+      "newRole": "New role",
+      "custom": "Custom",
+      "roleUses": "{permissions, plural, one {# permission} other {# permissions}}, {uses, plural, =0 {not in use} one {used by # person} other {used by # people}}",
+      "viewRole": "See what {name} can do",
+      "editRole": "Edit {name}",
+      "deleteRole": "Delete {name}",
+      "deleteRoleTitle": "Delete the role {name}?",
+      "deleteRoleText": "Nobody has this role. This cannot be undone.",
+      "deleteRoleConfirm": "Delete role",
+      "roleDeleted": "The role {name} is deleted",
+      "roleInUse": "People or open invitations have this role. Give them another one first.",
+      "inviteDialog": {
+        "title": "Invite someone",
+        "text": "They get an email with a link to set a password and sign in.",
+        "email": "Email",
+        "role": "Role",
+        "where": "Works at",
+        "everywhere": "All properties",
+        "cancel": "Cancel",
+        "send": "Send invitation",
+        "sent": "Invitation sent to {email}",
+        "conflict": "This person already has that role."
+      },
+      "roleDialog": {
+        "new": "New role",
+        "edit": "Edit role",
+        "text": "Tick what people with this role can do.",
+        "usedText": "{count, plural, one {# person has this role. The change counts for them at once.} other {# people have this role. The change counts for them at once.}}",
+        "viewText": "What people with this role can do.",
+        "name": "Name",
+        "namePlaceholder": "For example Night manager",
+        "taken": "Another role has this name.",
+        "groups": {
+          "bookings": "Bookings and guests",
+          "units": "Property and units",
+          "money": "Money",
+          "people": "People",
+          "insight": "Reports and settings"
+        },
+        "all": "Everything in {group}",
+        "count": "{count} of {total}",
+        "ownerOnly": "Owners can also manage the organization and override expense limits. These two cannot be given to another role.",
+        "close": "Close",
+        "cancel": "Cancel",
+        "save": "Save role",
+        "saved": "The role {name} is saved"
+      },
+      "permissions": {
+        "bookings": {
+          "view": "See bookings and the calendar",
+          "create": "Make bookings",
+          "update": "Change bookings, check in and out",
+          "cancel": "Cancel bookings",
+          "checkOutUnpaid": "Check out a guest who still owes money",
+          "undoStay": "Undo a check-in or check-out"
+        },
+        "nightAudit": {
+          "run": "Close the business day"
+        },
+        "guests": {
+          "view": "See guests",
+          "manage": "Add and change guests",
+          "idDocuments": {
+            "view": "Open guests' ID documents"
+          }
+        },
+        "properties": {
+          "view": "Open the property",
+          "manage": "Change the property and its settings"
+        },
+        "units": {
+          "view": "See units",
+          "manage": "Add and change units"
+        },
+        "rates": {
+          "view": "See rates",
+          "manage": "Change rates"
+        },
+        "housekeeping": {
+          "view": "See housekeeping",
+          "manage": "Update housekeeping"
+        },
+        "payments": {
+          "view": "See payments",
+          "record": "Take payments",
+          "refund": "Refund payments"
+        },
+        "invoices": {
+          "view": "See invoices",
+          "issue": "Issue invoices",
+          "manage": "Issue credit notes"
+        },
+        "expenses": {
+          "view": "See all expenses",
+          "create": "Hand in expenses",
+          "approve": "Approve expenses and set budgets"
+        },
+        "employees": {
+          "view": "See employees",
+          "manage": "Add and change employees",
+          "documents": {
+            "view": "Open employees' documents"
+          }
+        },
+        "payroll": {
+          "view": "See salaries and bank details",
+          "run": "Run payroll"
+        },
+        "reports": {
+          "operational": {
+            "view": "Operational reports"
+          },
+          "financial": {
+            "view": "Financial reports"
+          }
+        },
+        "audit": {
+          "view": "See the activity log"
+        },
+        "files": {
+          "view": "Open files",
+          "upload": "Upload files"
+        },
+        "settings": {
+          "view": "See settings",
+          "manage": "Change taxes, API keys and other settings"
+        },
+        "users": {
+          "view": "See users",
+          "manage": "Invite people and change roles"
+        }
+      }
+    },
+    "integrations": {
+      "title": "Integrations",
+      "description": "Let your own website show availability and take bookings.",
+      "retry": "Try again",
+      "done": "Done",
+      "copy": "Copy {name}",
+      "copied": "Copied",
+      "copyFailed": "Your browser did not allow copying. Select the text instead.",
+      "address": "API address",
+      "addressText": "Your web developer needs this address, a key, and the developer guide. A key can make {limit} calls a minute.",
+      "keys": {
+        "title": "API keys",
+        "text": "Each website or system gets its own key, so that you can revoke one without touching the others.",
+        "create": "Create key",
+        "empty": "No keys yet",
+        "created": "Created by {by}, {at}",
+        "used": "Last used {at}",
+        "unused": "Never used",
+        "revoked": "Revoked",
+        "revoke": "Revoke",
+        "revokeNamed": "Revoke {name}",
+        "revokeTitle": "Revoke {name}?",
+        "revokeText": "Whatever uses this key stops working at once. This cannot be undone.",
+        "revokedToast": "{name} is revoked",
+        "dialogTitle": "Create an API key",
+        "dialogText": "The key works for this property only.",
+        "name": "Name",
+        "nameHint": "Where it is used, for example Website.",
+        "scope": "What it can do",
+        "cancel": "Cancel",
+        "limit": "This property already has 20 keys. Revoke one that is not used.",
+        "ready": "Your new key",
+        "readyText": "Copy it now. For your safety it is not shown again.",
+        "key": "API key",
+        "scopes": {
+          "availability": {
+            "read": {
+              "name": "Read availability",
+              "text": "Free units and prices for given dates."
+            }
+          },
+          "bookings": {
+            "create": {
+              "name": "Make bookings",
+              "text": "New bookings from the website."
+            },
+            "cancel": {
+              "name": "Cancel bookings",
+              "text": "Only bookings that were made on the website."
+            }
+          }
+        }
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "text": "We send a signed message to your website when something happens to a booking.",
+        "add": "Add webhook",
+        "empty": "No webhooks yet",
+        "paused": "Paused",
+        "edit": "Edit {url}",
+        "delete": "Delete {url}",
+        "deleteTitle": "Delete this webhook?",
+        "deleteText": "Nothing is sent to {url} any more.",
+        "deleteConfirm": "Delete",
+        "deleted": "Webhook deleted",
+        "addTitle": "Add a webhook",
+        "editTitle": "Edit webhook",
+        "dialogText": "Your web developer gives you the address.",
+        "url": "Address",
+        "urlHint": "A public address that starts with https.",
+        "send": "Send a message for",
+        "active": "Send messages",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saved": "Webhook saved",
+        "limit": "A property can have up to 5 webhooks.",
+        "ready": "Your signing secret",
+        "readyText": "Copy it now. It proves that a message comes from us, and it is not shown again.",
+        "secret": "signing secret",
+        "events": {
+          "booking": {
+            "created": {
+              "name": "Booking made",
+              "text": "By anyone, not only on the website."
+            },
+            "cancelled": {
+              "name": "Booking cancelled",
+              "text": "By anyone, not only on the website."
+            }
+          }
+        }
+      },
+      "deliveries": {
+        "title": "Delivery log",
+        "text": "A message that does not arrive is sent again for up to 21 hours.",
+        "empty": "Nothing was sent yet.",
+        "line": "{event}, {reference}",
+        "tries": "{at}, {count, plural, =0 {not tried yet} one {# try} other {# tries}}, {answer}",
+        "answered": "answer {status}",
+        "noAnswer": "no answer",
+        "notSent": "waiting",
+        "next": "Next try {at}",
+        "status": {
+          "pending": "Waiting",
+          "delivered": "Delivered",
+          "failed": "Not delivered"
+        },
+        "resend": "Send again",
+        "resendNamed": "Send the message about {reference} again",
+        "resent": "The message arrived",
+        "resendFailed": "The message did not arrive this time either"
+      },
+      "calls": {
+        "title": "Recent calls",
+        "text": "What was asked with your keys.",
+        "empty": "No calls yet.",
+        "time": "Time",
+        "key": "Key",
+        "request": "Request",
+        "result": "Result",
+        "ms": "Took",
+        "took": "{ms} ms"
       }
     }
   },

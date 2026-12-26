@@ -10,6 +10,7 @@ import { DatePicker } from '@/components/kit/date-picker';
 import { Drawer } from '@/components/kit/drawer';
 import { toast } from '@/components/kit/toast';
 import { Field } from '@/components/properties/wizard/field';
+import { useOffered } from '@/components/units/use-current-property';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -62,6 +63,7 @@ function EditorBody({ propertyId, editing, canManage, onClose }: Props & { editi
   const tp = useTranslations('rates.plans');
   const message = useApiErrorMessage();
   const types = useUnitTypes(propertyId);
+  const mealPlans = useOffered().mealPlans;
   const plan = editing === 'new' ? null : editing;
   const [v, setV] = useState({
     name: plan?.name ?? '',
@@ -72,7 +74,7 @@ function EditorBody({ propertyId, editing, canManage, onClose }: Props & { editi
     maxStay: plan?.maxStay != null ? String(plan.maxStay) : '',
     extraAdult: plan ? filsToAedInput(plan.extraAdult) : '0',
     extraChild: plan ? filsToAedInput(plan.extraChild) : '0',
-    mealPlan: plan?.mealPlan ?? 'room_only',
+    mealPlan: plan?.mealPlan ?? mealPlans[0]!,
     policy: plan?.cancellation.policy ?? 'moderate',
     freeUntilDays: String(plan?.cancellation.freeUntilDays ?? 3),
     penaltyNights: String(plan?.cancellation.penaltyNights ?? 1),
@@ -239,7 +241,7 @@ function EditorBody({ propertyId, editing, canManage, onClose }: Props & { editi
           <Field label={t('meal')} invalid={bad.has('mealPlan')} className="sm:col-span-2">
             {(p) => (
               <Select {...p} value={v.mealPlan} onChange={set('mealPlan')}>
-                {MEAL_PLANS.map((m) => (
+                {MEAL_PLANS.filter((m) => m === v.mealPlan || mealPlans.includes(m)).map((m) => (
                   <option key={m} value={m}>{tp(`mealPlans.${m}`)}</option>
                 ))}
               </Select>

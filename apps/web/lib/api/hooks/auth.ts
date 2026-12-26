@@ -32,7 +32,7 @@ export function useCreateInvite() {
   return useMutation({
     mutationFn: (input: { email: string; role: InviteRecord['role']; propertyId?: string; employeeId?: string }) =>
       api.post<InviteRecord>('/api/v1/invites', { body: input }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invites.all }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.invites.all }), queryClient.invalidateQueries({ queryKey: queryKeys.team.all })]),
   });
 }
 
@@ -40,6 +40,6 @@ export function useRevokeInvite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete<{ revoked: true }>(`/api/v1/invites/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invites.all }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.invites.all }), queryClient.invalidateQueries({ queryKey: queryKeys.team.all })]),
   });
 }

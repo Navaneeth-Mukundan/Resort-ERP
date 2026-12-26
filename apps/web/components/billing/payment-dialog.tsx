@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, X } from 'lucide-react';
-import { PAYMENT_METHODS, formatAed, needsReference } from '@resort/shared';
+import { formatAed, needsReference } from '@resort/shared';
 import type { PaymentMethod } from '@resort/shared';
 import { parseAed } from '@/components/bookings/aed';
 import { toast } from '@/components/kit/toast';
 import { Field } from '@/components/properties/wizard/field';
+import { useOffered } from '@/components/units/use-current-property';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input, Select } from '@/components/ui/input';
@@ -41,7 +42,9 @@ export function PaymentDialog({ propertyId, folioId, balance, maxPayment, deposi
   const tm = useTranslations('billing.methods');
   const message = useApiErrorMessage();
   const [kind, setKind] = useState<'deposit' | 'payment'>(deposit ? 'deposit' : 'payment');
-  const [parts, setParts] = useState<Part[]>([{ amount: toBox(balance), method: 'card', reference: '' }]);
+  const methods = useOffered().paymentMethods;
+  const [chosen, setParts] = useState<Part[]>([{ amount: toBox(balance), method: 'card', reference: '' }]);
+  const parts = chosen.map((p) => (methods.includes(p.method) ? p : { ...p, method: methods[0]! }));
   const amounts = parts.map((p) => parseAed(p.amount));
   const total = amounts.reduce<number>((s, a) => s + (a ?? 0), 0);
   const over = maxPayment !== null && total > maxPayment;
@@ -73,7 +76,7 @@ export function PaymentDialog({ propertyId, folioId, balance, maxPayment, deposi
                   <Field label={t('method')}>
                     {(p) => (
                       <Select {...p} value={part.method} onChange={(e) => change(i, { method: e.target.value as PaymentMethod })}>
-                        {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{tm(m)}</option>)}
+                        {methods.map((m) => <option key={m} value={m}>{tm(m)}</option>)}
                       </Select>
                     )}
                   </Field>

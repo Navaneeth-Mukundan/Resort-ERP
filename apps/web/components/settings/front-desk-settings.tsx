@@ -17,7 +17,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { propertiesApi, useProperty, usePropertyMutation } from '@/lib/api/hooks/properties';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { useSession } from '@/lib/auth/session';
-import { cn } from '@/lib/utils';
 
 interface FeeDraft {
   mode: StayFee['mode'];
@@ -58,42 +57,19 @@ function FeeFields({ title, text, draft, onChange, disabled }: { title: string; 
 
 function SettingsForm({ property }: { property: PropertyRecord }) {
   const t = useTranslations('settings.frontDesk');
-  const td = useTranslations('rates.plans.editor.days');
   const message = useApiErrorMessage();
   const canEdit = useSession().can('properties.manage');
   const [early, setEarly] = useState(draftOf(property.earlyCheckInFee));
   const [late, setLate] = useState(draftOf(property.lateCheckOutFee));
-  const [weekend, setWeekend] = useState(property.weekendDays);
   const earlyCheckInFee = feeOf(early);
   const lateCheckOutFee = feeOf(late);
-  const save = usePropertyMutation(() => propertiesApi.update(property.id, { earlyCheckInFee: earlyCheckInFee!, lateCheckOutFee: lateCheckOutFee!, weekendDays: [...weekend].sort() }));
+  const save = usePropertyMutation(() => propertiesApi.update(property.id, { earlyCheckInFee: earlyCheckInFee!, lateCheckOutFee: lateCheckOutFee! }));
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <FeeFields title={t('early')} text={t('earlyText', { time: property.checkInTime })} draft={early} onChange={setEarly} disabled={!canEdit} />
         <FeeFields title={t('late')} text={t('lateText', { time: property.checkOutTime })} draft={late} onChange={setLate} disabled={!canEdit} />
       </div>
-      <Card className="space-y-4">
-        <div>
-          <CardTitle>{t('weekend')}</CardTitle>
-          <p className="mt-1 text-small text-muted">{t('weekendText')}</p>
-        </div>
-        <ul className="flex flex-wrap gap-2">
-          {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-            <li key={d}>
-              <button
-                type="button"
-                disabled={!canEdit}
-                aria-pressed={weekend.includes(d)}
-                onClick={() => setWeekend(weekend.includes(d) ? weekend.filter((x) => x !== d) : [...weekend, d])}
-                className={cn('rounded-full px-4 py-1.5 text-small transition-colors duration-fast ease-standard disabled:opacity-50', weekend.includes(d) ? 'bg-ink text-bg' : 'bg-surface-2 text-muted hover:text-ink')}
-              >
-                {td(String(d))}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
       {canEdit ? (
         <div className="flex justify-end">
           <Button
@@ -111,7 +87,7 @@ function SettingsForm({ property }: { property: PropertyRecord }) {
   );
 }
 
-/** Settings, Front desk: the suggested early check-in and late check-out fees, and the days that count as the weekend. */
+/** Settings, Front desk: the suggested early check-in and late check-out fees. */
 export function FrontDeskSettings() {
   const t = useTranslations('settings.frontDesk');
   const property = useProperty(useCurrentProperty()?.id);

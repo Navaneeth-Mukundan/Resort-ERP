@@ -39,6 +39,9 @@ const config: ApiConfig = {
   refreshPath: '/api/v1/auth/refresh',
 };
 
+/** Shown to people who connect something to the API. */
+export const API_URL = config.baseUrl;
+
 let handlers: ApiHandlers = {};
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
