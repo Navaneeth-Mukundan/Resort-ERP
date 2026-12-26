@@ -14,7 +14,7 @@ export const SIGNATURES: Record<string, (head: Buffer) => boolean> = {
   'image/webp': (h) => h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP',
 };
 
-const safeName = (name: string): string =>
+export const safeName = (name: string): string =>
   [...name]
     .map((ch) => (ch.charCodeAt(0) < 32 || '\\/"'.includes(ch) ? '_' : ch))
     .join('')

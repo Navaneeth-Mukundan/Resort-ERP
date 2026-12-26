@@ -5,6 +5,7 @@ import { frontDeskOf } from '../bookings/front-desk-routes';
 import { dailyMetrics, outstandingTotal, overbookedDays, sumDays, todayCounts } from '../bookings/metrics';
 import { Booking } from '../bookings/models';
 import type { PropertyInfo, Scope } from '../bookings/service';
+import { countExpiring } from '../employees/documents';
 import { budgetReport, costPerDay, pendingCount } from '../expenses/service';
 import { Unit } from './models';
 import { currentBlocks } from './units-service';
@@ -16,14 +17,14 @@ const TREND_DAYS = 30;
 const monthStart = (day: string, back = 0): string => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 - back, 1)).toISOString().slice(0, 10);
 
 /** Everything the property dashboard shows for the open business day, worked out from bookings, folios and units. */
-export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { financial: boolean; payments: boolean; expenses: boolean; approve: boolean; approvesOwn: boolean; userId: Types.ObjectId }): Promise<DashboardData> {
+export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { financial: boolean; payments: boolean; expenses: boolean; approve: boolean; approvesOwn: boolean; documents: boolean; userId: Types.ObjectId }): Promise<DashboardData> {
   const { propertyId } = scope;
   const today = property.day.date;
   const trendFrom = addDays(today, 1 - TREND_DAYS);
   const oldestMonth = monthStart(today, MONTHS - 1);
   const from = see.financial && oldestMonth < trendFrom ? oldestMonth : trendFrom;
 
-  const [days, counts, desk, units, blocks, outstanding, sources, overbooked, any, costs, budget, pendingApprovals] = await Promise.all([
+  const [days, counts, desk, units, blocks, outstanding, sources, overbooked, any, costs, budget, pendingApprovals, documents] = await Promise.all([
     dailyMetrics(propertyId, from, today, today, see.financial),
     todayCounts(propertyId, today),
     frontDeskOf(scope, today),
@@ -36,6 +37,7 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
     see.financial || see.expenses ? costPerDay(propertyId, oldestMonth, today) : [],
     see.expenses ? budgetReport(scope, today.slice(0, 7)) : null,
     see.approve ? pendingCount(propertyId, see.approvesOwn ? null : see.userId) : 0,
+    see.documents ? countExpiring(propertyId, property.day.calendarDay) : { expired: 0, soon: 0 },
   ]);
 
   const status = Object.fromEntries(UNIT_STATUSES.map((s) => [s, 0])) as Record<UnitStatus, number>;
@@ -81,6 +83,7 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
       lateArrivals: desk.arrivals.filter((r) => r.overdue).length,
       overstays: desk.departures.filter((r) => r.overdue).length,
       pendingApprovals,
+      documents,
       overbooked,
     },
   };

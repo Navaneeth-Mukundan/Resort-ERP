@@ -24,7 +24,7 @@ function keyFrom(env: Env): Buffer {
   return Buffer.from(hkdfSync('sha256', env.JWT_SECRET, 'resort-os', 'guest-id-documents', 32));
 }
 
-/** AES-256-GCM for guest ID images: stored files are unreadable without the key and tamper-evident. */
+/** AES-256-GCM for the ID images of guests and the documents of staff: stored files are unreadable without the key and tamper-evident. */
 export function createIdCrypto(env: Env): IdCrypto {
   const key = keyFrom(env);
   return {

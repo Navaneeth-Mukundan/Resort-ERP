@@ -1,6 +1,5 @@
 import { Types } from 'mongoose';
 import type { QueryFilter } from 'mongoose';
-import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   ID_SIDES,
@@ -15,15 +14,14 @@ import {
 } from '@resort/shared';
 import type { DuplicateGroup, DuplicateReason, GuestFields, IdSide } from '@resort/shared';
 import { hasPermission } from '../../auth/access';
-import { AppError, forbidden, invalid, notFound } from '../../core/errors';
+import { forbidden, invalid, notFound } from '../../core/errors';
 import { ok } from '../../core/envelope';
 import { parseListQuery } from '../../core/list';
 import type { ListConfig } from '../../core/list';
-import { requireOrgContext, runAsSystem } from '../../tenancy/context';
+import { runAsSystem } from '../../tenancy/context';
 import { softDeleteDoc } from '../../tenancy/plugin';
 import { diffChanges, writeAudit } from '../audit/service';
-import { SIGNATURES } from '../files/upload';
-import { newStorageKey } from '../files/local-storage';
+import { isViewLink, receiveEncrypted, sendDecrypted, signViewLink } from '../files/encrypted';
 import { createIdCrypto } from './crypto';
 import { Guest, GuestDocument } from './models';
 import type { GuestDoc, GuestDocumentDoc } from './models';
@@ -37,10 +35,7 @@ const listConfig: ListConfig = {
   defaultSort: 'lastName:asc',
 };
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A signed ID-image link lives for a minute: long enough to load the image, short enough not to be passed around. */
-const VIEW_LINK_SECONDS = 60;
 
 const oid = (id: string): Types.ObjectId => {
   if (!Types.ObjectId.isValid(id) || id.length !== 24) throw notFound('Guest');
@@ -232,27 +227,16 @@ export function guestRoutes(app: FastifyInstance): void {
   // ------------------------------------------------------------------ ID documents (encrypted at rest)
   app.post<P>('/api/v1/guests/:id/documents', { config: { permission: 'guests.manage' } }, async (request, reply) => {
     const guest = await load(request.params.id);
-    const maxBytes = Math.floor(app.env.MAX_UPLOAD_MB * 1024 * 1024);
-    const part = await request.file({ limits: { fileSize: maxBytes, files: 1 } });
-    if (!part) throw invalid({ file: 'Choose a file to upload' });
-    const field = part.fields.side;
-    const rawSide = field && !Array.isArray(field) && 'value' in field ? String(field.value) : '';
-    if (!(ID_SIDES as readonly string[]).includes(rawSide)) throw invalid({ side: 'Choose front or back' });
-    const side = rawSide as IdSide;
-    const sniff = SIGNATURES[part.mimetype];
-    if (!sniff || !(IMAGE_TYPES as readonly string[]).includes(part.mimetype)) throw new AppError('unsupported_media_type', 'That file type is not accepted here');
-    const plain = await part.toBuffer();
-    if (part.file.truncated) throw new AppError('payload_too_large', 'The upload is too large');
-    if (!sniff(plain.subarray(0, 16))) throw new AppError('unsupported_media_type', 'The file content does not match its type');
-
-    const ctx = requireOrgContext();
-    const key = newStorageKey(ctx.orgId);
-    const blob = idCrypto.encrypt(plain);
-    await app.storage.put(key, Readable.from([blob]), { maxBytes: blob.length + 1 });
+    let side: IdSide = 'front';
+    const file = await receiveEncrypted(app, request, idCrypto, ({ side: field }) => {
+      const raw = field && !Array.isArray(field) && 'value' in field ? String(field.value) : '';
+      if (!(ID_SIDES as readonly string[]).includes(raw)) throw invalid({ side: 'Choose front or back' });
+      side = raw as IdSide;
+    });
     // A new scan of the same side replaces the old one.
     const old = await GuestDocument.find({ guestId: guest._id, side });
     for (const o of old) await softDeleteDoc(o);
-    const doc = await GuestDocument.create({ guestId: guest._id, side, mimeType: part.mimetype, size: plain.length, storageKey: key });
+    const doc = await GuestDocument.create({ guestId: guest._id, side, mimeType: file.mimeType, size: file.size, storageKey: file.storageKey });
     await writeAudit({ action: 'guest.id_upload', entity: 'guest', entityId: String(guest._id), changes: [{ field: 'document', from: null, to: `${side}:${String(doc._id)}` }] });
     const guestLean = guest.toObject() as Lean<GuestDoc>;
     return reply.status(201).send(ok((await records([guestLean], request))[0]));
@@ -273,13 +257,7 @@ export function guestRoutes(app: FastifyInstance): void {
     const doc = await GuestDocument.findOne({ _id: oid(request.params.docId), guestId: guest._id }).lean<Lean<GuestDocumentDoc>>();
     if (!doc) throw notFound('Document');
     await writeAudit({ action: 'guest.id_view', entity: 'guest', entityId: String(guest._id), changes: [{ field: 'document', from: null, to: `${doc.side}:${String(doc._id)}` }] });
-    const expires = Date.now() + VIEW_LINK_SECONDS * 1000;
-    const signature = app.tokens.sign('guestdoc', `${doc._id}.${expires}`);
-    return ok({
-      url: `${app.env.API_URL}/api/v1/guest-documents/${String(doc._id)}/download?expires=${expires}&signature=${signature}`,
-      expiresAt: new Date(expires).toISOString(),
-      mimeType: doc.mimeType,
-    });
+    return ok(signViewLink(app, 'guestdoc', String(doc._id), `/api/v1/guest-documents/${String(doc._id)}/download`, doc.mimeType));
   });
 
   app.get<{ Params: { docId: string }; Querystring: { expires?: string; signature?: string } }>(
@@ -287,22 +265,10 @@ export function guestRoutes(app: FastifyInstance): void {
     { config: { public: true } },
     async (request, reply) => {
       const { docId } = request.params;
-      const { expires, signature } = request.query;
-      const expiresAt = Number(expires);
-      if (!signature || !Number.isFinite(expiresAt) || expiresAt < Date.now() || !Types.ObjectId.isValid(docId) || !app.tokens.verifySignature('guestdoc', `${docId}.${expires}`, signature)) {
-        throw forbidden('This link is invalid or has expired');
-      }
+      if (!Types.ObjectId.isValid(docId) || !isViewLink(app, 'guestdoc', docId, request.query)) throw forbidden('This link is invalid or has expired');
       const doc = await runAsSystem(() => GuestDocument.findById(docId).lean<Lean<GuestDocumentDoc>>());
       if (!doc) throw notFound('Document');
-      const chunks: Buffer[] = [];
-      for await (const chunk of (await app.storage.read(doc.storageKey)) as AsyncIterable<Buffer>) chunks.push(chunk);
-      const plain = idCrypto.decrypt(Buffer.concat(chunks));
-      return reply
-        .header('content-type', doc.mimeType)
-        .header('content-length', plain.length)
-        .header('x-content-type-options', 'nosniff')
-        .header('cache-control', 'private, no-store')
-        .send(plain);
+      return sendDecrypted(app, reply, idCrypto, doc);
     },
   );
 

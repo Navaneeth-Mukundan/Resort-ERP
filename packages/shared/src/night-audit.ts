@@ -188,6 +188,8 @@ export interface DashboardData {
     overstays: number;
     /** Expenses waiting for the caller's approval. Zero for people who may not approve. */
     pendingApprovals: number;
+    /** Staff documents that have expired, and that expire in the next 60 days. Zero for people who may not see them. */
+    documents: { expired: number; soon: number };
     /** Days in the next 30 with a booking on a unit that is out of order. */
     overbooked: DateString[];
   };

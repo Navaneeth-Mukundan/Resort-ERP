@@ -43,6 +43,9 @@ export const PERMISSIONS = [
   // People
   'employees.view',
   'employees.manage',
+  // Passports, visas and other papers of the staff. Every opened file is logged
+  'employees.documents.view',
+  // Salaries, bank accounts and WPS numbers
   'payroll.view',
   'payroll.run',
   // Insight and administration

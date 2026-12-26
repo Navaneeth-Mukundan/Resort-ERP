@@ -122,6 +122,12 @@ export type UpdateExpenseCategoryInput = z.input<typeof updateExpenseCategorySch
 export const setBudgetSchema = z.object({ from: monthSchema, amount: money.nullable() }).strict();
 export type SetBudgetInput = z.input<typeof setBudgetSchema>;
 
+/** An optional IBAN, stored without spaces. */
+export const ibanField = z
+  .string()
+  .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+  .refine((s) => s === '' || isIban(s), 'This is not a valid IBAN');
+
 const line = (max: number) => z.string().trim().max(max).default('');
 export const vendorSchema = z
   .object({
@@ -132,11 +138,7 @@ export const vendorSchema = z
     email: z.union([z.literal(''), z.string().trim().toLowerCase().pipe(z.email().max(200))]).default(''),
     bankName: line(80),
     accountName: line(120),
-    iban: z
-      .string()
-      .transform((s) => s.replace(/\s+/g, '').toUpperCase())
-      .refine((s) => s === '' || isIban(s), 'This is not a valid IBAN')
-      .default(''),
+    iban: ibanField.default(''),
     /** Filled in by itself when the vendor is chosen on an expense. */
     categoryId: id.nullable().default(null),
     active: z.boolean().default(true),

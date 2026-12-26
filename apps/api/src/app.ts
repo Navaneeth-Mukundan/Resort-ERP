@@ -26,6 +26,7 @@ import { guestRoutes } from './modules/guests/routes';
 import { frontDeskRoutes } from './modules/bookings/front-desk-routes';
 import { billingRoutes } from './modules/billing/routes';
 import { bookingRoutes } from './modules/bookings/routes';
+import { employeeRoutes } from './modules/employees/routes';
 import { expenseRoutes } from './modules/expenses/routes';
 import { nightAuditRoutes } from './modules/night-audit/routes';
 import { unitRoutes } from './modules/properties/unit-routes';
@@ -92,6 +93,7 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     billingRoutes(scope);
     nightAuditRoutes(scope);
     expenseRoutes(scope);
+    employeeRoutes(scope);
     organizationRoutes(scope);
   });
   return app;

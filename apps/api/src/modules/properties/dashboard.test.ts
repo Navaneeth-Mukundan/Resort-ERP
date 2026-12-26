@@ -147,7 +147,7 @@ describe('dashboard numbers for the demo seed', () => {
     expect(d.sources.reduce((s, x) => s + x.count, 0)).toBe(recent.length);
     for (const s of d.sources) expect(s.count).toBe(recent.filter((b) => b.source === s.source).length);
     const due = bookings.filter((b) => b.status === 'checked_in' && b.departure <= today);
-    expect(d.alerts).toEqual({ unpaidDepartures: due.filter((b) => b.balance > 0).length, lateArrivals: 0, overstays: 0, overbooked: [], pendingApprovals: 3 });
+    expect(d.alerts).toEqual({ unpaidDepartures: due.filter((b) => b.balance > 0).length, lateArrivals: 0, overstays: 0, overbooked: [], pendingApprovals: 3, documents: { expired: 0, soon: 0 } });
   });
 
   it('matches the expenses, their budget and the profit of the overview', async () => {

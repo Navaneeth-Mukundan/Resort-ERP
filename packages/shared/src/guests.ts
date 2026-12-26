@@ -36,7 +36,8 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const optionalDate = z.union([isoDate, z.literal('')]);
 const text = (max: number) => z.string().trim().max(max);
 
-const phoneField = z
+/** An optional phone number, stored as E.164. */
+export const phoneField = z
   .string()
   .trim()
   .transform((v, ctx) => {

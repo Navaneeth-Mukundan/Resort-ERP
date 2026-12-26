@@ -9,7 +9,7 @@ import { Unit } from '../modules/properties/models';
 import { asOrg, nextSequence, todayInZone } from '../modules/bookings/service';
 
 /** A made-up account (999 is no real bank) with the right check digits. */
-function iban(account: number): string {
+export function iban(account: number): string {
   const bban = `999${String(account).padStart(16, '0')}`;
   for (let check = 2; check < 99; check++) {
     const full = `AE${String(check).padStart(2, '0')}${bban}`;

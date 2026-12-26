@@ -1,3 +1,4 @@
+import type { EmployeeDocumentType } from '@resort/shared';
 import type { MailMessage } from './mailer';
 
 type Locale = 'en' | 'ar';
@@ -18,6 +19,15 @@ const en = {
     nightAuditSubject: '{property}: {date} is still open',
     nightAuditBody:
       'Hi {name},\n\nThe business day {date} at {property} has not been closed yet. Run the night audit to post the room charges and move to the next day:\n\n{link}',
+    documentsSubject: 'Staff documents to renew at {property}',
+    documentsBody: 'Hi {name},\n\nThese staff documents at {property} need to be renewed:\n\n{list}\n\nThe whole list is here:\n\n{link}',
+    documentExpires: '- {employee}: {document} expires on {date}',
+    documentExpired: '- {employee}: {document} expired on {date}',
+    document_passport: 'passport',
+    document_visa: 'visa',
+    document_emirates_id: 'Emirates ID',
+    document_labour_card: 'labour card',
+    document_contract: 'contract',
     creditNoteSubject: 'Credit note {number} from {property}',
     creditNoteBody: 'Dear {name},\n\nCredit note {number} is attached as a PDF. It corrects invoice {corrects}.\n\nKind regards,\n{property}',
 };
@@ -49,6 +59,16 @@ export function inviteMail(
 
 export function nightAuditMail(to: string, locale: Locale, values: { name: string; property: string; date: string; link: string }): MailMessage {
   return { to, subject: fill(pick(locale, 'nightAuditSubject'), values), text: fill(pick(locale, 'nightAuditBody'), values) };
+}
+
+export function documentExpiryMail(
+  to: string,
+  locale: Locale,
+  values: { name: string; property: string; link: string },
+  documents: { employee: string; type: EmployeeDocumentType; date: string; expired: boolean }[],
+): MailMessage {
+  const list = documents.map((d) => fill(pick(locale, d.expired ? 'documentExpired' : 'documentExpires'), { employee: d.employee, document: pick(locale, `document_${d.type}`), date: d.date })).join('\n');
+  return { to, subject: fill(pick(locale, 'documentsSubject'), values), text: fill(pick(locale, 'documentsBody'), { ...values, list }) };
 }
 
 export function invoiceMail(

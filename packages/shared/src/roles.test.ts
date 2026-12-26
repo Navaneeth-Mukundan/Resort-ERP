@@ -31,6 +31,12 @@ describe('permissions and roles', () => {
     expect(roleHasPermission('accountant', 'expenses.approve')).toBe(true);
   });
 
+  it('shows salaries to finance and HR, and staff papers to HR', () => {
+    expect(ROLES.filter((r) => roleHasPermission(r, 'payroll.view'))).toEqual(['owner', 'general-manager', 'accountant', 'hr']);
+    expect(ROLES.filter((r) => roleHasPermission(r, 'employees.documents.view'))).toEqual(['owner', 'general-manager', 'hr']);
+    expect(ROLES.filter((r) => roleHasPermission(r, 'employees.manage'))).toEqual(['owner', 'general-manager', 'hr']);
+  });
+
   it('lets the front desk and managers close the day, nobody else', () => {
     expect(ROLES.filter((r) => roleHasPermission(r, 'nightAudit.run'))).toEqual(['owner', 'general-manager', 'front-office']);
   });
