@@ -32,7 +32,7 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | `GET /properties/stats` | `properties.view` | Numbers of the open business day per property, counted per unit. `outstanding` is the total of the outstanding report. Zeros with `hasBookings: false` until bookings exist; money is `null` without `reports.financial.view` |
 | `GET /properties/overview?from&to` | `reports.financial.view` | Combined and per-property revenue, expenses, profit, occupancy, ADR and RevPAR, at most two years. Without dates: the month so far, up to each property's business day. `hasData: false` until there is data |
 | `GET /properties/:propertyId` | `properties.view` | One property |
-| `PATCH /properties/:propertyId` | `properties.manage` | Partial update (details, hours, taxes, invoices, `setupStep`). A draft cannot be set `active` here |
+| `PATCH /properties/:propertyId` | `properties.manage` | Partial update (details, hours, taxes, invoices, `setupStep`, `policies` by topic, `options` with `paymentMethods`, `mealPlans` and `bookingSources`, at least one of each). A draft cannot be set `active` here |
 | `POST /properties/:propertyId/activate` | `properties.manage` | Checks location, times, at least one unit type and one unit (422 lists what is missing), then opens the property |
 | `DELETE /properties/:propertyId` | `properties.manage` | Drafts only (soft delete) |
 | `POST /properties/:propertyId/photos` | `properties.manage` | `multipart/form-data` with `file` (JPG, PNG, WebP). The first photo is the cover |
@@ -270,3 +270,64 @@ Every report takes `from` and `to` (required, at most 731 days) and `propertyId`
 **Tax.** Counted from the tax invoices and credit notes issued in the period, not from the nights stayed. Invoice lines that are a fee carry its name in `tax`. Bills that ended without an invoice are listed, and their VAT is not in the figures.
 
 **Budget.** For part of a month the budget is taken by days. A category without a budget counts as a budget of zero in `Left`.
+
+## Users and roles
+
+A role is the key of a system role or the id of a custom one, in memberships, invitations and `/me`. Custom ones also carry `roleName`.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /properties/:propertyId/members` | `users.view` | `{ members, invites }`: who works at this property or at all of them, and open invitations. `editable` says whether the caller may change the member |
+| `PATCH /properties/:propertyId/members/:membershipId` | `users.manage` | `{ role }`. 403 for yourself, for someone with more access than you, and for a role with more access than yours. 409 when it would leave the organization without an owner |
+| `DELETE /properties/:propertyId/members/:membershipId` | `users.manage` | Same rules. Takes this one membership away, not the account |
+| `GET /roles` | `users.view` | System roles, then custom ones, with their permissions and how many people and open invitations use them |
+| `POST /roles`, `PUT /roles/:id` | `org.manage` for all properties | `{ name, permissions }`. `properties.view` is always added; `org.manage` and `expenses.override` are refused. A change counts at once |
+| `DELETE /roles/:id` | same | 409 while someone has it |
+
+## Notifications
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /me/notifications` | session | `{ items, unread }`, the latest first. `data` holds raw values (days, fils, names) |
+| `POST /me/notifications/read` | session | `{ ids }`, or `{}` for all |
+| `GET`, `PUT /me/notification-preferences` | session | `{ email: { <kind>: true } }`, with only the kinds the person can get. Left-out kinds stay as they are |
+
+| Kind | Who is told | When |
+| --- | --- | --- |
+| `website_booking` | `bookings.update` | At once |
+| `booking_cancelled` | `bookings.update` | At once |
+| `deposit_unpaid` | `payments.record` | From 08:00 on the day before arrival, once per booking |
+| `expense_approval` | `expenses.approve` | When an expense is handed in for a decision |
+| `document_expiring` | `employees.documents.view` | 60, 30 and 7 days before expiry |
+| `night_audit` | `nightAudit.run` | When the business day was not closed in time |
+
+## Import and export
+
+`:kind` is `guests`, `employees`, `bookings` or `expenses`. Units keep their own routes. The caller needs every permission listed: guests `guests.manage`; employees `employees.manage`; bookings `settings.manage`, `bookings.create` and `payments.record`; expenses `expenses.approve`.
+
+| Route | Notes |
+| --- | --- |
+| `GET /properties/:propertyId/imports/:kind/template` | `{ filename, contentType, base64 }` |
+| `POST /properties/:propertyId/imports/:kind/parse` | Multipart `.xlsx`. Returns `{ headers, rows, suggested }` |
+| `POST /properties/:propertyId/imports/:kind` | `{ mapping, rows, dryRun, createMissing, skipInvalid }`. Returns what every row would do or did. `createMissing` adds departments and designations, or expense categories and vendors |
+| `GET /export` | `org.manage` for all properties. An `.xlsx` of the whole organization. Audit-logged |
+
+**Rows.** A guest with the email, ID number, or phone and name of an existing one is an error; so is an employee with the same number, or the same name and joining date, and an expense with the same date, category, amount and note. Salary columns need `payroll.view`. A row that fails while it is saved is reported, and the others go on.
+
+**Past bookings.** The departure is on or before the open business day. The total includes taxes, and VAT is taken out of it. No message, webhook or invoice goes out. A reference that starts with the property's own code is refused, so that it never collides with a new booking.
+
+**Expenses.** Above the approval limit they wait for approval, unless the importer holds `expenses.override`.
+
+## Integrations
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /properties/:propertyId/api-keys` | `settings.view` | Name, first characters, scopes, last use. Only a hash of the key is stored |
+| `POST /properties/:propertyId/api-keys` | `settings.manage` | `{ name, scopes }`. The answer has the `key`, this one time. At most 20 active |
+| `POST /properties/:propertyId/api-keys/:id/revoke` | `settings.manage` | Works at once and cannot be undone |
+| `GET /properties/:propertyId/api-calls` | `settings.view` | What was called with the keys |
+| `GET`, `POST /properties/:propertyId/webhooks`, `PUT`, `DELETE .../:id` | `settings.view` / `settings.manage` | `{ url, events, active }`. The answer to POST has the `secret`, this one time. Only public `https` addresses, unless `WEBHOOK_ALLOW_PRIVATE` is on for development. At most 5 |
+| `GET /properties/:propertyId/webhook-deliveries` | `settings.view` | Every message with its tries and the last answer |
+| `POST /properties/:propertyId/webhook-deliveries/:id/resend` | `settings.manage` | Sends it now and starts the tries over |
+
+The public routes (`/public/availability`, `/public/bookings`, `/public/bookings/:ref/cancel`) take an API key instead of a session. They are described in [WEBSITE_API.md](WEBSITE_API.md).

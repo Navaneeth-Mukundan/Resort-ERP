@@ -167,7 +167,7 @@ Organization (the owner's company)
 | Restaurant (Phase 2) | POS only |
 | Viewer | read-only dashboards and reports |
 
-- Permissions are fine-grained keys (`bookings.create`, `payments.refund`, `expenses.approve`, `payroll.run`, `reports.financial.view`…) defined in `packages/shared`. Roles are bundles of keys. The owner can create **custom roles** in Phase 2.
+- Permissions are fine-grained keys (`bookings.create`, `payments.refund`, `expenses.approve`, `payroll.run`, `reports.financial.view`…) defined in `packages/shared`. Roles are bundles of keys. The owner can create **custom roles** (built in step 17, earlier than planned).
 - The UI hides what a user can't do; the API enforces it regardless.
 
 ---
@@ -322,9 +322,11 @@ All with date range, property filter (or all properties for owner), export to Ex
 - Notifications: which emails go to whom.
 - Data: Excel import (guests, units, employees, past bookings, expenses) with a mapping step, row-by-row validation, error report and dry run; full export.
 - Integrations: API keys for the website (Phase 1 creates the keys and the inbound booking API, section 10).
+- As built (step 17): one page per section with the list at the start (on a phone the list is its own page). People see only the sections they may open. Payment methods, meal plans and booking sources can be switched off; records that already use them keep them, and refunds are not limited by the list. Custom roles belong to the organization and can hold every key except `org.manage` and `expenses.override`; nobody can give a role with more access than their own, or change their own role. The import takes past bookings only (departure on or before the open business day) and issues no invoices for them. The export covers the whole organization, only for an owner of all properties; guest ID numbers are shortened and uploaded files are not in it.
 
 ### 7.15 Notifications
 - In-app bell + email: new website booking, booking cancelled, arrival with unpaid deposit, expense awaiting approval, document expiring, night audit not done.
+- As built (step 17): everyone who holds the matching permission at the property is told, except the person who did it. Each person chooses their own emails; the bell always shows all. The night audit and document reminders use the same recipients, so the owner now gets the night audit email too, until they switch it off.
 
 ---
 
@@ -335,7 +337,7 @@ All with date range, property filter (or all properties for owner), export to Ex
 3. **Restaurant POS** — outlets, menu categories, items, modifiers, prices with taxes; table map; order taking (touch-friendly, tablet first); kitchen order tickets (screen + print); split / merge bills; discounts with permission; **post to room** (adds to the guest folio) or pay directly; shift open/close with cash count; F&B sales reports.
 4. **Payroll (UAE)** — monthly payroll run per property: basic, allowances, overtime, deductions, advances/loans, unpaid leave; payslips (PDF, email); **WPS salary file (SIF)** export in the format required by the client's bank; **end-of-service gratuity** calculator following UAE labour law (to be verified by the client's HR/accountant before go-live); payroll reports.
 5. **Online payments** — payment links for deposits (UAE gateway such as Network International, Telr, Stripe — client chooses).
-6. **Custom roles** — owner builds roles from permission keys.
+6. ~~**Custom roles**~~ (done in step 17).
 7. **City ledger** — corporate accounts billed monthly.
 8. **WhatsApp / SMS** notifications to guests (confirmation, pre-arrival, thank-you).
 
@@ -359,6 +361,7 @@ All with date range, property filter (or all properties for owner), export to Ex
   - `POST /api/v1/public/bookings/{ref}/cancel`.
   - Optional outbound **webhooks** (booking.created, booking.cancelled) signed with HMAC.
   - Rate limited per key; all calls logged.
+  - As built (step 17): the guide for the client's web developer is `docs/WEBSITE_API.md`. A key belongs to one property. The website's server calls the API, not the browser. A website booking is confirmed and unpaid, because online payment is Phase 2. Only bookings made on the website can be cancelled through the API. Webhooks carry no guest details.
 - Real-time events (Socket.IO, authenticated, scoped by property room): `booking.created`, `booking.updated`, `unit.status.changed`, `dashboard.refresh`.
 
 ---
