@@ -193,6 +193,16 @@ async function settle(row: BookingRow, today: string, rand: () => number, pick: 
   set.paid = paid;
   set.balance = row.total - paid;
   set.depositAmount = payments.find((p) => p.kind === 'deposit')?.amount ?? Math.round(row.total * 0.3);
+  if (status !== 'confirmed') {
+    const line = row.units[0]!;
+    const by = 'Front desk';
+    const leftAt = status === 'checked_out' ? new Date(`${row.departure}T10:40:00+04:00`) : null;
+    const stay = { checkedInAt: new Date(`${row.arrival}T15:05:00+04:00`), checkedInBy: by, checkedOutAt: leftAt, checkedOutBy: leftAt ? by : '', leftOn: leftAt ? row.departure : null, keyNumber: '', guestIds: [], moves: [] };
+    set.units = [{ ...line, stay }, ...row.units.slice(1)];
+    if (leftAt && row.total > paid) set.openBalance = { amount: row.total - paid, reason: 'Guest pays by bank transfer', at: leftAt, by };
+    // Later arrivals run after earlier ones, so a unit left and taken again today ends up occupied.
+    if (!leftAt || row.departure === today) await Unit.updateOne({ _id: line.unitId }, { $set: { status: leftAt ? 'vacant_dirty' : 'occupied' } });
+  }
   await Booking.updateOne({ _id: row._id }, { $set: { ...set, payments } }, { timestamps: false });
   await audit(row, 'booking.create');
 }
