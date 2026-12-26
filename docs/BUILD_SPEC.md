@@ -188,7 +188,7 @@ Every document has: `_id`, `orgId`, `propertyId` (when property-scoped), `create
 | `ratePlans` | name, unitTypeId, base nightly rate, weekend rate, seasonal overrides (date ranges), min/max stay, extra adult/child charge, meal plan (room only / breakfast / half board / full board), cancellation policy, active |
 | `guests` | title, first/last name, nationality, ID type (Emirates ID / passport / other), ID number, ID expiry, ID images, date of birth, phone, email, address, company, VIP flag, tags, preferences, notes, blacklist flag + reason, marketing consent |
 | `bookings` | confirmation no., source (direct / walk-in / phone / website / booking_com / makemytrip / other), external ref, status, arrival, departure, nights, guests (primary + additional), adults/children, booked units (one or many), rate plan, nightly prices, special requests, deposit due/paid, notes, cancellation info, group id |
-| `stays` | bookingId, unitId, actual check-in/out time, staff who did it, key/card no., room moves history |
+| `stays` (kept on the booking's unit line as `units[].stay`, not a separate collection) | actual check-in/out time, staff who did it, key/card no., room moves history |
 | `folios` | bookingId (or walk-in/restaurant), lines (room night, extra, fee, tax, discount, payment, refund), balance, status (open / closed) |
 | `invoices` | number (sequential per property), type (tax invoice / proforma / credit note), folioId, customer (+ customer TRN for B2B), lines, subtotal, taxes breakdown, total, issuedAt, PDF file |
 | `payments` | folioId, method (cash / card / bank transfer / online / city ledger), amount (fils), reference, receivedBy, at, refundOf |

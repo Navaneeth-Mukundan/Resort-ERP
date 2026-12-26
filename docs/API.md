@@ -92,7 +92,11 @@ All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, d
 | `POST /bookings/:id/duplicate` | `bookings.create` | Copies a booking to new dates, re-priced and re-checked |
 | `POST /bookings/:id/payments` | `payments.record` | Deposit or payment. A cancelled or no-show booking accepts payments up to its open fee |
 | `POST /bookings/:id/write-off` | `payments.refund` | `{ reason }` gives up the unpaid fee of a cancelled or no-show booking; logged |
-| `GET /properties/:id/calendar?from=YYYY-MM-DD&days=1..62` | `bookings.view` | Tape chart data: units grouped by unit type (natural order), one bar per unit stay with its own dates, status and source, and out-of-order blocks. Moves and resizes use `preview-change` and `PATCH /bookings/:id` |
+| `GET /properties/:id/calendar?from=YYYY-MM-DD&days=1..62` | `bookings.view` | Tape chart data: units grouped by unit type (natural order), one bar per unit stay with its own dates, status and source, out-of-order blocks and the property's `weekendDays`. A guest who moved room has one bar per room; `past: true` marks the nights in a room they have left. Moves and resizes use `preview-change` and `PATCH /bookings/:id`; a guest who is in house changes unit with `move` below |
+| `GET /front-desk` | `bookings.view` | `{ today, arrivals, inHouse, departures }`, one row per unit. Arrivals not checked in on an earlier day and guests who should have left are included with `overdue: true` |
+| `POST /bookings/:id/units/:lineId/check-in` | `bookings.update` | `{ unitId?, keyNumber?, guestIds?, acknowledgeBlacklist? }`. `unitId` gives the guest another free unit of the booked type. `guestIds` are the guests staying with the main guest. The unit becomes `occupied` |
+| `POST /bookings/:id/units/:lineId/move` | `bookings.update` | `{ unitId, reason? }`. Moves the nights from today on to any free unit that fits the party. The agreed price stays. The old unit becomes `vacant_dirty` |
+| `POST /bookings/:id/units/:lineId/check-out` | `bookings.update` | `{ keepPrice?, balanceReason? }`, see below. The unit becomes `vacant_dirty` |
 
 **Double booking.** Every booked night of a unit is one `UnitNight` row with a unique index on (property, unit, date). A booking inserts all its rows tagged with a lock id; if any insert hits the index, only the rows of that attempt are removed and the request returns 409. Unit blocks are checked before and after locking, and creating a block over booked nights is refused, so order of arrival does not matter.
 
@@ -103,5 +107,17 @@ All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, d
 **Cancellation fees.** The fee for N penalty nights is the first N nights of each unit as priced on the booking, plus the taxes on them (not an average). A cancelled booking stays in the `unpaid` view while it has a balance; it closes when paid or written off.
 
 **Groups.** Each unit line may carry its own `arrival` and `departure`; the booking runs from the first arrival to the last departure. `PATCH` with `units` adds, moves or removes units (availability is checked per unit and nights). Booking schemas reject unknown fields with 422.
+
+**Stays.** Check-in, room moves and check-out work on one unit of a booking (`lineId`). The record is kept on the unit line itself (`units[].stay`: times, staff, key, guests, moves), not in its own collection, so the booking status and the stay always change in one write. The booking is `checked_in` from its first check-in and `checked_out` when every unit has left. `stayState` is `expected`, `in_house` or `checked_out`. Guests who were in house before stays were recorded can still move and check out.
+
+**Room for the guest.** A unit is refused (409) when it is out of order or its last guest has not checked out. A unit that is only dirty is allowed. New nights are locked before the old ones are released, with the same unique index as a booking.
+
+**Leaving early.** When the departure day has not come, check-out needs `keepPrice: true` (the guest pays the agreed price), or shorten the stay first with `PATCH`. The nights left are free to sell either way.
+
+**Leaving with a balance.** When the last unit in house leaves and money is owed, check-out needs the permission `bookings.checkOutUnpaid` (owner and general manager by default, else 403) and a `balanceReason` (else 422). It is logged, kept on the booking as `openBalance`, and the booking stays in the `unpaid` view.
+
+**Early check-in and late check-out fees** are presets of the property, set with `PATCH /properties/:id` (`properties.manage`): `earlyCheckInFee` and `lateCheckOutFee`, each `{ mode: "fixed", value: <fils> }` or `{ mode: "percent_of_night", value: <basis points, up to 10000> }`. Zero means no fee. Nothing is charged by itself: the front desk adds the fee, with any amount, as an extra on the booking. `weekendDays` (0 = Sunday, default `[5, 6]`) is set the same way.
+
+**Two people, one booking.** A change, check-in, move or check-out is refused with 409 when somebody else saved the booking in between. Load it again and retry.
 
 **Protected units.** Deleting or deactivating a unit (`PATCH`, `DELETE`, `bulk-update`) returns 409 with `error.details.bookings` while confirmed or in-house bookings use it from today on. Existing bookings on an inactive unit, or on a disabled rate plan, can still be edited; the plan or unit cannot be picked for new bookings.
