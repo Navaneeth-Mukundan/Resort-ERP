@@ -237,6 +237,7 @@ Indexes: every list filter field, `{ orgId, propertyId }` compound on all scoped
 - Unit status strip (vacant clean / vacant dirty / occupied / out of order) with counts.
 - Revenue vs expenses chart (last 6 months), occupancy trend (last 30 days), booking sources donut.
 - Alerts: unpaid balances on departure, overbooked dates, expiring staff documents, pending expense approvals.
+- As built (step 13): expenses in the card and chart come with step 14, the approval alert with step 14 and the staff document alert with step 15. Added alerts: business day still open, late arrivals, overstays. Revenue leaves out cancellation and no-show fees and credit notes.
 
 ### 7.4 Units & rates
 - Unit types and units CRUD with photos and features; bulk import; duplicate.
@@ -280,7 +281,7 @@ Indexes: every list filter field, `{ orgId, propertyId }` compound on all scoped
 - Invoice PDF branded with the property logo; email to guest.
 - Outstanding balances list; city ledger for corporate accounts (Phase 2).
 - Daily cash report per user (cash in / out, by method).
-- As built (step 12): payments are kept inside the booking or folio, not in their own collection, so money and balance change in one write. A refund carries its own reason and is not tied to one payment. Undo works until the end of the calendar day until the night audit (step 13) sets the business day. The PDF is in English; Arabic follows in Phase 2 (Arabic names already print). Folios without a booking have no discount. Email uses the console driver until a mail provider is chosen.
+- As built (step 12): payments are kept inside the booking or folio, not in their own collection, so money and balance change in one write. A refund carries its own reason and is not tied to one payment. Undo works while the business day it happened on is open (step 13). The PDF is in English; Arabic follows in Phase 2 (Arabic names already print). Folios without a booking have no discount. Email uses the console driver until a mail provider is chosen.
 
 ### 7.10 Expenses
 - Add expense: date, category, vendor, amount, VAT, payment method, paid/unpaid, receipt photo/PDF, notes.
@@ -310,6 +311,7 @@ All with date range, property filter (or all properties for owner), export to Ex
 
 ### 7.13 Night audit
 - Daily close (manual button + scheduled reminder): posts room charges for in-house stays, flags no-shows, checks unbalanced folios, snapshots the day's totals, rolls the business date.
+- As built (step 13): the business date is the day after the last closed day and follows the calendar until the first close. Room charges are records of posted nights; the balance already holds the full stay. The reminder is an email at 02:00 (a fixed time) sent by a timer inside the API, not by BullMQ; the in-app one comes with notifications (step 17).
 
 ### 7.14 Settings
 - Property: details, photos, check-in/out times, policies, invoice prefix/footer, logo, taxes & fees, payment methods, meal plans, booking sources, expense categories, departments.

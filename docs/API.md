@@ -29,8 +29,8 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | `GET /files/:id/download?expires&signature` | public | The signature is the credential |
 | `GET /properties` | `properties.view` | Properties the caller can see, with unit and unit-type counts. Drafts only for people with `properties.manage` |
 | `POST /properties` | `properties.manage` | Organization-wide owners and managers only. Body `{ name, type }` creates a draft with a generated slug and code |
-| `GET /properties/stats` | `properties.view` | Today's numbers per property. Zeros with `hasBookings: false` until bookings exist; money is `null` without `reports.financial.view` |
-| `GET /properties/overview?from&to` | `reports.financial.view` | Combined and per-property revenue, expenses, profit, occupancy, ADR and RevPAR. `hasData: false` until there is data |
+| `GET /properties/stats` | `properties.view` | Numbers of the open business day per property, counted per unit. `outstanding` is the total of the outstanding report. Zeros with `hasBookings: false` until bookings exist; money is `null` without `reports.financial.view` |
+| `GET /properties/overview?from&to` | `reports.financial.view` | Combined and per-property revenue, expenses, profit, occupancy, ADR and RevPAR, at most two years. Without dates: the month so far, up to each property's business day. `hasData: false` until there is data |
 | `GET /properties/:propertyId` | `properties.view` | One property |
 | `PATCH /properties/:propertyId` | `properties.manage` | Partial update (details, hours, taxes, invoices, `setupStep`). A draft cannot be set `active` here |
 | `POST /properties/:propertyId/activate` | `properties.manage` | Checks location, times, at least one unit type and one unit (422 lists what is missing), then opens the property |
@@ -96,7 +96,7 @@ All routes live under `/api/v1/properties/:propertyId`. Money is integer fils, d
 | `POST /bookings/:id/units/:lineId/check-in` | `bookings.update` | `{ unitId?, keyNumber?, guestIds?, acknowledgeBlacklist? }`. `unitId` gives the guest another free unit of the booked type. `guestIds` are the guests staying with the main guest. The unit becomes `occupied` |
 | `POST /bookings/:id/units/:lineId/move` | `bookings.update` | `{ unitId, reason? }`. Moves the nights from today on to any free unit that fits the party. The agreed price stays. The old unit becomes `vacant_dirty` |
 | `POST /bookings/:id/units/:lineId/check-out` | `bookings.update` | `{ keepPrice?, balanceReason? }`, see below. The unit becomes `vacant_dirty` |
-| `POST /bookings/:id/units/:lineId/undo-check-in`, `.../undo-check-out` | `bookings.undoStay` | `{ reason }`. Only on the day it happened (property time). 409 while a tax invoice is in force: cancel it with a credit note first |
+| `POST /bookings/:id/units/:lineId/undo-check-in`, `.../undo-check-out` | `bookings.undoStay` | `{ reason }`. Only while the business day it happened on is still open. 409 while a tax invoice is in force: cancel it with a credit note first |
 
 **Double booking.** Every booked night of a unit is one `UnitNight` row with a unique index on (property, unit, date). A booking inserts all its rows tagged with a lock id; if any insert hits the index, only the rows of that attempt are removed and the request returns 409. Unit blocks are checked before and after locking, and creating a block over booked nights is refused, so order of arrival does not matter.
 
@@ -130,7 +130,7 @@ All routes live under `/api/v1/properties/:propertyId`. A booking is its own fol
 | --- | --- | --- |
 | `GET /folios?view&q&page&pageSize` | `payments.view` | `view`: `current`, `refund_due`, `upcoming`, `closed`, `all`. `total` is what is owed after credit notes |
 | `POST /folios` | `payments.record` | Opens a `restaurant` or `walk_in` folio with its items |
-| `GET /folios/:id` | `payments.view` | Every charge, tax, discount, payment, refund and credit note with a running balance, the customer, the invoices, and what is missing before an invoice can be issued |
+| `GET /folios/:id` | `payments.view` | Every charge, tax, discount, payment, refund and credit note with a running balance, the room nights posted by the night audit (`posted`), the customer, the invoices, and what is missing before an invoice can be issued |
 | `PATCH /folios/:id` | `payments.record` | Who the invoice is made out to (name, TRN, address); items of a folio without a booking |
 | `POST /folios/:id/payments` | `payments.record` | `{ kind, parts: [{ amount, method, reference }] }`. Several parts are one split payment, saved together. Methods: `cash`, `card`, `bank_transfer`, `online`, `city_ledger`; card and city ledger need a reference. This replaces `POST /bookings/:id/payments` |
 | `POST /folios/:id/refunds` | `payments.refund` | `{ amount, method, reference, reason, allowOwing }`. Never more than was paid. Going past the guest's credit needs `allowOwing: true` |
@@ -153,3 +153,25 @@ All routes live under `/api/v1/properties/:propertyId`. A booking is its own fol
 **Invoice layout** is set with `PATCH /properties/:id`, field `invoiceSettings`: `legalName`, `prefix`, `footerNote`, `paymentTermsDays`, `autoIssue`, `logoPosition`, `showStay`, `showPayments`, `bankDetails`.
 
 Audit actions: `booking.` or `folio.` followed by `payment`, `refund`, `invoice`, `credit_note`, `folio_update`, `invoice_email`; also `booking.undo_check_in` and `booking.undo_check_out`.
+
+## Night audit and dashboard
+
+All routes live under `/api/v1/properties/:propertyId`.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /business-day` | `properties.view` | `{ date, started, calendarDay, overdue }` |
+| `GET /night-audit` | `reports.operational.view` | What closing the open day would do: arrivals not checked in with their no-show fee, overstays, unbalanced folios, the room charges to post, and the totals. `canClose: false` while the business day is ahead of the calendar |
+| `POST /night-audit/close` | `nightAudit.run` | `{ date, noShows: [bookingId] }`. `date` must be the open business day, else 409. Marking no-shows also needs `bookings.cancel`. Cannot be undone |
+| `GET /night-audits?page&pageSize` | `reports.operational.view` | Closed days with their totals, newest first |
+| `GET /dashboard` | `properties.view` | Everything on the property dashboard. `money` is `null` without `reports.financial.view`, `outstanding` without `payments.view` |
+
+**Business date.** The day after the last closed day. Until the first close it follows the calendar. Check-in, check-out, undo, room moves, cancellation fees, new folios, the calendar, the outstanding report and the dashboard use it. Invoices keep the calendar date as their issue date, and the cash report keeps the calendar day.
+
+**Closing a day.** One record per property and date (unique index), so a day is never closed twice, even by two people at the same moment. The close marks the chosen no-shows, posts one room charge per unit and night in house (earlier nights that were never posted are added), stores the totals and moves the date. Unbalanced folios and missing arrivals are shown but do not stop it. A day can be closed on the day itself or later, not before it begins. Audit-logged.
+
+**Posted room charges** record which nights have been charged. They do not change the balance: a booking owes its full price from the start.
+
+**Reminder.** When a day is still open at 02:00 the next night, the front desk and the general managers get one email (the owners when the property has neither). Only for properties that have closed a day before.
+
+**Key figures.** Occupancy = occupied ÷ available unit-nights, without units out of order. ADR = room revenue ÷ occupied unit-nights. RevPAR = room revenue ÷ available unit-nights. Room revenue is after discount and without taxes and fees. "Revenue" adds extras (on the arrival day) and folios without a booking. Cancellation and no-show fees and credit notes are not in it.
