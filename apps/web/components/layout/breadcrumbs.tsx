@@ -36,7 +36,7 @@ export function Breadcrumbs() {
   if (crumbs.length === 0) return null;
 
   return (
-    <nav aria-label={t('breadcrumbs.label')} className="mb-3">
+    <nav aria-label={t('breadcrumbs.label')} className="mb-3 print:hidden">
       <ol className="flex flex-wrap items-center gap-1.5 text-small text-muted">
         {crumbs.map((c, i) => {
           const last = i === crumbs.length - 1;

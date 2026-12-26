@@ -199,6 +199,11 @@
   ::placeholder {
     color: var(--text-faint);
   }
+  @media print {
+    html {
+      background-color: var(--surface);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

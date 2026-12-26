@@ -63,7 +63,7 @@ export function Toaster() {
     <div
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-toast flex flex-col items-end gap-3 sm:inset-x-auto sm:end-6 sm:bottom-6 sm:w-96"
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-toast flex flex-col items-end gap-3 sm:inset-x-auto sm:end-6 sm:bottom-6 sm:w-96 print:hidden"
     >
       {list.map((t) => {
         const { icon: Icon, className } = tones[t.tone ?? 'info'];

@@ -33,7 +33,7 @@ export function BottomBar() {
     <>
       <nav
         aria-label={t('primary')}
-        className="fixed inset-x-4 bottom-4 z-sticky flex h-16 items-center rounded-card bg-surface px-1 shadow-card lg:hidden"
+        className="fixed inset-x-4 bottom-4 z-sticky flex h-16 items-center rounded-card bg-surface px-1 shadow-card lg:hidden print:hidden"
       >
         {primary.map((item) => {
           const Icon = item.icon;

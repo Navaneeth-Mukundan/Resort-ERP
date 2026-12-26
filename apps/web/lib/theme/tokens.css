@@ -114,6 +114,8 @@
   color-scheme: light;
 }
 
+/* Paper is always light. */
+@media not print {
 [data-theme='dark'] {
   /* ---- Color: Graphite (dark) ---- */
   --bg: #161719;
@@ -157,6 +159,7 @@
   --elev-overlay: 0 24px 64px rgb(0 0 0 / 0.28);
 
   color-scheme: dark;
+}
 }
 
 [data-density='compact'] {

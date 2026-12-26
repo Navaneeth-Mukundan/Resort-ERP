@@ -57,7 +57,7 @@ export function Rail() {
     <nav
       aria-label={t('primary')}
       className={cn(
-        'hidden shrink-0 flex-col rounded-card bg-surface py-4 shadow-card transition-all duration-base ease-standard lg:flex',
+        'hidden shrink-0 flex-col rounded-card bg-surface py-4 shadow-card transition-all duration-base ease-standard lg:flex print:hidden',
         expanded ? 'w-rail-expanded' : 'w-rail',
       )}
     >

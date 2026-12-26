@@ -20,7 +20,7 @@ export function TopBar() {
   const newBooking = newBookingPath(useShellProperties().fallbackSlug ?? '');
 
   return (
-    <header className="flex h-topbar shrink-0 items-center gap-3 rounded-card bg-surface px-3 shadow-card sm:px-4">
+    <header className="flex h-topbar shrink-0 items-center gap-3 rounded-card bg-surface px-3 shadow-card sm:px-4 print:hidden">
       <Link href="/" className="flex items-center gap-3 rounded-full pe-2">
         <LogoMark nameClassName="hidden xl:inline" />
       </Link>
