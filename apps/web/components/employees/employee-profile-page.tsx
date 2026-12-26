@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowLeft, Camera, CalendarDays, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { ArrowLeft, Camera, CalendarDays, Pencil, Plus, Trash2, UserPlus, Wallet } from 'lucide-react';
 import { formatAed, grossPay } from '@resort/shared';
 import type { EmployeePay, EmployeeRecord } from '@resort/shared';
 import { Avatar } from '@/components/kit/avatar';
@@ -21,12 +21,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { employeesApi, useEmployee, useEmployeeMutation, useLeaveBalance, useLeaves } from '@/lib/api/hooks/employees';
 import { isApiError } from '@/lib/api/errors';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
+import { useSession } from '@/lib/auth/session';
 import { formatDay } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
 import { useShellProperties } from '@/lib/shell/use-shell-properties';
 import { AttendanceCalendar } from './attendance-calendar';
 import { DocumentsSection } from './documents-section';
 import { EmployeeForm } from './employee-form';
+import { InviteDialog } from './invite-dialog';
 import { BalanceCards, LeaveActions, LeaveDialog, useDays } from './leave-parts';
 import { VerifyNotice } from './leave-tab';
 import { EmployeeStatusBadge, LeaveStatusBadge, LoadError, useProfilePath } from './parts';
@@ -121,12 +123,15 @@ function Overview({ employee: e }: { employee: EmployeeRecord }) {
   const { all } = useShellProperties();
   const balance = useLeaveBalance(e.id).data;
   const [paying, setPaying] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const { can } = useSession();
   const day = (d: string) => (d ? formatDay(d, locale) : '');
   return (
     <div className="grid items-start gap-gutter xl:grid-cols-3">
       <div className="space-y-gutter xl:col-span-2">
         <Details
           title={t('jobTitle')}
+          action={!e.account && e.status !== 'left' && e.access.manage && can('users.manage') ? <Button variant="secondary" size="sm" onClick={() => setInviting(true)}><UserPlus className="size-4" aria-hidden />{t('invite')}</Button> : null}
           items={[
             { label: t('number'), value: e.number },
             { label: t('property'), value: all.find((p) => p.id === e.propertyId)?.name ?? '' },
@@ -135,6 +140,7 @@ function Overview({ employee: e }: { employee: EmployeeRecord }) {
             { label: t('employmentType'), value: te(`employmentTypes.${e.employmentType}`) },
             { label: t('joiningDate'), value: day(e.joiningDate) },
             ...(e.leavingDate ? [{ label: t('leavingDate'), value: day(e.leavingDate) }] : []),
+            { label: t('account'), value: e.account?.email ?? t('noAccount'), ltr: Boolean(e.account) },
           ]}
         />
         <Details
@@ -159,6 +165,7 @@ function Overview({ employee: e }: { employee: EmployeeRecord }) {
           <Link href={path(e.id, 'leave')} className="mt-3 inline-flex items-center gap-2 rounded-xs text-small text-ink hover:underline"><CalendarDays className="size-4" aria-hidden />{t('openLeave')}</Link>
         </Card>
       </div>
+      {inviting ? <InviteDialog employee={e} onClose={() => setInviting(false)} /> : null}
       {paying && e.pay ? <PayDialog employeeId={e.id} name={e.name} pay={e.pay} onClose={() => setPaying(false)} /> : null}
     </div>
   );

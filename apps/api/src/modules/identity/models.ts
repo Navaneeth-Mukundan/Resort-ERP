@@ -171,6 +171,8 @@ export interface InviteDoc {
   email: string;
   role: Role;
   propertyId: mongoose.Types.ObjectId | null;
+  /** The employee this account will belong to. */
+  employeeId?: mongoose.Types.ObjectId | null;
   tokenHash: string;
   expiresAt: Date;
   status: 'pending' | 'accepted' | 'revoked';
@@ -182,6 +184,7 @@ const inviteSchema = new Schema<InviteDoc>({
   email: { type: String, required: true, lowercase: true, trim: true },
   role: { type: String, enum: ROLES, required: true },
   propertyId: { type: Schema.Types.ObjectId, default: null },
+  employeeId: { type: Schema.Types.ObjectId, default: null },
   tokenHash: { type: String, required: true, unique: true },
   expiresAt: { type: Date, required: true },
   status: { type: String, enum: ['pending', 'accepted', 'revoked'], default: 'pending' },

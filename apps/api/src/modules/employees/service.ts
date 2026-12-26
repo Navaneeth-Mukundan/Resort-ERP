@@ -2,14 +2,14 @@ import { Types } from 'mongoose';
 import type { QueryFilter } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
 import { DEFAULT_DEPARTMENTS } from '@resort/shared';
-import type { DepartmentInput, DepartmentRecord, EmployeeBrief, EmployeeListItem, EmployeePay, EmployeeRecord, LeaveType, Permission , employeeSchema } from '@resort/shared';
+import type { DepartmentInput, DepartmentRecord, EmployeeAccount, EmployeeBrief, EmployeeListItem, EmployeePay, EmployeeRecord, LeaveType, Permission , employeeSchema } from '@resort/shared';
 import { conflict, forbidden, invalid, notFound } from '../../core/errors';
-import { runAsSystem } from '../../tenancy/context';
+import { requireOrgContext, runAsSystem } from '../../tenancy/context';
 import { diffChanges, writeAudit } from '../audit/service';
 import type { AuditChange } from '../audit/model';
 import { isDuplicateKey, loadProperty, nextSequence, todayInZone } from '../bookings/service';
 import { signFileUrl } from '../files/signing';
-import { Property } from '../identity/models';
+import { Membership, Property, User } from '../identity/models';
 import { Department, Employee, Leave } from './models';
 import type { DepartmentDoc, EmployeeDoc, LeaveDoc } from './models';
 
@@ -141,9 +141,10 @@ const payOf = ({ basic, housing, transport, other, bankName, iban, routingCode, 
 export async function toEmployee(app: FastifyInstance, e: EmployeeRow, can: Can): Promise<EmployeeRecord> {
   const at = String(e.propertyId);
   const manage = can('employees.manage', at);
-  const [item] = await toListItems(app, [e], await todayFor(e.propertyId!));
+  const [[item], user] = await Promise.all([toListItems(app, [e], await todayFor(e.propertyId!)), e.userId ? User.findById(e.userId).select('name email').lean<{ name: string; email: string }>() : null]);
   return {
     ...item!,
+    account: user ? { userId: String(e.userId), name: user.name, email: user.email } : null,
     firstName: e.firstName,
     lastName: e.lastName,
     departmentId: String(e.departmentId),
@@ -191,6 +192,34 @@ export function employeeFilter(query: EmployeeQuery): QueryFilter<EmployeeDoc> {
 
 type Checked = ReturnType<typeof employeeSchema.parse>;
 
+/** Everyone who can sign in at these properties (null: the whole organization), to link an employee with. */
+export async function employeeAccounts(orgId: Types.ObjectId, propertyIds: string[] | null): Promise<EmployeeAccount[]> {
+  const ids = await Membership.distinct('userId', propertyIds ? { propertyId: { $in: [null, ...propertyIds.map((p) => new Types.ObjectId(p))] } } : {});
+  // An account can be taken by an employee at a property the caller does not see.
+  const [users, linked] = await Promise.all([
+    User.find({ _id: { $in: ids }, status: 'active' }).select('name email').collation({ locale: 'en' }).sort({ name: 1 }).lean<Row<{ name: string; email: string }>[]>(),
+    runAsSystem(() => Employee.distinct('userId', { orgId, userId: { $in: ids } })),
+  ]);
+  const taken = new Set(linked.map(String));
+  return users.map((u) => ({ userId: String(u._id), name: u.name, email: u.email, linked: taken.has(String(u._id)) }));
+}
+
+/**
+ * One time, for employees from before accounts were linked by id: the email address decided who someone was, so whoever
+ * signs in with it gets the link. Rows that have the field (also when it was cleared by hand) are left alone.
+ */
+export async function linkAccountsByEmail(): Promise<number> {
+  const rows = await Employee.find({ userId: { $exists: false } }).select('email').lean<{ _id: Types.ObjectId; email: string }[]>();
+  let linked = 0;
+  for (const e of rows) {
+    const user = e.email ? await User.findOne({ email: e.email }).select('_id').lean<{ _id: Types.ObjectId }>() : null;
+    const free = user && (await Membership.exists({ userId: user._id })) && !(await Employee.exists({ userId: user._id }));
+    await Employee.updateOne({ _id: e._id }, { $set: { userId: free ? user._id : null } });
+    if (free) linked += 1;
+  }
+  return linked;
+}
+
 /** The checks that need the database. `before`: the employee being changed. */
 async function resolve(input: Checked, can: Can, before?: EmployeeRow) {
   if (!can('employees.manage', input.propertyId)) throw forbidden();
@@ -203,10 +232,18 @@ async function resolve(input: Checked, can: Can, before?: EmployeeRow) {
   if (!department || (!department.active && String(before?.departmentId) !== input.departmentId)) problems.departmentId = 'Choose a department';
   else if (input.designationId && (!designation || (!designation.active && String(before?.designationId) !== input.designationId))) problems.designationId = 'Choose a designation of this department';
   if (input.leaveOpening && input.leaveOpening.date > property.day.calendarDay) problems.leaveOpening = 'This day is still to come';
+  const linked = before?.userId ? String(before.userId) : null;
+  if (input.userId !== undefined && input.userId !== linked) {
+    // Otherwise HR could take the link off and approve their own leave.
+    if (linked && linked === requireOrgContext().userId && !can('org.manage', input.propertyId)) throw forbidden('Another person has to change the account you are linked with');
+    if (input.userId && !(await Membership.exists({ userId: new Types.ObjectId(input.userId) }))) problems.userId = 'Choose someone who can sign in here';
+  }
   if (Object.keys(problems).length > 0) throw invalid(problems);
-  const { propertyId, number, ...rest } = input;
-  return { property, propertyId: new Types.ObjectId(propertyId), number, values: { ...rest, departmentId: department!._id, designationId: designation?._id ?? null } };
+  const { propertyId, number, userId, ...rest } = input;
+  return { property, propertyId: new Types.ObjectId(propertyId), number, values: { ...rest, departmentId: department!._id, designationId: designation?._id ?? null, ...(userId === undefined ? {} : { userId: userId ? new Types.ObjectId(userId) : null }) } };
 }
+const accountTaken = (e: unknown): boolean => Boolean((e as { keyPattern?: Record<string, number> }).keyPattern?.userId);
+const accountInUse = () => invalid({ userId: 'Another employee has this account' });
 const numberTaken = (): never => {
   throw invalid({ number: 'Another employee has this number' });
 };
@@ -223,24 +260,25 @@ export async function createEmployee(orgId: Types.ObjectId, input: Checked, can:
       return row;
     } catch (e) {
       if (!isDuplicateKey(e)) throw e;
+      if (accountTaken(e)) throw accountInUse();
       if (number || attempt >= 50) numberTaken();
     }
   }
 }
 
-const AUDITED = ['number', 'firstName', 'lastName', 'phone', 'email', 'nationality', 'dateOfBirth', 'address', 'emergencyName', 'emergencyPhone', 'propertyId', 'departmentId', 'designationId', 'employmentType', 'joiningDate', 'status', 'leavingDate', 'leaveOpening'] as const;
+const AUDITED = ['number', 'firstName', 'lastName', 'phone', 'email', 'nationality', 'dateOfBirth', 'address', 'emergencyName', 'emergencyPhone', 'propertyId', 'departmentId', 'designationId', 'employmentType', 'joiningDate', 'status', 'leavingDate', 'leaveOpening', 'userId'] as const;
 
 export async function updateEmployee(before: EmployeeRow, input: Checked, can: Can): Promise<EmployeeRow> {
   const { propertyId, number, values } = await resolve(input, can, before);
   const set = { ...values, number: number || before.number };
-  await Employee.updateOne({ _id: before._id }, { $set: set }).catch((e: unknown) => (isDuplicateKey(e) ? numberTaken() : Promise.reject(e)));
+  await Employee.updateOne({ _id: before._id }, { $set: set }).catch((e: unknown) => (!isDuplicateKey(e) ? Promise.reject(e) : accountTaken(e) ? Promise.reject(accountInUse()) : numberTaken()));
   if (String(propertyId) !== String(before.propertyId)) {
     // A transfer. The tenancy layer never lets a row change property, so this one write goes around it: the caller
     // manages employees at both properties, which was checked above and when the employee was loaded.
     await runAsSystem(() => Employee.updateOne({ _id: before._id, orgId: before.orgId }, { $set: { propertyId } }, { overwriteImmutable: true }));
   }
   const row = await loadEmployee(String(before._id));
-  const plain = (e: EmployeeRow) => ({ ...e, propertyId: String(e.propertyId), departmentId: String(e.departmentId), designationId: e.designationId ? String(e.designationId) : null, leaveOpening: e.leaveOpening ? `${e.leaveOpening.days} on ${e.leaveOpening.date}` : null });
+  const plain = (e: EmployeeRow) => ({ ...e, userId: e.userId ? String(e.userId) : null, propertyId: String(e.propertyId), departmentId: String(e.departmentId), designationId: e.designationId ? String(e.designationId) : null, leaveOpening: e.leaveOpening ? `${e.leaveOpening.days} on ${e.leaveOpening.date}` : null });
   await audit(row, 'update', [...diffChanges(plain(before), plain(row), AUDITED), ...(before.notes === row.notes ? [] : [{ field: 'notes', from: null, to: 'changed' }])]);
   return row;
 }

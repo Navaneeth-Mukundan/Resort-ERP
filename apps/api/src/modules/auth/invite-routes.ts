@@ -8,6 +8,7 @@ import { parseListQuery, runList } from '../../core/list';
 import type { ListConfig } from '../../core/list';
 import { requireOrgContext, runAsSystem } from '../../tenancy/context';
 import { writeAudit } from '../audit/service';
+import { Employee } from '../employees/models';
 import { Invite, Membership, Organization, Property, User } from '../identity/models';
 import type { InviteDoc } from '../identity/models';
 import { inviteMail } from '../mail/templates';
@@ -55,6 +56,10 @@ export function inviteRoutes(app: FastifyInstance): void {
       propertyId = property._id;
     }
 
+    const employee = body.employeeId ? await Employee.findById(body.employeeId).select('userId').lean() : null;
+    if (body.employeeId && !employee) throw invalid({ employeeId: 'Employee not found' });
+    if (employee?.userId) throw conflict('This employee already has an account');
+
     const already = await runAsSystem(async () => {
       const user = await User.findOne({ email: body.email }).select('_id').lean();
       return user
@@ -71,6 +76,7 @@ export function inviteRoutes(app: FastifyInstance): void {
       email: body.email,
       role: body.role,
       propertyId,
+      employeeId: employee?._id ?? null,
       tokenHash: sha256(token),
       expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 24 * 3600 * 1000),
     });

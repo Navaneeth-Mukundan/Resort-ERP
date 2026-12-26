@@ -12,7 +12,7 @@ import { Field } from '@/components/properties/wizard/field';
 import { useCurrentProperty } from '@/components/units/use-current-property';
 import { Button } from '@/components/ui/button';
 import { Input, Select, Textarea } from '@/components/ui/input';
-import { employeesApi, useDepartments, useEmployeeMutation } from '@/lib/api/hooks/employees';
+import { employeesApi, useDepartments, useEmployeeAccounts, useEmployeeMutation } from '@/lib/api/hooks/employees';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { useShellProperties } from '@/lib/shell/use-shell-properties';
 import { problemFields } from './parts';
@@ -21,7 +21,7 @@ type TextKey = 'number' | 'firstName' | 'lastName' | 'phone' | 'email' | 'addres
 
 const START = {
   number: '', firstName: '', lastName: '', phone: '', email: '', nationality: '', dateOfBirth: '', address: '', emergencyName: '', emergencyPhone: '',
-  departmentId: '', designationId: '', employmentType: 'full_time', joiningDate: '', status: 'active', leavingDate: '', openingDate: '', openingDays: '', notes: '',
+  departmentId: '', designationId: '', employmentType: 'full_time', joiningDate: '', status: 'active', userId: '', leavingDate: '', openingDate: '', openingDays: '', notes: '',
 };
 
 /** Adds an employee, or changes personal details, job and property. Pay has its own dialog, because fewer people may see it. */
@@ -33,6 +33,8 @@ export function EmployeeForm({ employee, onSaved, onClose }: { employee?: Employ
   const current = useCurrentProperty();
   const { open: properties } = useShellProperties();
   const departments = useDepartments().data ?? [];
+  const accounts = useEmployeeAccounts().data ?? [];
+  const linked = employee?.account;
   const [v, setV] = useState(() => {
     if (!employee) return { ...START, propertyId: current?.id ?? '' };
     const { number, firstName, lastName, phone, email, nationality, dateOfBirth, address, emergencyName, emergencyPhone, departmentId, employmentType, joiningDate, status, leavingDate, propertyId } = employee;
@@ -41,6 +43,7 @@ export function EmployeeForm({ employee, onSaved, onClose }: { employee?: Employ
       employmentType: employmentType as string,
       status: status as string,
       designationId: employee.designationId ?? '',
+      userId: employee.account?.userId ?? '',
       openingDate: employee.leaveOpening?.date ?? '',
       openingDays: employee.leaveOpening ? String(employee.leaveOpening.days) : '',
       notes: employee.notes ?? '',
@@ -52,10 +55,11 @@ export function EmployeeForm({ employee, onSaved, onClose }: { employee?: Employ
   const department = departments.find((d) => d.id === v.departmentId);
 
   const submit = () => {
-    const { openingDate, openingDays, designationId, ...rest } = v;
+    const { openingDate, openingDays, designationId, userId, ...rest } = v;
     const input = {
       ...rest,
       designationId: designationId || null,
+      userId: userId || null,
       leaveOpening: openingDate || openingDays.trim() ? { date: openingDate, days: openingDays.trim() === '' ? NaN : Number(openingDays) } : null,
     } as EmployeeInput;
     const parsed = employeeSchema.safeParse(input);
@@ -101,7 +105,7 @@ export function EmployeeForm({ employee, onSaved, onClose }: { employee?: Employ
             {text('firstName', { max: 60 })}
             {text('lastName', { max: 60 })}
             {text('phone', { max: 20, ltr: true, type: 'tel', hint: t('phoneHint') })}
-            {text('email', { max: 160, ltr: true, type: 'email', hint: t('emailHint') })}
+            {text('email', { max: 160, ltr: true, type: 'email' })}
             <Field label={t('nationality')} invalid={bad.has('nationality')}>
               {(p) => (
                 <Select {...p} value={v.nationality} onChange={(e) => set({ nationality: e.target.value })}>
@@ -143,6 +147,15 @@ export function EmployeeForm({ employee, onSaved, onClose }: { employee?: Employ
             <Field label={t('joiningDate')} invalid={bad.has('joiningDate')}>{(p) => <DatePicker {...p} value={v.joiningDate} onChange={(joiningDate) => set({ joiningDate })} />}</Field>
             <Field label={t('status')}>{(p) => <Select {...p} value={v.status} onChange={(e) => set({ status: e.target.value })}>{EMPLOYEE_STATUSES.map((x) => <option key={x} value={x}>{te(`status.${x}`)}</option>)}</Select>}</Field>
             <Field label={t('leavingDate')} invalid={bad.has('leavingDate')} hint={t('leavingHint')}>{(p) => <DatePicker {...p} clearable value={v.leavingDate} onChange={(leavingDate) => set({ leavingDate })} />}</Field>
+            <Field label={t('account')} hint={t('accountHint')} invalid={bad.has('userId')} className="sm:col-span-2">
+              {(p) => (
+                <Select {...p} value={v.userId} onChange={(e) => set({ userId: e.target.value })}>
+                  <option value="">{t('noAccount')}</option>
+                  {linked && !accounts.some((a) => a.userId === linked.userId) ? <option value={linked.userId}>{t('accountOption', { name: linked.name, email: linked.email })}</option> : null}
+                  {accounts.filter((a) => !a.linked || a.userId === linked?.userId).map((a) => <option key={a.userId} value={a.userId}>{t('accountOption', { name: a.name, email: a.email })}</option>)}
+                </Select>
+              )}
+            </Field>
           </div>
         </section>
         <section className="space-y-4">

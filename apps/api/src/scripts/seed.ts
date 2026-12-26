@@ -7,6 +7,8 @@ import { hashPassword } from '../modules/auth/password';
 import { Membership, Organization, Property, User } from '../modules/identity/models';
 import { RatePlan, Unit, UnitBlock, UnitType } from '../modules/properties/models';
 import { runAsSystem } from '../tenancy/context';
+import { linkAccountsByEmail } from '../modules/employees/service';
+import { asOrg } from '../modules/bookings/service';
 import { seedBookings } from './seed-bookings';
 import { seedEmployees } from './seed-employees';
 import { seedExpenses } from './seed-expenses';
@@ -313,6 +315,8 @@ async function main() {
   const expenses = await seedExpenses(org._id as Types.ObjectId, user._id as Types.ObjectId);
   const employees = await seedEmployees(org._id as Types.ObjectId);
 
+  const linked = await asOrg(org._id as Types.ObjectId, linkAccountsByEmail);
+
   console.log('\nDemo data ready');
   console.log(`  Organization : ${org.name}`);
   console.log(`  Properties   : ${SEED_PROPERTIES.map((p) => p.name).join(', ')}`);
@@ -320,6 +324,7 @@ async function main() {
   console.log(`  Bookings     : ${bookings > 0 ? `${bookings} added` : 'already there'}`);
   console.log(`  Expenses     : ${expenses > 0 ? `${expenses} added` : 'already there'}`);
   console.log(`  Employees    : ${employees > 0 ? `${employees} added` : 'already there'}`);
+  if (linked > 0) console.log(`  Accounts     : ${linked} employees linked to the account they sign in with`);
   console.log('\nLogin');
   console.log(`  Email        : ${OWNER_EMAIL}`);
   console.log(`  Password     : ${password ?? '(unchanged: set earlier. Run with SEED_RESET_PASSWORD=1 for a new one)'}`);

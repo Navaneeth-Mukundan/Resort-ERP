@@ -38,6 +38,8 @@ export const createInviteSchema = z.object({
   email: emailSchema,
   role: z.enum(ROLES),
   propertyId: z.string().regex(/^[0-9a-f]{24}$/).optional(),
+  /** Links this employee to the account when the invitation is accepted. */
+  employeeId: z.string().regex(/^[0-9a-f]{24}$/).optional(),
 });
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),

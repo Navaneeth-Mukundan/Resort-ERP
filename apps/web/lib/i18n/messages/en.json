@@ -2979,7 +2979,6 @@
       "phone": "Phone",
       "phoneHint": "Numbers without a country code are taken as UAE numbers.",
       "email": "Email",
-      "emailHint": "If this person signs in here, use the same address: nobody approves their own leave.",
       "nationality": "Nationality",
       "dateOfBirth": "Date of birth",
       "address": "Address",
@@ -3008,7 +3007,11 @@
       "save": "Save",
       "create": "Add employee",
       "saved": "{name} saved",
-      "numberTaken": "Another employee has this number."
+      "numberTaken": "Another employee has this number.",
+      "account": "Signs in as",
+      "accountHint": "Nobody approves their own leave: this link says whose leave it is. Everyone can have one employee record.",
+      "noAccount": "No account",
+      "accountOption": "{name} ({email})"
     },
     "profile": {
       "back": "All employees",
@@ -3045,7 +3048,10 @@
       "notes": "Notes",
       "noNotes": "No notes",
       "annualLeft": "Annual leave left",
-      "openLeave": "Leave and balances"
+      "openLeave": "Leave and balances",
+      "account": "Signs in as",
+      "noAccount": "No account",
+      "invite": "Invite to sign in"
     },
     "pay": {
       "title": "Monthly salary",
@@ -3240,6 +3246,16 @@
       "unpaid": "Unpaid",
       "other": "Other",
       "year": "Sick, unpaid and other leave are counted for the year of service from {from} to {to}."
+    },
+    "invite": {
+      "title": "Invite {name}",
+      "text": "They get an email with a link to sign in. Their account is linked to this employee when they accept.",
+      "email": "Email",
+      "role": "Role",
+      "scope": "Access is limited to the property they work at.",
+      "cancel": "Cancel",
+      "send": "Send invitation",
+      "sent": "Invitation sent to {email}"
     }
   }
 }

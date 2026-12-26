@@ -34,7 +34,7 @@ import { addDocument, addFile, assertRoom, expiringDocuments, findFile, listDocu
 import { balanceOf, decideLeave, findLeaves, leaveRules, loadLeave, requestLeave, saveLeaveRules, toLeaves } from './leave';
 import { Employee, EmployeeDocument } from './models';
 import type { EmployeeDocumentDoc } from './models';
-import { audit, createDepartment, createEmployee, deleteDepartment, departmentRecords, employeeFilter, loadEmployee, oid, toEmployee, toListItems, updateDepartment, updateEmployee, updatePay } from './service';
+import { audit, createDepartment, createEmployee, deleteDepartment, departmentRecords, employeeAccounts, employeeFilter, loadEmployee, oid, toEmployee, toListItems, updateDepartment, updateEmployee, updatePay } from './service';
 import type { Can, EmployeeRow } from './service';
 
 type E = { Params: { id: string } };
@@ -90,6 +90,8 @@ export function employeeRoutes(app: FastifyInstance): void {
     const row = await createEmployee(orgId(), employeeSchema.parse(request.body), canOf(request));
     return reply.status(201).send(await answer(request, row));
   });
+
+  app.get('/api/v1/employee-accounts', manage, async (request) => ok(await employeeAccounts(orgId(), resolveAccess(request.auth!, 'employees.manage').propertyIds)));
 
   app.get<E>(one, view, async (request) => answer(request, await loadEmployee(request.params.id)));
 

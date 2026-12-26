@@ -19,7 +19,7 @@ Lists accept `?page=&pageSize=&sort=field:asc,other:desc&q=&filter[field]=a,b&fi
 | `PATCH /me` | session | Name, phone, theme, density, locale |
 | `POST /me/password` | session | `{ currentPassword, newPassword }`. Signs out other devices and returns a fresh session. Rate limited |
 | `POST /me/avatar` | session | `multipart/form-data` with `file` (JPG, PNG, WebP) |
-| `POST /invites` | `users.manage` | `{ email, role, propertyId? }`. Callers can only grant roles no stronger than their own |
+| `POST /invites` | `users.manage` | `{ email, role, propertyId?, employeeId? }`. With an employee, their record is linked to the account when the invitation is accepted. Callers can only grant roles no stronger than their own |
 | `GET /invites` | `users.view` | Filters: status, role, email |
 | `DELETE /invites/:id` | `users.manage` | Revokes a pending invitation |
 | `GET /audit-logs` | `audit.view` | Append-only log. Filters: action, entity, entityId, actorId, propertyId, createdAt |
@@ -215,7 +215,8 @@ Employees are listed over all the properties the caller has the permission at, s
 | Route | Permission | Notes |
 | --- | --- | --- |
 | `GET /employees?propertyId&departmentId&status&q&sort&page&pageSize` | `employees.view` | `status`: `current` (everybody who has not left), `active`, `suspended`, `left`. `q` searches name, number, phone and email. `sort`: `firstName`, `number`, `joiningDate`. `onLeave` is approved leave today |
-| `POST /employees`, `PUT /employees/:id` | `employees.manage` | Without a `number` the property's next one is taken. Another `propertyId` is a transfer and needs the permission at both properties |
+| `POST /employees`, `PUT /employees/:id` | `employees.manage` | Without a `number` the property's next one is taken. Another `propertyId` is a transfer and needs the permission at both properties. `userId` links the account they sign in with (one employee per account, `null` unlinks, left out keeps it); only the owner can unlink themselves |
+| `GET /employee-accounts` | `employees.manage` | Who can sign in at the caller's properties, and whether they are linked already |
 | `GET /employees/:id` | `employees.view` | `notes` is `null` without `employees.manage`, `pay` is `null` without `payroll.view` |
 | `PUT /employees/:id/pay` | `employees.manage` and `payroll.view` | `{ basic, housing, transport, other }` in fils, `bankName`, `iban` (check digits verified), `routingCode` (9 digits), `wpsPersonId` (14 digits). The audit log keeps the last four characters of account and person numbers |
 | `POST`, `DELETE /employees/:id/photo` | `employees.manage` | Multipart `file`. Does not appear in `/files` |
@@ -235,7 +236,7 @@ Employees are listed over all the properties the caller has the permission at, s
 | `GET /departments`, `GET /leave-rules` | `employees.view` | An organization without any gets the standard departments and the UAE rules |
 | `POST`, `PUT /:id`, `DELETE /:id` on `/departments`, `PUT /leave-rules` | `employees.manage` for all properties | A department or designation in use can only be switched off |
 
-**Leave.** Types are annual, sick, unpaid and other; days are calendar days. Nobody approves their own leave (the employee's email is the one they sign in with), except the owner. Approved leave decides the attendance of its days, whatever was marked.
+**Leave.** Types are annual, sick, unpaid and other; days are calendar days. Nobody approves their own leave (the employee whose `userId` is the account that is signed in), except the owner. Approved leave decides the attendance of its days, whatever was marked.
 
 **Leave rules.** The starting values follow the UAE labour law: 30 days a year, 2 days a month between 6 and 12 months of service, 90 days of sick leave after 6 months (15 on full pay, 30 on half pay). `verified` is `null` until someone confirms them with HR, and again when the numbers change without a confirmation.
 

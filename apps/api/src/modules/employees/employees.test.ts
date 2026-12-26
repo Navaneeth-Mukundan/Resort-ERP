@@ -2,14 +2,15 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UAE_LEAVE_RULES, addDays, addMonths } from '@resort/shared';
-import type { AttendanceMonth, AttendanceSheet, DashboardData, DepartmentRecord, EmployeeDocumentRecord, EmployeeListItem, EmployeeRecord, ExpiringDocument, LeaveBalance, LeaveRecord, LeaveRulesRecord } from '@resort/shared';
+import type { AttendanceMonth, AttendanceSheet, DashboardData, DepartmentRecord, EmployeeAccount, EmployeeDocumentRecord, EmployeeListItem, EmployeeRecord, ExpiringDocument, LeaveBalance, LeaveRecord, LeaveRulesRecord } from '@resort/shared';
 import { PNG_BYTES, connectTestDb, createOrg, createUserWithRole, disconnectDb, multipartBody, testApp } from '../../test/helpers';
-import { runAsSystem } from '../../tenancy/context';
+import { runAsSystem, runWithTenant } from '../../tenancy/context';
 import { AuditLog } from '../audit/model';
 import { todayInZone } from '../bookings/service';
 import { Property } from '../identity/models';
 import { remindExpiringDocuments } from './documents';
-import { EmployeeDocument } from './models';
+import { Employee, EmployeeDocument } from './models';
+import { linkAccountsByEmail } from './service';
 
 type User = Awaited<ReturnType<typeof createUserWithRole>>;
 let ctx: Awaited<ReturnType<typeof testApp>>;
@@ -21,6 +22,7 @@ let viewer: User;
 let stranger: User;
 let beach = '';
 let city = '';
+let orgId = '';
 let departments: DepartmentRecord[] = [];
 const today = todayInZone('Asia/Dubai');
 const day = (n: number) => addDays(today, n);
@@ -47,7 +49,7 @@ beforeAll(async () => {
   await connectTestDb();
   ctx = await testApp();
   const org = await createOrg('Staffa');
-  const { orgId } = org;
+  orgId = org.orgId;
   owner = await createUserWithRole(orgId, 'owner');
   for (const name of ['Beach', 'City']) {
     const id = data<{ id: string }>(await call('POST', '/properties', owner, { name }), 201).id;
@@ -283,13 +285,56 @@ describe('attendance and leave', () => {
   });
 
   it('has someone else approve the leave of the person who is signed in, except the owner', async () => {
-    const ask = async (email: string) => data<LeaveRecord>(await call('POST', '/leaves', hr, { employeeId: (await add({ email })).id, type: 'annual', from: day(3), to: day(5) }), 201);
-    const own = await ask(hr.email);
+    const ask = async (extra: { userId?: string; email?: string }) => data<LeaveRecord>(await call('POST', '/leaves', hr, { employeeId: (await add(extra)).id, type: 'annual', from: day(3), to: day(5) }), 201);
+    const own = await ask({ userId: hr.userId });
     expect(own.approvable).toBe(false);
     expect((await call('POST', `/leaves/${own.id}/decision`, hr, { decision: 'approve' })).statusCode).toBe(403);
     expect(data<LeaveRecord>(await call('POST', `/leaves/${own.id}/decision`, owner, { decision: 'approve' })).status).toBe('approved');
-    const boss = await ask(owner.email);
+    // The same email address alone says nothing.
+    expect((await ask({ email: hr.email })).approvable).toBe(true);
+    const boss = await ask({ userId: owner.userId });
     expect(data<LeaveRecord>(await call('POST', `/leaves/${boss.id}/decision`, owner, { decision: 'approve' })).status).toBe('approved');
+  });
+
+  it('links one account to one employee, and nobody takes the link off themselves', async () => {
+    const me = await createUserWithRole(orgId, 'hr');
+    const accounts = async () => data<EmployeeAccount[]>(await call('GET', '/employee-accounts', hr)).find((a) => a.userId === me.userId);
+    expect(await accounts()).toMatchObject({ email: me.email, linked: false });
+    expect((await call('GET', '/employee-accounts', accountant)).statusCode).toBe(403);
+    const e = await add({ userId: me.userId });
+    expect(e.account).toMatchObject({ userId: me.userId, email: me.email });
+    expect((await accounts())!.linked).toBe(true);
+    expect((await call('POST', '/employees', hr, fields({ userId: me.userId }))).json().error.fields).toHaveProperty('userId');
+    expect((await call('POST', '/employees', hr, fields({ userId: stranger.userId }))).statusCode).toBe(422);
+    const other = await add();
+    expect((await call('PUT', `/employees/${other.id}`, hr, { ...inputOf(other), userId: me.userId })).statusCode).toBe(422);
+    // Left out, the link stays.
+    expect(data<EmployeeRecord>(await call('PUT', `/employees/${e.id}`, me, inputOf(e))).account?.userId).toBe(me.userId);
+    expect((await call('PUT', `/employees/${e.id}`, me, { ...inputOf(e), userId: null })).statusCode).toBe(403);
+    expect(data<EmployeeRecord>(await call('PUT', `/employees/${e.id}`, hr, { ...inputOf(e), userId: null })).account).toBeNull();
+  });
+
+  it('links the employee an invitation was for when it is accepted', async () => {
+    const e = await add({ email: 'someone@example.test' });
+    expect((await call('POST', '/invites', owner, { email: 'nora@example.test', role: 'hr', propertyId: beach, employeeId: '0'.repeat(24) })).statusCode).toBe(422);
+    data(await call('POST', '/invites', owner, { email: 'nora@example.test', role: 'hr', propertyId: beach, employeeId: e.id }), 201);
+    const token = /token=([\w-]+)/.exec(ctx.mailer.outbox.at(-1)!.text)![1]!;
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/accept-invite', payload: { token, name: 'Nora Nasser', password: 'welcome-pass-12' } })).statusCode).toBe(200);
+    expect(data<EmployeeRecord>(await call('GET', `/employees/${e.id}`, owner)).account?.email).toBe('nora@example.test');
+    expect((await call('POST', '/invites', owner, { email: 'again@example.test', role: 'hr', employeeId: e.id })).statusCode).toBe(409);
+  });
+
+  it('gives employees from before the link the account with their email address, once', async () => {
+    const me = await createUserWithRole(orgId, 'hr');
+    const [a, b] = [await add({ email: me.email }), await add({ email: stranger.email })];
+    const run = () => runWithTenant({ orgId, userId: null, allowedPropertyIds: null }, linkAccountsByEmail);
+    const account = async (id: string) => data<EmployeeRecord>(await call('GET', `/employees/${id}`, owner)).account?.userId ?? null;
+    await runAsSystem(() => Employee.updateMany({ _id: { $in: [a.id, b.id] } }, { $unset: { userId: 1 } }));
+    expect(await run()).toBe(1);
+    expect([await account(a.id), await account(b.id)]).toEqual([me.userId, null]);
+    data(await call('PUT', `/employees/${a.id}`, owner, { ...inputOf(a), userId: null }));
+    expect(await run()).toBe(0);
+    expect(await account(a.id)).toBeNull();
   });
 
   it('starts with the UAE rules, not verified, and asks again when they change', async () => {

@@ -30,7 +30,7 @@ export const authApi = {
 export function useCreateInvite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { email: string; role: InviteRecord['role']; propertyId?: string }) =>
+    mutationFn: (input: { email: string; role: InviteRecord['role']; propertyId?: string; employeeId?: string }) =>
       api.post<InviteRecord>('/api/v1/invites', { body: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invites.all }),
   });

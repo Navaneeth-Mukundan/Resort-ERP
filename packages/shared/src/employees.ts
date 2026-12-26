@@ -204,6 +204,8 @@ export const employeeSchema = z
     address: line(300),
     emergencyName: line(120),
     emergencyPhone: phoneField.default(''),
+    /** The account this person signs in with. Null unlinks it; left out, it stays as it is. */
+    userId: id.nullable().optional(),
     propertyId: id,
     departmentId: id,
     designationId: id.nullable().default(null),
@@ -338,7 +340,18 @@ export interface EmployeeListItem extends EmployeeBrief {
   onLeave: LeaveType | null;
 }
 
+/** Someone who can sign in to the organization, to link with an employee. */
+export interface EmployeeAccount {
+  userId: string;
+  name: string;
+  email: string;
+  /** Already linked to an employee. */
+  linked: boolean;
+}
+
 export interface EmployeeRecord extends EmployeeListItem {
+  /** The account this person signs in with. It decides what is "their own" leave. */
+  account: { userId: string; name: string; email: string } | null;
   firstName: string;
   lastName: string;
   departmentId: string;

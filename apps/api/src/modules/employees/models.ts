@@ -37,6 +37,8 @@ export interface EmployeeDoc {
   emergencyName: string;
   emergencyPhone: string;
   photoFileId: Id | null;
+  /** The account this person signs in with. */
+  userId: Id | null;
   departmentId: Id;
   designationId: Id | null;
   employmentType: EmploymentType;
@@ -61,6 +63,7 @@ const employeeSchema = new Schema<EmployeeDoc>({
   emergencyName: text,
   emergencyPhone: text,
   photoFileId: ref,
+  userId: ref,
   departmentId: { type: Schema.Types.ObjectId, required: true },
   designationId: ref,
   employmentType: { type: String, enum: EMPLOYMENT_TYPES, default: 'full_time' },
@@ -73,6 +76,7 @@ const employeeSchema = new Schema<EmployeeDoc>({
 });
 employeeSchema.plugin(tenancyPlugin, { property: 'required' });
 employeeSchema.index({ orgId: 1, number: 1 }, { unique: true });
+employeeSchema.index({ orgId: 1, userId: 1 }, { unique: true, partialFilterExpression: { userId: { $type: 'objectId' } }, name: 'one_account' });
 employeeSchema.index({ propertyId: 1, status: 1, firstName: 1 });
 employeeSchema.index({ departmentId: 1 });
 export const Employee = mongoose.model<EmployeeDoc>('Employee', employeeSchema);

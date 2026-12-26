@@ -6,6 +6,8 @@ import { AppError, forbidden, invalid, notFound, unauthenticated } from '../../c
 import { ok } from '../../core/envelope';
 import { runAsSystem, runWithTenant } from '../../tenancy/context';
 import { writeAudit } from '../audit/service';
+import { isDuplicateKey } from '../bookings/service';
+import { Employee } from '../employees/models';
 import type { AuditInput } from '../audit/service';
 import { Invite, Membership, Organization, PasswordReset, User } from '../identity/models';
 import { resetPasswordMail } from '../mail/templates';
@@ -263,6 +265,11 @@ export function authRoutes(app: FastifyInstance): void {
     await runAsSystem(async () => {
       const filter = { orgId: invite.orgId, userId: new Types.ObjectId(userId), propertyId: invite.propertyId, role: invite.role };
       if (!(await Membership.exists(filter))) await Membership.create(filter);
+      if (!invite.employeeId) return;
+      // Whoever has an employee record already keeps that one, and the invitation still counts.
+      await Employee.updateOne({ _id: invite.employeeId, orgId: invite.orgId, userId: null }, { $set: { userId: filter.userId } }).catch((e: unknown) => {
+        if (!isDuplicateKey(e)) throw e;
+      });
     });
     invite.status = 'accepted';
     invite.acceptedAt = new Date();

@@ -5,6 +5,7 @@ import type {
   DecideLeaveInput,
   DepartmentInput,
   DepartmentRecord,
+  EmployeeAccount,
   EmployeeDocumentInput,
   EmployeeDocumentRecord,
   EmployeeInput,
@@ -69,6 +70,10 @@ export function useEmployee(id: string) {
 }
 export function useEmployeeDocuments(id: string, enabled: boolean) {
   return useQuery({ queryKey: keys.list('documents', id), queryFn: () => api.get<EmployeeDocumentRecord[]>(`${base}/${id}/documents`), enabled });
+}
+/** Who can sign in, to link with an employee. */
+export function useEmployeeAccounts() {
+  return useQuery({ queryKey: keys.list('accounts', ''), queryFn: () => api.get<EmployeeAccount[]>('/api/v1/employee-accounts') });
 }
 /** Without a property: over all the properties the user may see. */
 export function useExpiringDocuments(propertyId: string, enabled = true) {

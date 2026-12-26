@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import type { Types } from 'mongoose';
 import type { QueryFilter } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
 import { UAE_LEAVE_RULES, leaveBalance, leaveDays } from '@resort/shared';
@@ -7,7 +7,6 @@ import { conflict, forbidden, invalid, notFound } from '../../core/errors';
 import { requireOrgContext } from '../../tenancy/context';
 import { diffChanges, writeAudit } from '../audit/service';
 import { actor, isDuplicateKey } from '../bookings/service';
-import { User } from '../identity/models';
 import { Employee, Leave, LeaveRulesModel } from './models';
 import type { LeaveDoc, LeaveRulesDoc } from './models';
 import { audit, briefer, oid, todayFor } from './service';
@@ -65,18 +64,13 @@ export async function balancesOf(employees: EmployeeRow[], today: string): Promi
 // Requests
 // ---------------------------------------------------------------------------
 
-/** The email address the caller signs in with: an employee with the same one is the caller. */
-async function callerEmail(): Promise<string> {
-  const user = await User.findOne({ _id: new Types.ObjectId(requireOrgContext().userId!) }).select('email').lean<{ email: string }>();
-  return user?.email ?? '';
-}
-/** Nobody approves their own leave, except the owner. */
-const isOwnLeave = (e: EmployeeRow, email: string, can: Can): boolean => Boolean(email) && e.email === email && !can('org.manage', String(e.propertyId));
+/** Nobody approves their own leave, except the owner. "Own" is the employee linked to the account that is signed in. */
+const isOwnLeave = (e: EmployeeRow, can: Can): boolean => Boolean(e.userId) && String(e.userId) === requireOrgContext().userId && !can('org.manage', String(e.propertyId));
 
 export async function toLeaves(app: FastifyInstance, rows: LeaveRow[], employees: EmployeeRow[], today: string, can: Can): Promise<LeaveRecord[]> {
   const byId = new Map(employees.map((e) => [String(e._id), e]));
   const waiting = rows.filter((l) => l.status === 'pending' && l.type === 'annual').map((l) => byId.get(String(l.employeeId))!);
-  const [brief, balances, email] = await Promise.all([briefer(app), balancesOf([...new Set(waiting)], today), callerEmail()]);
+  const [brief, balances] = await Promise.all([briefer(app), balancesOf([...new Set(waiting)], today)]);
   return rows.map((l) => {
     const e = byId.get(String(l.employeeId))!;
     return {
@@ -93,7 +87,7 @@ export async function toLeaves(app: FastifyInstance, rows: LeaveRow[], employees
       decidedBy: l.decidedBy,
       decidedAt: l.decidedAt?.toISOString() ?? null,
       decisionReason: l.decisionReason,
-      approvable: l.status === 'pending' && can('employees.manage', String(e.propertyId)) && !isOwnLeave(e, email, can),
+      approvable: l.status === 'pending' && can('employees.manage', String(e.propertyId)) && !isOwnLeave(e, can),
       available: l.status === 'pending' && l.type === 'annual' ? (balances.get(String(e._id))?.annual.available ?? null) : null,
     };
   });
@@ -144,7 +138,7 @@ export async function loadLeave(id: string): Promise<{ leave: LeaveRow; employee
 export async function decideLeave(leave: LeaveRow, e: EmployeeRow, input: DecideLeaveInput, can: Can): Promise<LeaveRow> {
   const from = input.decision === 'cancel' ? (['pending', 'approved'] as const) : (['pending'] as const);
   if (!(from as readonly string[]).includes(leave.status)) throw conflict('This leave has already been decided');
-  if (input.decision === 'approve' && isOwnLeave(e, await callerEmail(), can)) throw forbidden('Another person has to approve your own leave');
+  if (input.decision === 'approve' && isOwnLeave(e, can)) throw forbidden('Another person has to approve your own leave');
   const status = ({ approve: 'approved', reject: 'rejected', cancel: 'cancelled' } as const)[input.decision];
   const reason = input.decision === 'approve' ? '' : input.reason;
   const row = await Leave.findOneAndUpdate({ _id: leave._id, status: { $in: [...from] } }, { $set: { status, decidedBy: (await actor()).by, decidedAt: new Date(), decisionReason: reason } }, { returnDocument: 'after' }).lean<LeaveRow>();
