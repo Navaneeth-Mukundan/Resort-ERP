@@ -96,7 +96,7 @@ export const maxPaymentOf = (a: Account): number | null => (a.kind === 'booking'
 export const auditAccount = (scope: Scope, a: Account, action: string, changes: AuditChange[]): Promise<void> =>
   writeAudit({ action: `${a.kind}.${action}`, entity: a.kind, entityId: String(a.row._id), propertyId: String(scope.propertyId), changes: changes.filter((c) => c.to !== '' && c.to !== null) });
 
-const vatTaxId = async (scope: Scope): Promise<string | null> => {
+export const vatTaxId = async (scope: Scope): Promise<string | null> => {
   const row = await withDeleted(TaxConfig.findOne({ propertyId: scope.propertyId, code: 'vat' })).select('_id').lean<{ _id: Types.ObjectId }>();
   return row ? String(row._id) : null;
 };
@@ -289,7 +289,7 @@ function describe(l: TaxedLine, names: Map<string, string>): string {
   if (l.kind === 'room' || l.kind === 'extra_guests') return text(l.kind, { unit: names.get(l.unitId!) ?? '', from: day(l.from!), to: day(l.to!) });
   return l.kind === 'cancellation_fee' ? text('cancellation_fee') : l.name;
 }
-const toInvoiceLine = (l: TaxedLine, names: Map<string, string>): InvoiceLine => ({ description: describe(l, names), quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, net: l.net, vatRate: l.vatRate, vat: l.vat, total: l.total });
+const toInvoiceLine = (l: TaxedLine, names: Map<string, string>): InvoiceLine => ({ ...(l.kind === 'tax' ? { tax: l.name } : {}), description: describe(l, names), quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, net: l.net, vatRate: l.vatRate, vat: l.vat, total: l.total });
 
 /**
  * Issues the tax invoice of a booking or folio for all of its charges. The account is claimed first (guarded by its
@@ -477,7 +477,7 @@ export async function invoiceRecord(app: FastifyInstance, scope: Scope, row: Inv
 }
 
 /** The logo as it was when the document was issued, even if the property has another one now. */
-export async function logoOf(app: FastifyInstance, row: InvoiceRow): Promise<Buffer | null> {
+export async function logoOf(app: FastifyInstance, row: { logoFileId?: Types.ObjectId | null }): Promise<Buffer | null> {
   if (!row.logoFileId) return null;
   const file = await withDeleted(FileDoc.findOne({ _id: row.logoFileId })).select('storageKey').lean<{ storageKey: string }>();
   if (!file || !(await app.storage.exists(file.storageKey))) return null;

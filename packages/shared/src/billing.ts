@@ -172,6 +172,8 @@ export function cancellationFeeLine(fee: Fils, price: PriceBreakdown, vatTaxId: 
 }
 
 export interface InvoiceLine {
+  /** The name of the tax or fee this line is. Not on invoices from before the tax report. */
+  tax?: string;
   description: string;
   quantity: number;
   unitPrice: Fils;
@@ -201,7 +203,7 @@ export function vatSummary(lines: readonly InvoiceLine[]): { rate: number; net: 
 export function creditLine(line: InvoiceLine, already: { total: Fils; vat: Fils }, credit: Fils): InvoiceLine {
   const vat = credit === line.total - already.total ? line.vat - already.vat : Math.round((credit * line.vat) / line.total);
   const whole = credit === line.total;
-  return { description: line.description, quantity: whole ? line.quantity : 1, unitPrice: whole ? line.unitPrice : credit - vat, discount: whole ? line.discount : 0, net: credit - vat, vatRate: line.vatRate, vat, total: credit };
+  return { ...(line.tax ? { tax: line.tax } : {}), description: line.description, quantity: whole ? line.quantity : 1, unitPrice: whole ? line.unitPrice : credit - vat, discount: whole ? line.discount : 0, net: credit - vat, vatRate: line.vatRate, vat, total: credit };
 }
 
 // ---------------------------------------------------------------------------

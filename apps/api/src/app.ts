@@ -29,6 +29,7 @@ import { bookingRoutes } from './modules/bookings/routes';
 import { employeeRoutes } from './modules/employees/routes';
 import { expenseRoutes } from './modules/expenses/routes';
 import { nightAuditRoutes } from './modules/night-audit/routes';
+import { reportRoutes } from './modules/reports/routes';
 import { unitRoutes } from './modules/properties/unit-routes';
 import { ConsoleMailer } from './modules/mail/mailer';
 import type { Mailer } from './modules/mail/mailer';
@@ -94,6 +95,7 @@ export function buildApp(env: Env, deps: AppDeps = {}) {
     nightAuditRoutes(scope);
     expenseRoutes(scope);
     employeeRoutes(scope);
+    reportRoutes(scope);
     organizationRoutes(scope);
   });
   return app;

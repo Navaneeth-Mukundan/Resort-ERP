@@ -5,18 +5,18 @@ import type { InvoiceDoc } from './models';
 import { amount, day, percent, text } from './invoice-text';
 
 const require = createRequire(import.meta.url);
-const FONTS = {
+export const FONTS = {
   body: require.resolve('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'),
   strong: require.resolve('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
   arabic: require.resolve('@expo-google-fonts/noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf'),
 };
-const INK = '#141414';
-const MUTED = '#6b6b6b';
-const LINE = '#d9d9d9';
-const ACCENT = '#ffd84d';
+export const INK = '#141414';
+export const MUTED = '#6b6b6b';
+export const LINE = '#d9d9d9';
+export const ACCENT = '#ffd84d';
 const MARGIN = 48;
 
-const isArabic = (s: string): boolean => /[\u0600-\u06ff]/.test(s);
+export const isArabic = (s: string): boolean => /[\u0600-\u06ff]/.test(s);
 
 /**
  * The invoice or credit note as an A4 PDF, drawn only from what was stored when it was issued, so it is the same
