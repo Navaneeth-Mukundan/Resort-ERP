@@ -7,6 +7,8 @@ export interface FileDocFields {
   size: number;
   sha256: string;
   storageKey: string;
+  /** Reached only through the record it belongs to (a receipt), never through the general file routes. */
+  restricted?: boolean;
   propertyId?: mongoose.Types.ObjectId | null;
   createdAt: Date;
 }
@@ -17,6 +19,7 @@ const fileSchema = new Schema<FileDocFields>({
   size: { type: Number, required: true, min: 0 },
   sha256: { type: String, required: true },
   storageKey: { type: String, required: true, unique: true },
+  restricted: { type: Boolean },
 });
 fileSchema.plugin(tenancyPlugin, { property: 'optional', softDelete: true });
 fileSchema.index({ orgId: 1, createdAt: -1 });

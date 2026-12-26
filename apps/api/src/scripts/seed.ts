@@ -8,6 +8,7 @@ import { Membership, Organization, Property, User } from '../modules/identity/mo
 import { RatePlan, Unit, UnitBlock, UnitType } from '../modules/properties/models';
 import { runAsSystem } from '../tenancy/context';
 import { seedBookings } from './seed-bookings';
+import { seedExpenses } from './seed-expenses';
 import { seedGuests } from './seed-guests';
 
 type Feature = UnitFeature;
@@ -308,12 +309,14 @@ async function main() {
   });
 
   const bookings = await seedBookings(org._id as Types.ObjectId, user._id as Types.ObjectId);
+  const expenses = await seedExpenses(org._id as Types.ObjectId, user._id as Types.ObjectId);
 
   console.log('\nDemo data ready');
   console.log(`  Organization : ${org.name}`);
   console.log(`  Properties   : ${SEED_PROPERTIES.map((p) => p.name).join(', ')}`);
   console.log(`  Guests       : ${guests > 0 ? `${guests} added` : 'already there'}`);
   console.log(`  Bookings     : ${bookings > 0 ? `${bookings} added` : 'already there'}`);
+  console.log(`  Expenses     : ${expenses > 0 ? `${expenses} added` : 'already there'}`);
   console.log('\nLogin');
   console.log(`  Email        : ${OWNER_EMAIL}`);
   console.log(`  Password     : ${password ?? '(unchanged: set earlier. Run with SEED_RESET_PASSWORD=1 for a new one)'}`);

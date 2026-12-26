@@ -8,6 +8,7 @@ import { Booking } from '../bookings/models';
 import { dailyMetrics, outstandingTotal, sumDays, todayCounts } from '../bookings/metrics';
 import type { PeriodMetrics } from '../bookings/metrics';
 import { todayInZone } from '../bookings/service';
+import { costPerDay } from '../expenses/service';
 import { FileDoc } from '../files/model';
 import { signFileUrl } from '../files/signing';
 import { Property } from '../identity/models';
@@ -134,8 +135,7 @@ async function timezones(propertyIds: Types.ObjectId[]): Promise<Map<string, str
 
 /**
  * The business day's numbers per property, from the bookings. A property without bookings reports `hasBookings: false`, so the
- * web shows an empty state instead of presenting zeros as results. Revenue is the month so far,
- * without taxes and less credit notes; money is `null` for callers without financial access.
+ * web shows an empty state instead of presenting zeros as results. Revenue is the month so far, without taxes and less credit notes; money is `null` for callers without financial access.
  */
 export async function propertyStats(propertyIds: Types.ObjectId[], canSeeMoney: boolean): Promise<PropertyStats[]> {
   requireOrgContext();
@@ -169,7 +169,7 @@ export async function propertyStats(propertyIds: Types.ObjectId[], canSeeMoney: 
 
 /**
  * Per-property and combined figures for a period (days, both included; by default this month up to each property's
- * business day): revenue, occupancy, ADR and RevPAR. Expenses arrive with the expense module, so they are zero.
+ * business day): revenue, occupancy, ADR and RevPAR, and approved expenses without recoverable VAT.
  */
 export async function propertyOverview(rows: { _id: Types.ObjectId; name: string; timezone?: string | undefined }[], period: { from?: string | undefined; to?: string | undefined }): Promise<OverviewResult> {
   requireOrgContext();
@@ -178,19 +178,19 @@ export async function propertyOverview(rows: { _id: Types.ObjectId; name: string
       const { date: today } = await businessDay(r._id, r.timezone || DEFAULT_TIMEZONE);
       const to = period.to ?? (period.from && period.from > today ? period.from : today);
       const from = period.from ?? `${to.slice(0, 8)}01`;
-      const [days, any] = await Promise.all([dailyMetrics(r._id, from, to, today), Booking.exists({ propertyId: r._id })]);
-      return { r, from, to, m: sumDays(days), any: Boolean(any) };
+      const [days, any, costs] = await Promise.all([dailyMetrics(r._id, from, to, today), Booking.exists({ propertyId: r._id }), costPerDay(r._id, from, to)]);
+      return { r, from, to, m: sumDays(days), any: Boolean(any) || costs.length > 0, expenses: costs.reduce((s, c) => s + c.cost, 0) };
     }),
   );
-  const figures = (m: PeriodMetrics) => {
+  const figures = (m: PeriodMetrics, expenses: number) => {
     const revenue = revenueOf(m);
-    return { revenue, expenses: 0, profit: revenue, ...kpisOf(m) };
+    return { revenue, expenses, profit: revenue - expenses, ...kpisOf(m) };
   };
   const calendar = todayInZone(DEFAULT_TIMEZONE);
   return {
     period: { from: perRow[0]?.from ?? period.from ?? `${calendar.slice(0, 8)}01`, to: perRow[0]?.to ?? period.to ?? calendar },
     hasData: perRow.some((x) => x.any),
-    totals: figures(sumDays(perRow.map((x) => x.m))),
-    properties: perRow.map((x) => ({ propertyId: String(x.r._id), name: x.r.name, ...figures(x.m) })),
+    totals: figures(sumDays(perRow.map((x) => x.m)), perRow.reduce((s, x) => s + x.expenses, 0)),
+    properties: perRow.map((x) => ({ propertyId: String(x.r._id), name: x.r.name, ...figures(x.m, x.expenses) })),
   };
 }

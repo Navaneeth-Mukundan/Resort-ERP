@@ -108,6 +108,8 @@ export interface PropertyDoc {
   currency: string;
   taxProfile: { vatRegistered: boolean; trn: string; notes: string };
   invoiceSettings: InvoiceSettings;
+  /** Absent until the property sets its own approval limit. */
+  expenseSettings?: { approvalThreshold?: number };
   logoFileId?: mongoose.Types.ObjectId | null;
   /** File ids, in display order; the first is the cover. */
   photoIds: mongoose.Types.ObjectId[];
@@ -155,6 +157,7 @@ const propertySchema = new Schema<PropertyDoc>({
     showPayments: { type: Boolean, default: true },
     bankDetails: text(),
   },
+  expenseSettings: { approvalThreshold: { type: Number, min: 0 } },
   logoFileId: { type: Schema.Types.ObjectId, default: null },
   photoIds: { type: [Schema.Types.ObjectId], default: [] },
 });

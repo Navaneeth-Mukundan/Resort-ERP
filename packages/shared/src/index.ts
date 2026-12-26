@@ -13,3 +13,4 @@ export * from './bookings';
 export * from './front-desk';
 export * from './billing';
 export * from './night-audit';
+export * from './expenses';

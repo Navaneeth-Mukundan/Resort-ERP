@@ -4,6 +4,7 @@ import { frontDeskOf } from '../bookings/front-desk-routes';
 import { dailyMetrics, outstandingTotal, overbookedDays, sumDays, todayCounts } from '../bookings/metrics';
 import { Booking } from '../bookings/models';
 import type { PropertyInfo, Scope } from '../bookings/service';
+import { budgetReport, costPerDay, pendingCount } from '../expenses/service';
 import { Unit } from './models';
 import { currentBlocks } from './units-service';
 
@@ -14,14 +15,14 @@ const TREND_DAYS = 30;
 const monthStart = (day: string, back = 0): string => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 - back, 1)).toISOString().slice(0, 10);
 
 /** Everything the property dashboard shows for the open business day, worked out from bookings, folios and units. */
-export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { financial: boolean; payments: boolean }): Promise<DashboardData> {
+export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { financial: boolean; payments: boolean; expenses: boolean; approve: boolean }): Promise<DashboardData> {
   const { propertyId } = scope;
   const today = property.day.date;
   const trendFrom = addDays(today, 1 - TREND_DAYS);
   const oldestMonth = monthStart(today, MONTHS - 1);
   const from = see.financial && oldestMonth < trendFrom ? oldestMonth : trendFrom;
 
-  const [days, counts, desk, units, blocks, outstanding, sources, overbooked, any] = await Promise.all([
+  const [days, counts, desk, units, blocks, outstanding, sources, overbooked, any, costs, budget, pendingApprovals] = await Promise.all([
     dailyMetrics(propertyId, from, today, today, see.financial),
     todayCounts(propertyId, today),
     frontDeskOf(scope, today),
@@ -31,6 +32,9 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
     Booking.aggregate<{ _id: BookingSource; n: number }>([{ $match: { propertyId, status: { $in: [...ACTIVE_BOOKING_STATUSES] }, arrival: { $gte: trendFrom, $lte: today } } }, { $group: { _id: '$source', n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }]),
     overbookedDays(propertyId, today, TREND_DAYS),
     Booking.exists({ propertyId }),
+    see.financial || see.expenses ? costPerDay(propertyId, oldestMonth, today) : [],
+    see.expenses ? budgetReport(scope, today.slice(0, 7)) : null,
+    see.approve ? pendingCount(propertyId) : 0,
   ]);
 
   const status = Object.fromEntries(UNIT_STATUSES.map((s) => [s, 0])) as Record<UnitStatus, number>;
@@ -42,7 +46,9 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
   const lastStart = monthStart(today, 1);
   const lastSameDay = `${lastStart.slice(0, 8)}${today.slice(8)}`;
   const lastEnd = addDays(monthStart(today), -1);
+  const lastTo = lastSameDay < lastEnd ? lastSameDay : lastEnd; // a shorter last month is compared as a whole
   const { adr, revpar } = kpisOf(month);
+  const cost = (a: string, b: string) => costs.reduce((s, c) => s + (c.date >= a && c.date <= b ? c.cost : 0), 0);
 
   return {
     day: property.day,
@@ -54,17 +60,18 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
       ? {
           revenueToday: revenueOf(now),
           revenueMonth: revenueOf(month),
-          // A shorter last month is compared as a whole.
-          revenueLastMonth: revenueOf(between(lastStart, lastSameDay < lastEnd ? lastSameDay : lastEnd)),
+          revenueLastMonth: revenueOf(between(lastStart, lastTo)),
           roomRevenueMonth: month.roomRevenue,
           adr,
           revpar,
           byMonth: Array.from({ length: MONTHS }, (_, i) => {
             const start = monthStart(today, MONTHS - 1 - i);
-            return { month: start.slice(0, 7), revenue: revenueOf(sumDays(days.filter((d) => d.date.startsWith(start.slice(0, 7))))) };
+            const name = start.slice(0, 7);
+            return { month: name, revenue: revenueOf(sumDays(days.filter((d) => d.date.startsWith(name)))), expenses: cost(start, `${name}-31`) };
           }),
         }
       : null,
+    expenses: budget ? { month: cost(monthStart(today), today), lastMonth: cost(lastStart, lastTo), budget: budget.totals.budget } : null,
     outstanding,
     occupancyTrend: days.filter((d) => d.date >= trendFrom).map((d) => ({ date: d.date, occupied: d.soldNights, available: d.availableNights, rate: kpisOf(d).occupancyRate })),
     sources: sources.map((s) => ({ source: s._id, count: s.n })),
@@ -72,6 +79,7 @@ export async function dashboardOf(scope: Scope, property: PropertyInfo, see: { f
       unpaidDepartures: desk.departures.filter((r) => r.balance > 0).length,
       lateArrivals: desk.arrivals.filter((r) => r.overdue).length,
       overstays: desk.departures.filter((r) => r.overdue).length,
+      pendingApprovals,
       overbooked,
     },
   };

@@ -171,8 +171,10 @@ export interface DashboardData {
     adr: Fils;
     revpar: Fils;
     /** Oldest first; the last one is the month so far. */
-    byMonth: { month: string; revenue: Fils }[];
+    byMonth: { month: string; revenue: Fils; expenses: Fils }[];
   } | null;
+  /** Approved expenses without recoverable VAT, the month up to today. Null for people who may not see expenses. */
+  expenses: { month: Fils; lastMonth: Fils; budget: Fils } | null;
   /** The total of the outstanding report. Null without access to payments. */
   outstanding: Fils | null;
   /** The last 30 days, oldest first. */
@@ -184,6 +186,8 @@ export interface DashboardData {
     unpaidDepartures: number;
     lateArrivals: number;
     overstays: number;
+    /** Expenses waiting for the caller's approval. Zero for people who may not approve. */
+    pendingApprovals: number;
     /** Days in the next 30 with a booking on a unit that is out of order. */
     overbooked: DateString[];
   };

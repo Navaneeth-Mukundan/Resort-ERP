@@ -5,11 +5,14 @@ import type { CashReport, DashboardData, NightAuditPreview, OutstandingReport, O
 import { connectTestDb, createOrg, createUserWithRole, disconnectDb, testApp } from '../../test/helpers';
 import { runAsSystem } from '../../tenancy/context';
 import { seedBookings } from '../../scripts/seed-bookings';
+import { seedExpenses } from '../../scripts/seed-expenses';
 import { seedGuests } from '../../scripts/seed-guests';
 import { Folio } from '../billing/models';
 import { Booking } from '../bookings/models';
 import type { BookingRow } from '../bookings/service';
 import { todayInZone } from '../bookings/service';
+import { Expense } from '../expenses/models';
+import type { ExpenseDoc } from '../expenses/models';
 import { Property } from '../identity/models';
 import { Unit, UnitBlock } from './models';
 
@@ -26,6 +29,7 @@ let other: User;
 let propertyId = '';
 let blockedUnit = '';
 let bookings: BookingRow[] = [];
+let expenses: ExpenseDoc[] = [];
 let folios: { date: string; pricing: { extrasTotal: number }; balance: number }[] = [];
 const today = todayInZone('Asia/Dubai');
 const month = today.slice(0, 7);
@@ -64,7 +68,9 @@ beforeAll(async () => {
     await seedGuests(new Types.ObjectId(orgId));
   });
   await seedBookings(new Types.ObjectId(orgId), new Types.ObjectId((owner as unknown as { userId: string }).userId));
+  await seedExpenses(new Types.ObjectId(orgId), new Types.ObjectId((owner as unknown as { userId: string }).userId));
   await runAsSystem(async () => {
+    expenses = await Expense.find({ propertyId: new Types.ObjectId(propertyId) }).lean<ExpenseDoc[]>();
     bookings = await Booking.find({ propertyId: new Types.ObjectId(propertyId) }).lean<BookingRow[]>();
     folios = await Folio.find({ propertyId: new Types.ObjectId(propertyId) }).lean<typeof folios>();
   });
@@ -82,6 +88,7 @@ const dubai = (at: Date) => new Date(at).toLocaleString('sv-SE', { timeZone: 'As
 /** Cancellation and no-show fees on the day they were charged. The seed's only tax is 5% VAT on top. */
 const feesOn = (d: string) => bookings.filter((b) => b.cancellation && dubai(b.cancellation.at) === d).reduce((s, b) => s + Math.round(b.cancellation!.penalty / 1.05), 0);
 const otherOn = (d: string) => feesOn(d) + active().filter((b) => b.arrival === d).reduce((s, b) => s + b.pricing.extrasTotal, 0) + folios.filter((f) => f.date === d).reduce((s, f) => s + f.pricing.extrasTotal, 0);
+const spentOn = (d: string) => expenses.filter((e) => e.status === 'approved' && e.date === d).reduce((s, e) => s + e.amount - (e.vatRecoverable ? e.vat : 0), 0);
 const soldOn = (d: string) => active().filter((b) => b.arrival <= d && b.departure > d).length;
 const availableOn = (d: string) => 12 - (d >= addDays(today, -7) && d <= addDays(today, 7) ? 1 : 0);
 const total = (from: string, to: string, f: (d: string) => number) => eachDay(from, to).reduce((s, d) => s + f(d), 0);
@@ -124,10 +131,10 @@ describe('dashboard numbers for the demo seed', () => {
     expect(money!.adr).toBe(Math.round(room / sold));
     expect(money!.revpar).toBe(Math.round(room / available));
     expect(money!.byMonth).toHaveLength(6);
-    expect(money!.byMonth.at(-1)).toEqual({ month, revenue: money!.revenueMonth });
+    expect(money!.byMonth.at(-1)).toEqual({ month, revenue: money!.revenueMonth, expenses: total(first, today, spentOn) });
     const lastDay = addDays(first, -1);
     const lastFirst = `${lastDay.slice(0, 7)}-01`;
-    expect(money!.byMonth.at(-2)).toEqual({ month: lastDay.slice(0, 7), revenue: total(lastFirst, lastDay, (d) => roomOn(d) + otherOn(d)) });
+    expect(money!.byMonth.at(-2)).toEqual({ month: lastDay.slice(0, 7), revenue: total(lastFirst, lastDay, (d) => roomOn(d) + otherOn(d)), expenses: total(lastFirst, lastDay, spentOn) });
     const same = `${lastDay.slice(0, 7)}-${today.slice(8)}`;
     expect(money!.revenueLastMonth).toBe(total(lastFirst, same < lastDay ? same : lastDay, (d) => roomOn(d) + otherOn(d)));
   });
@@ -140,7 +147,19 @@ describe('dashboard numbers for the demo seed', () => {
     expect(d.sources.reduce((s, x) => s + x.count, 0)).toBe(recent.length);
     for (const s of d.sources) expect(s.count).toBe(recent.filter((b) => b.source === s.source).length);
     const due = bookings.filter((b) => b.status === 'checked_in' && b.departure <= today);
-    expect(d.alerts).toEqual({ unpaidDepartures: due.filter((b) => b.balance > 0).length, lateArrivals: 0, overstays: 0, overbooked: [] });
+    expect(d.alerts).toEqual({ unpaidDepartures: due.filter((b) => b.balance > 0).length, lateArrivals: 0, overstays: 0, overbooked: [], pendingApprovals: 3 });
+  });
+
+  it('matches the expenses, their budget and the profit of the overview', async () => {
+    const d = await get<DashboardData>(`/properties/${propertyId}/dashboard`);
+    const [first, last] = [`${month}-01`, addDays(`${month}-01`, -1)];
+    const same = `${last.slice(0, 7)}-${today.slice(8)}`;
+    expect(expenses.filter((e) => e.status === 'pending')).toHaveLength(3);
+    expect(total(first, today, spentOn)).toBeGreaterThan(0);
+    expect(d.expenses).toEqual({ month: total(first, today, spentOn), lastMonth: total(`${last.slice(0, 7)}-01`, same < last ? same : last, spentOn), budget: expect.any(Number) });
+    expect(d.expenses!.budget).toBeGreaterThan(0);
+    const { totals } = await get<OverviewResult>('/properties/overview');
+    expect(totals).toMatchObject({ expenses: d.expenses!.month, profit: d.money!.revenueMonth - d.expenses!.month });
   });
 
   it('agrees with the outstanding report, the property card, the overview and the night audit', async () => {
@@ -167,8 +186,8 @@ describe('dashboard numbers for the demo seed', () => {
   });
 
   it('leaves money out for people who may not see it, and other organizations out altogether', async () => {
-    expect(await get<DashboardData>(`/properties/${propertyId}/dashboard`, desk)).toMatchObject({ money: null, outstanding: expect.any(Number) });
-    expect(await get<DashboardData>(`/properties/${propertyId}/dashboard`, hr)).toMatchObject({ money: null, outstanding: null });
+    expect(await get<DashboardData>(`/properties/${propertyId}/dashboard`, desk)).toMatchObject({ money: null, outstanding: expect.any(Number), expenses: null, alerts: { pendingApprovals: 0 } });
+    expect(await get<DashboardData>(`/properties/${propertyId}/dashboard`, hr)).toMatchObject({ money: null, outstanding: null, expenses: { month: expect.any(Number) }, alerts: { pendingApprovals: 0 } });
     expect((await ctx.app.inject({ method: 'GET', url: `/api/v1/properties/${propertyId}/dashboard`, headers: other.headers })).statusCode).toBe(404);
   });
 });

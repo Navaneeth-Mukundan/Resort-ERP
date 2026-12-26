@@ -41,6 +41,8 @@ export interface UploadOptions {
   /** Store against this property (already authorised by the route), instead of reading a form field. */
   propertyId?: string;
   auditAction?: string;
+  /** Keep it out of the general file routes: whoever may see the record it belongs to gets the link there. */
+  restricted?: boolean;
 }
 
 /**
@@ -100,6 +102,7 @@ export async function receiveUpload(app: FastifyInstance, request: FastifyReques
     sha256: stored.sha256,
     storageKey: key,
     propertyId,
+    ...(options.restricted ? { restricted: true } : {}),
   });
   await writeAudit({
     action: options.auditAction ?? 'file.upload',

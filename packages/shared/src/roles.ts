@@ -44,6 +44,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'payments.record',
     'invoices.view',
     'invoices.issue',
+    // They hand in expenses and see their own; the rest needs expenses.view.
+    'expenses.create',
     'files.view',
     'files.upload',
   ],
@@ -73,7 +75,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'files.view',
     'files.upload',
   ],
-  housekeeping: ['properties.view', 'units.view', 'housekeeping.view', 'housekeeping.manage', 'bookings.view'],
+  housekeeping: ['properties.view', 'units.view', 'housekeeping.view', 'housekeeping.manage', 'bookings.view', 'expenses.create'],
   viewer: viewerKeys,
 };
 

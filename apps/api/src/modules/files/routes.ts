@@ -26,7 +26,7 @@ export function fileRoutes(app: FastifyInstance): void {
 
   app.get('/api/v1/files', { config: { permission: 'files.view' } }, async (request) => {
     const parsed = parseListQuery(request.query as Record<string, unknown>, fileListConfig);
-    const where = { $and: [parsed.filter] };
+    const where = { $and: [parsed.filter, { restricted: { $ne: true } }] };
     const [rows, total] = await Promise.all([
       FileDoc.find(where).sort(parsed.sort).skip(parsed.skip).limit(Math.min(parsed.pageSize, MAX_PAGE_SIZE)).lean(),
       FileDoc.countDocuments(where),
@@ -38,7 +38,7 @@ export function fileRoutes(app: FastifyInstance): void {
   app.get<{ Params: { id: string } }>('/api/v1/files/:id/url', { config: { permission: 'files.view' } }, async (request) => {
     const { id } = request.params;
     if (!Types.ObjectId.isValid(id)) throw notFound('File');
-    const doc = await FileDoc.findById(id).lean();
+    const doc = await FileDoc.findOne({ _id: id, restricted: { $ne: true } }).lean();
     if (!doc) throw notFound('File');
     const body: SignedFileUrl = signFileUrl(app, id);
     return ok(body);
