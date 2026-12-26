@@ -75,11 +75,13 @@ export function CreateBookingPage() {
   const preDeparture = params.get('departure') ?? '';
   const prefilled = isDay(preArrival) && isDay(preDeparture) && preArrival < preDeparture;
   const preUnit = prefilled ? params.get('unitId') : null;
+  // The front desk's walk-in button: arrival is already today, and check-in follows the booking.
+  const walkIn = params.get('source') === 'walk_in';
   const preselected = useRef(false);
 
   const [step, setStep] = useState(prefilled ? 1 : 0);
   const [arrival, setArrival] = useState(prefilled ? preArrival : today);
-  const [departure, setDeparture] = useState(prefilled ? preDeparture : addDays(today, 2));
+  const [departure, setDeparture] = useState(prefilled ? preDeparture : addDays(today, walkIn ? 1 : 2));
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
@@ -91,7 +93,7 @@ export function CreateBookingPage() {
   const [discountType, setDiscountType] = useState<'none' | 'percent' | 'fixed'>('none');
   const [discountValue, setDiscountValue] = useState('');
   const [discountReason, setDiscountReason] = useState('');
-  const [source, setSource] = useState<BookingSource>('direct');
+  const [source, setSource] = useState<BookingSource>(walkIn ? 'walk_in' : 'direct');
   const [groupName, setGroupName] = useState('');
   const [notes, setNotes] = useState('');
   const [depositAmount, setDepositAmount] = useState('');
@@ -203,7 +205,7 @@ export function CreateBookingPage() {
       {
         onSuccess: (b) => {
           toast({ title: t('created', { number: b.confirmationNo }), tone: 'success' });
-          router.push(propertyPath(slug, `bookings/${b.id}`));
+          router.push(`${propertyPath(slug, `bookings/${b.id}`)}${walkIn && b.arrival === today ? '?checkIn=1' : ''}`);
         },
         onError: (e) => {
           setProblem(message(e));

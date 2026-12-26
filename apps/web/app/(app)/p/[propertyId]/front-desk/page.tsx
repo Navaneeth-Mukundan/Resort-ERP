@@ -1,5 +1,5 @@
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { FrontDeskPage } from '@/components/front-desk/front-desk-page';
 
 export default function Page() {
-  return <PlaceholderPage slug="front-desk" />;
+  return <FrontDeskPage />;
 }

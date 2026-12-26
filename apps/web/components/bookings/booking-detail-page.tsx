@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
 import { CalendarClock, Copy, CreditCard, Eraser, EyeOff, MoreHorizontal, Pencil, Ban, ShieldAlert } from 'lucide-react';
 import { DEFAULT_TIMEZONE, formatAed } from '@resort/shared';
 import type { ActivityRecord, BookingRecord } from '@resort/shared';
@@ -13,6 +14,9 @@ import { MoneyText } from '@/components/kit/money-text';
 import { PageHeader } from '@/components/kit/page-header';
 import { Timeline } from '@/components/kit/timeline';
 import type { TimelineEntry } from '@/components/kit/timeline';
+import { StayDialogs } from '@/components/front-desk/stay-dialogs';
+import type { StayTarget } from '@/components/front-desk/stay-dialogs';
+import { StayInfo } from '@/components/front-desk/stay-info';
 import { useCountries } from '@/components/guests/country';
 import { useCurrentProperty } from '@/components/units/use-current-property';
 import { Badge } from '@/components/ui/badge';
@@ -27,14 +31,14 @@ import { propertyPath } from '@/lib/shell/paths';
 import { BookingSourceLabel, BookingStatusBadge } from './badges';
 import { CancelDialog, DuplicateDialog, ModifyDialog, PaymentDialog, PolicyText, WriteOffDialog } from './booking-dialogs';
 import { NightlyTable, PriceBreakdown } from './price-breakdown';
+import { useStamp } from './use-stamp';
 
-const MONEY_FIELDS = new Set(['total', 'penalty', 'refund due', 'deposit received', 'deposit', 'payment', 'balance', 'written off']);
-const KNOWN_FIELDS = ['confirmationNo', 'stay', 'units', 'total', 'deposit received', 'deposit', 'payment', 'method', 'balance', 'status', 'reason', 'penalty', 'penalty waived', 'refund due', 'duplicated from', 'arrival', 'departure', 'guests', 'extras', 'discount', 'source', 'groupName', 'notes', 'specialRequests', 'policy', 'written off', 'blacklist warning acknowledged'];
+const MONEY_FIELDS = new Set(['total', 'penalty', 'refund due', 'deposit received', 'deposit', 'payment', 'balance', 'written off', 'left unpaid']);
+const KNOWN_FIELDS = ['confirmationNo', 'stay', 'units', 'total', 'deposit received', 'deposit', 'payment', 'method', 'balance', 'status', 'reason', 'penalty', 'penalty waived', 'refund due', 'duplicated from', 'arrival', 'departure', 'guests', 'extras', 'discount', 'source', 'groupName', 'notes', 'specialRequests', 'policy', 'written off', 'blacklist warning acknowledged', 'unit', 'key', 'other guests', 'left early', 'left unpaid'];
 
 export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations('bookings.detail');
   const tb = useTranslations('bookings');
-  const format = useFormatter();
   const locale = useLocale();
   const { can } = useSession();
   const property = useCurrentProperty();
@@ -44,6 +48,17 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const booking = useBooking(propertyId, bookingId);
   const activity = useBookingActivity(propertyId, bookingId);
   const [dialog, setDialog] = useState<'modify' | 'cancel' | 'noShow' | 'duplicate' | 'payment' | 'writeOff' | null>(null);
+  const [stayTarget, setStayTarget] = useState<StayTarget | null>(null);
+  const stamp = useStamp();
+
+  // A walk-in lands here right after booking, with check-in as the next step.
+  const offerCheckIn = useRef(useSearchParams().get('checkIn') === '1');
+  const waiting = booking.data?.units.find((l) => l.stayState === 'expected')?.lineId;
+  useEffect(() => {
+    if (!offerCheckIn.current || !waiting) return;
+    offerCheckIn.current = false;
+    setStayTarget({ kind: 'checkIn', bookingId, lineId: waiting });
+  }, [waiting, bookingId]);
 
   if (booking.isPending) {
     return (
@@ -63,11 +78,6 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const unitNames = Object.fromEntries(b.units.map((u) => [u.unitId, u.unitName]));
   const guests = b.units.reduce((s, u) => s + u.adults + u.children, 0);
 
-  const stamp = (iso: string): string => {
-    const d = new Date(iso);
-    const day = todayString(DEFAULT_TIMEZONE, d);
-    return t('stamp', { day: formatDay(day, locale), time: format.dateTime(d, { hour: '2-digit', minute: '2-digit', timeZone: DEFAULT_TIMEZONE, hour12: false }) });
-  };
   const value = (field: string, v: unknown): string => {
     if (v == null || v === '') return t('activity.empty');
     if (typeof v === 'number' && MONEY_FIELDS.has(field)) return formatAed(v);
@@ -79,7 +89,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     const key = a.action.replace('booking.', '');
     return {
       id: a.id,
-      title: ['create', 'update', 'cancel', 'no_show', 'payment', 'write_off'].includes(key) ? t(`activity.actions.${key}`) : a.action,
+      title: ['create', 'update', 'cancel', 'no_show', 'payment', 'write_off', 'check_in', 'move_room', 'check_out'].includes(key) ? t(`activity.actions.${key}`) : a.action,
       detail: a.changes.length
         ? a.changes.map((c) => (c.from == null ? t('activity.set', { field: fieldLabel(c.field), to: value(c.field, c.to) }) : t('activity.change', { field: fieldLabel(c.field), from: value(c.field, c.from), to: value(c.field, c.to) }))).join(' · ')
         : undefined,
@@ -190,6 +200,12 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 {b.writeOff ? <p className="text-muted">{t('cancellation.writtenOff', { amount: formatAed(b.writeOff.amount), reason: b.writeOff.reason, by: b.writeOff.by })}</p> : null}
               </div>
             ) : null}
+            {b.openBalance ? (
+              <div className="space-y-1 rounded-card bg-warning-soft p-4 text-small">
+                <p className="text-body-strong text-warning">{b.balance > 0 ? t('openBalance.title', { amount: formatAed(b.balance) }) : t('openBalance.settled')}</p>
+                <p className="text-ink">{t('openBalance.text', { amount: formatAed(b.openBalance.amount), by: b.openBalance.by, at: stamp(b.openBalance.at), reason: b.openBalance.reason })}</p>
+              </div>
+            ) : null}
           </Card>
 
           <Card className="space-y-6">
@@ -208,6 +224,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                       <Badge>{t('occupants', { adults: line?.adults ?? 0, children: line?.children ?? 0 })}</Badge>
                     </p>
                   </div>
+                  {line ? <StayInfo booking={b} line={line} slug={slug} canEdit={can('bookings.update')} onAction={setStayTarget} /> : null}
                   <NightlyTable nights={u.nights} />
                 </div>
               );
@@ -299,6 +316,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         </div>
       </div>
 
+      <StayDialogs target={stayTarget} propertyId={propertyId} slug={slug} onClose={() => setStayTarget(null)} />
       {dialog === 'modify' ? <ModifyDialog {...common} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
       {dialog === 'cancel' ? <CancelDialog {...common} noShow={false} open onOpenChange={(o) => !o && setDialog(null)} /> : null}
       {dialog === 'noShow' ? <CancelDialog {...common} noShow open onOpenChange={(o) => !o && setDialog(null)} /> : null}

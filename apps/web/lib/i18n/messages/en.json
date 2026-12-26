@@ -1617,7 +1617,10 @@
           "cancel": "Booking cancelled",
           "no_show": "Marked as no-show",
           "payment": "Payment recorded",
-          "write_off": "Fee written off"
+          "write_off": "Fee written off",
+          "check_in": "Checked in",
+          "move_room": "Moved to another unit",
+          "check_out": "Checked out"
         },
         "fields": {
           "confirmationNo": "Number",
@@ -1646,14 +1649,24 @@
           "blacklist warning acknowledged": "Blacklist warning confirmed",
           "specialRequests": "Special requests",
           "policy": "Policy",
-          "written off": "Written off"
+          "written off": "Written off",
+          "unit": "Unit",
+          "key": "Key",
+          "other guests": "Other guests",
+          "left early": "Left early",
+          "left unpaid": "Left unpaid"
         }
       },
       "writeOff": "Write off the fee",
       "unitStay": "{arrival} to {departure}",
       "specialRequests": "Special requests",
       "feeBalance": "Fee still owed",
-      "policyKeptNote": "This is the policy the booking was made with. A later change to the rate plan does not affect it."
+      "policyKeptNote": "This is the policy the booking was made with. A later change to the rate plan does not affect it.",
+      "openBalance": {
+        "title": "{amount} is still owed after check-out",
+        "settled": "The balance left at check-out has been paid",
+        "text": "{by} allowed check-out with {amount} open on {at}: {reason}"
+      }
     },
     "writeOff": {
       "title": "Write off the fee",
@@ -1812,6 +1825,166 @@
       "keep": "Keep as it was",
       "confirm": "Confirm change",
       "saved": "Booking updated"
+    }
+  },
+  "frontDesk": {
+    "title": "Front desk",
+    "description": "Today's arrivals, the guests in house and who is leaving.",
+    "walkIn": "Walk-in",
+    "tabsLabel": "Front desk lists",
+    "tabs": {
+      "arrivals": "Arrivals",
+      "inHouse": "In house",
+      "departures": "Departures"
+    },
+    "tabCount": "{tab} ({count, number})",
+    "empty": {
+      "arrivals": "Nobody is waiting to check in.",
+      "inHouse": "Nobody is in house.",
+      "departures": "Nobody else is leaving today."
+    },
+    "loadError": "The front desk could not be loaded.",
+    "retry": "Try again",
+    "row": {
+      "vip": "VIP",
+      "blacklisted": "Blacklisted",
+      "group": "{number}, {name}, {count, plural, one {# unit} other {# units}}",
+      "key": "{type}, key {key}",
+      "stay": "{arrival} to {departure}",
+      "party": "{nights, plural, one {# night} other {# nights}}, {guests, plural, one {# guest} other {# guests}}",
+      "late": "Expected earlier",
+      "overdue": "Should have left",
+      "balance": "Balance",
+      "card": "Registration card for {guest}"
+    },
+    "actions": {
+      "checkIn": "Check in",
+      "move": "Move room",
+      "checkOut": "Check out",
+      "card": "Registration card"
+    },
+    "states": {
+      "expected": "Not arrived yet",
+      "in_house": "In house",
+      "checked_out": "Checked out"
+    },
+    "info": {
+      "checkedIn": "Checked in {at} by {by}",
+      "checkedOut": "Checked out {at} by {by}",
+      "key": "Key {key}",
+      "with": "Staying with {names}",
+      "moved": "Moved from {from} to {to} on {day} by {by}",
+      "movedReason": "Moved from {from} to {to} on {day} by {by}: {reason}"
+    },
+    "money": {
+      "total": "Total",
+      "paid": "Paid",
+      "balance": "Balance",
+      "take": "Take payment"
+    },
+    "room": {
+      "option": "{unit} ({status})",
+      "dirty": "{unit} has not been cleaned yet.",
+      "occupied": "{unit} is still occupied. Choose another unit, or check the last guest out first."
+    },
+    "charge": {
+      "name": "Charge",
+      "amount": "Amount before tax (AED)",
+      "use": "{name}: {amount}",
+      "newTotal": "New total {total}, balance {balance}",
+      "add": "Add charge",
+      "added": "{name} added to the bill"
+    },
+    "checkIn": {
+      "title": "Check in to {unit}",
+      "text": "{number}, {arrival} to {departure}",
+      "blacklisted": "On the blacklist: {guest}. Ask a manager before the stay.",
+      "blacklistConfirm": "Check in anyway",
+      "idExpired": "ID expired",
+      "idMissing": "No ID on file",
+      "idOnFile": "ID on file",
+      "showId": "Show ID",
+      "hideId": "Hide ID",
+      "others": "Staying with this guest",
+      "othersText": "{count, plural, one {The booking has # more guest} other {The booking has # more guests}} for this unit.",
+      "addOther": "Add a guest",
+      "removeOther": "Remove {name}",
+      "unitAndKey": "Unit and key",
+      "unit": "Unit ({type})",
+      "key": "Key or card number",
+      "money": "Payment and charges",
+      "earlyFee": "Early check-in",
+      "from": "Check-in is from {time}.",
+      "close": "Close",
+      "confirm": "Check in",
+      "done": "{guest} is checked in"
+    },
+    "move": {
+      "title": "Move {guest} to another unit",
+      "text": "Now in {unit}. The nights from {today} to {departure} move to the new unit; the nights before stay where they were.",
+      "leavesToday": "This guest leaves today. Extend the stay first.",
+      "unit": "New unit",
+      "choose": "Choose a free unit",
+      "noUnits": "No other unit is free for these nights.",
+      "notSuitable": "That unit is not free or is too small for this party. Choose another.",
+      "reason": "Reason",
+      "price": "Price",
+      "priceKept": "The agreed price stays the same. Add a charge if the guest pays for an upgrade.",
+      "close": "Close",
+      "confirm": "Move guest",
+      "done": "{guest} has moved"
+    },
+    "checkOut": {
+      "title": "Check out of {unit}",
+      "text": "{guest}, {number}, leaving {departure}",
+      "othersInHouse": "Other units of this booking are still in house. The balance can be paid when the last one leaves.",
+      "early": "Leaving early",
+      "earlyText": "The stay was booked until {departure}. If you check out now, the guest pays the agreed price of {total}. The nights left can be sold again either way.",
+      "earlySameDay": "The guest arrived today and pays the agreed price. The nights left can be sold again.",
+      "shorten": "Charge only the nights stayed",
+      "shortenedTotal": "For the nights stayed only: total {total}, balance {balance}",
+      "shortenedRefund": "For the nights stayed only: total {total}. {refund} goes back to the guest.",
+      "charges": "Add a charge",
+      "lateFee": "Late check-out",
+      "until": "Check-out is until {time}.",
+      "open": "{balance} is not paid",
+      "reason": "Why the guest may leave without paying",
+      "reasonHint": "This is logged with your name. The booking stays in Unpaid.",
+      "mustPay": "Take the payment first. A manager can allow check-out without it.",
+      "close": "Close",
+      "confirm": "Check out",
+      "confirmOpen": "Check out with balance open",
+      "done": "{guest} has left {unit}",
+      "shortened": "The stay now ends today"
+    },
+    "card": {
+      "title": "Registration card",
+      "description": "Print it for the guest to sign. Empty lines are filled in by hand.",
+      "print": "Print",
+      "back": "Back to booking",
+      "loadError": "This booking could not be loaded.",
+      "heading": "Guest registration",
+      "name": "Full name",
+      "nationality": "Nationality",
+      "phone": "Phone",
+      "email": "Email",
+      "idType": "ID type",
+      "idNumber": "ID number",
+      "idExpiry": "ID valid until",
+      "unit": "Unit",
+      "unitValue": "{unit}, {type}",
+      "arrival": "Arrival",
+      "departure": "Departure",
+      "departureValue": "{day}, by {time}",
+      "guests": "Guests",
+      "guestsValue": "{adults, plural, one {# adult} other {# adults}}, {children, plural, =0 {no children} one {# child} other {# children}}",
+      "total": "Total of the booking",
+      "others": "Also staying",
+      "otherLabel": "Name and nationality",
+      "otherValue": "{name}, {nationality}",
+      "declaration": "I confirm that the details above are correct and that I am responsible for the charges of this stay.",
+      "signature": "Guest signature",
+      "date": "Date"
     }
   }
 }

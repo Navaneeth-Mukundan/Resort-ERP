@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { bookingsApi, useAvailability, useBooking, useBookingMutation, usePreviewChange } from '@/lib/api/hooks/bookings';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
+import { linesWith } from '@/lib/bookings/stay';
 import { formatDay } from '@/lib/dates';
 import type { DragMode, StayRange } from '@/lib/calendar/model';
 
@@ -49,11 +50,13 @@ export function MoveDialog({ propertyId, request, onClose }: { propertyId: strin
 
   const input = ready
     ? {
-        units: booking.data!.units.map((l) =>
-          l.unitId === bar.unitId
-            ? { unitId: stay.unitId, ratePlanId: typeChanged ? planId : l.ratePlanId, adults: l.adults, children: l.children, customRate: typeChanged ? null : l.customRate, arrival: stay.arrival, departure: stay.departure }
-            : { unitId: l.unitId, ratePlanId: l.ratePlanId, adults: l.adults, children: l.children, customRate: l.customRate, arrival: l.arrival, departure: l.departure },
-        ),
+        units: linesWith(booking.data!, bar.lineId, {
+          unitId: stay.unitId,
+          ...(typeChanged ? { ratePlanId: planId, customRate: null } : {}),
+          // After a room move the bar starts at the move, but the stay itself began earlier.
+          ...(mode === 'end' ? {} : { arrival: stay.arrival }),
+          departure: stay.departure,
+        }),
         ...(applyCurrent ? { applyCurrentPolicy: true } : {}),
       }
     : null;

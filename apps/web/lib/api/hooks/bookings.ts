@@ -9,9 +9,13 @@ import type {
   CancelBookingInput,
   CancellationPreview,
   CancellationTerms,
+  CheckInInput,
+  CheckOutInput,
   CreateBookingInput,
+  FrontDeskData,
   ModifyBookingInput,
   ModifyPreview,
+  MoveRoomInput,
   PaymentMethod,
   PriceBreakdown,
   QuoteBookingInput,
@@ -61,6 +65,10 @@ export const bookingsApi = {
     api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/payments`, { body: input }),
   writeOff: (propertyId: string, id: string, input: { reason: string }) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/write-off`, { body: input }),
   calendar: (propertyId: string, from: string, days: number) => api.get<CalendarData>(`${base(propertyId)}/calendar`, { query: { from, days } }),
+  frontDesk: (propertyId: string) => api.get<FrontDeskData>(`${base(propertyId)}/front-desk`),
+  checkIn: (propertyId: string, id: string, lineId: string, input: CheckInInput) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/check-in`, { body: input }),
+  moveRoom: (propertyId: string, id: string, lineId: string, input: MoveRoomInput) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/move`, { body: input }),
+  checkOut: (propertyId: string, id: string, lineId: string, input: CheckOutInput) => api.post<BookingRecord>(`${base(propertyId)}/bookings/${id}/units/${lineId}/check-out`, { body: input }),
   taxes: (propertyId: string) => api.get<TaxConfigRecord[]>(`${base(propertyId)}/tax-configs`),
   createTax: (propertyId: string, input: TaxConfigFields) => api.post<TaxConfigRecord>(`${base(propertyId)}/tax-configs`, { body: input }),
   updateTax: (propertyId: string, id: string, input: Partial<TaxConfigFields>) => api.patch<TaxConfigRecord>(`${base(propertyId)}/tax-configs/${id}`, { body: input }),
@@ -129,6 +137,10 @@ export function useCalendar(propertyId: string, from: string, days: number) {
     placeholderData: keepPreviousData,
   });
 }
+/** The front desk lists. Refreshed every minute, because several people work from them at once. */
+export function useFrontDesk(propertyId: string) {
+  return useQuery({ queryKey: queryKeys.bookings.frontDesk(propertyId), queryFn: () => bookingsApi.frontDesk(propertyId), enabled: Boolean(propertyId), refetchInterval: 60_000 });
+}
 export function useTaxConfigs(propertyId: string) {
   return useQuery({ queryKey: queryKeys.bookings.taxes(propertyId), queryFn: () => bookingsApi.taxes(propertyId), enabled: Boolean(propertyId) });
 }
@@ -137,4 +149,15 @@ export function useTaxConfigs(propertyId: string) {
 export function useBookingMutation<TInput, TResult>(fn: (input: TInput) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all }) });
+}
+
+/** Check-in, room move and check-out also change the unit's status and the guest's stay count. Refreshes after a failure too: part of the work may be saved. */
+export function useStayMutation<TInput, TResult>(fn: (input: TInput) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    // Price previews are left out: the dialog they belong to closes, and the server refuses a preview of a finished stay.
+    onSettled: () =>
+      Promise.all([queryKeys.bookings.all, queryKeys.properties.all, queryKeys.guests.all].map((queryKey) => queryClient.invalidateQueries({ queryKey, predicate: (q) => q.queryKey[2] !== 'preview' }))),
+  });
 }

@@ -42,6 +42,7 @@ export const queryKeys = {
     availability: (propertyId: string, q: unknown) => ['bookings', propertyId, 'availability', q] as const,
     quote: (propertyId: string, input: unknown) => ['bookings', propertyId, 'quote', input] as const,
     taxes: (propertyId: string) => ['bookings', propertyId, 'taxes'] as const,
+    frontDesk: (propertyId: string) => ['bookings', propertyId, 'front-desk'] as const,
     calendar: (propertyId: string, from: string, days: number) => ['bookings', propertyId, 'calendar', from, days] as const,
   },
   organization: ['organization'] as const,

@@ -8,7 +8,7 @@ import { addDays, formatAed } from '@resort/shared';
 import type { BookingStatus, CalendarBar, CalendarBlock, CalendarData } from '@resort/shared';
 import { THEME_SOURCE } from '@/components/bookings/badges';
 import { initials } from '@/components/kit/avatar';
-import { ROW_HEIGHT, applyDrag, barDetail, barKey, barSpan, buildRows, clampSelection, findConflict, freePerDay, sameStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
+import { ROW_HEIGHT, applyDrag, barDetail, barKey, barSpan, buildRows, clampSelection, findConflict, freePerDay, isEditable, roomMove, sameStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
 import type { ChartRow, DragMode, StayRange } from '@/lib/calendar/model';
 import { dayToDate } from '@/lib/dates';
 import { sourceMeta } from '@/lib/theme/sources';
@@ -103,7 +103,7 @@ const UnitRow = memo(function UnitRow({ row, bars, blocks, from, days, cell, top
         {bars.map((b) => {
           const clip = barSpan(from, days, b.arrival, b.departure);
           if (!clip) return null;
-          const editable = canEdit && (b.status === 'confirmed' || b.status === 'checked_in');
+          const editable = canEdit && isEditable(b);
           const key = barKey(b);
           const width = (clip.end - clip.start) * cell - 4;
           const fits = barDetail(width);
@@ -221,7 +221,7 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
     if (barEl) {
       const bar = data.bars.find((b) => barKey(b) === barEl.dataset.bar);
       if (!bar) return;
-      const editable = canEdit && (bar.status === 'confirmed' || bar.status === 'checked_in');
+      const editable = canEdit && isEditable(bar);
       const edge = (target.closest<HTMLElement>('[data-edge]')?.dataset.edge ?? null) as 'start' | 'end' | null;
       dragRef.current = { kind: editable ? (edge ?? 'move') : 'move', bar, unitId: bar.unitId, startCol: col, startX: e.clientX, startY: e.clientY, moved: false, pointerId: e.pointerId };
       if (editable) scroller.current?.setPointerCapture(e.pointerId);
@@ -255,12 +255,10 @@ export function TapeChart({ data, collapsed, onToggleType, onCreate, onChange, o
       return;
     }
     const bar = d.bar!;
-    let delta = col - d.startCol;
+    const inHouse = bar.status === 'checked_in';
     let target = d.kind === 'move' ? unitRowAt(row, bar.unitId) : bar.unitId;
-    // A guest who is in the house keeps the arrival day: only the unit and the departure can change.
-    if (bar.status === 'checked_in' && d.kind === 'move') delta = 0;
-    if (bar.status === 'checked_in' && d.kind === 'start') delta = 0;
-    const stay = applyDrag(bar, d.kind, delta, target);
+    // A guest who is in house keeps the arrival day: only the unit and the departure can change.
+    const stay = inHouse && d.kind === 'move' ? roomMove(bar, target, data.today) : applyDrag(bar, d.kind, inHouse && d.kind === 'start' ? 0 : col - d.startCol, target);
     if (!stay) {
       setDrag({ kind: d.kind, unitId: bar.unitId, bar, stay: null, blocked: true, moved: true });
       return;

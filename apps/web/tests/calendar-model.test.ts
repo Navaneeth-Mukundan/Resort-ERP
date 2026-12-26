@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarBar, CalendarBlock, CalendarType } from '@resort/shared';
-import { applyDrag, barDetail, barSpan, buildRows, clampSelection, clipStay, findConflict, freePerDay, selectionStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
+import { applyDrag, barDetail, barSpan, buildRows, clampSelection, clipStay, findConflict, freePerDay, isEditable, roomMove, selectionStay, visibleSlice, weekendColumns } from '@/lib/calendar/model';
 
 const types: CalendarType[] = [
   { id: 't1', name: 'Villa', category: 'villa', units: [{ id: 'u1', name: 'V-1', floor: '', active: true }, { id: 'u2', name: 'V-2', floor: '', active: true }, { id: 'u3', name: 'V-3', floor: '', active: false }] },
@@ -98,5 +98,19 @@ describe('drag to create', () => {
     expect(clampSelection(bars, [], 'u1', '2026-03-02', 6, 0)).toEqual({ arrival: '2026-03-07', departure: '2026-03-09' });
     // Starting on a taken night selects nothing.
     expect(clampSelection(bars, [], 'u1', '2026-03-02', 3, 5)).toBeNull();
+  });
+});
+
+describe('a guest who is in house', () => {
+  const stay = { unitId: 'u1', arrival: '2026-03-03', departure: '2026-03-06' };
+  it('moves to another unit from today on, and keeps the stay on its own unit', () => {
+    expect(roomMove(stay, 'u2', '2026-03-05')).toEqual({ unitId: 'u2', arrival: '2026-03-05', departure: '2026-03-06' });
+    expect(roomMove(stay, 'u1', '2026-03-05')).toEqual(stay);
+    expect(roomMove(stay, 'u2', '2026-03-06')).toBeNull();
+  });
+  it('cannot be dragged in a room they have left', () => {
+    expect(isEditable({ status: 'checked_in', past: false })).toBe(true);
+    expect(isEditable({ status: 'checked_in', past: true })).toBe(false);
+    expect(isEditable({ status: 'checked_out', past: false })).toBe(false);
   });
 });

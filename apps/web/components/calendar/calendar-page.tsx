@@ -11,6 +11,8 @@ import { ErrorState } from '@/components/kit/error-state';
 import { PageHeader } from '@/components/kit/page-header';
 import { SegmentedControl } from '@/components/kit/segmented-control';
 import { toast } from '@/components/kit/toast';
+import { StayDialogs } from '@/components/front-desk/stay-dialogs';
+import type { StayTarget } from '@/components/front-desk/stay-dialogs';
 import { useCurrentProperty } from '@/components/units/use-current-property';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -42,6 +44,7 @@ export function CalendarPage() {
   const [from, setFrom] = useState(today);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [move, setMove] = useState<MoveRequest | null>(null);
+  const [roomMove, setRoomMove] = useState<{ target: StayTarget; key: string } | null>(null);
   const days = Number(range);
   const calendar = useCalendar(propertyId, from, days);
   const data = calendar.data;
@@ -59,6 +62,10 @@ export function CalendarPage() {
     // The server decides, but a drop on a taken unit is refused here without a round trip.
     if (findConflict(data.bars, data.blocks, stay, { bookingId: bar.bookingId, unitId: bar.unitId })) {
       toast({ title: t('notFree'), tone: 'danger' });
+      return;
+    }
+    if (bar.status === 'checked_in' && mode === 'move') {
+      setRoomMove({ target: { kind: 'move', bookingId: bar.bookingId, lineId: bar.lineId, unitId: stay.unitId }, key: barKey(bar) });
       return;
     }
     setMove({ bar, mode, stay, fromTypeId: typeOfUnit.get(bar.unitId) ?? '', toTypeId: typeOfUnit.get(stay.unitId) ?? '', unitNames });
@@ -134,13 +141,14 @@ export function CalendarPage() {
             onOpen={(id) => router.push(propertyPath(slug, `bookings/${id}`))}
             canEdit={can('bookings.update')}
             canCreate={can('bookings.create')}
-            selectedKey={move ? barKey(move.bar) : null}
+            selectedKey={move ? barKey(move.bar) : (roomMove?.key ?? null)}
           />
           <p className="mt-3 text-caption text-faint">{t('howTo')}</p>
         </>
       )}
 
       {move ? <MoveDialog propertyId={propertyId} request={move} onClose={() => setMove(null)} /> : null}
+      <StayDialogs target={roomMove?.target ?? null} propertyId={propertyId} slug={slug} onClose={() => setRoomMove(null)} />
     </>
   );
 }

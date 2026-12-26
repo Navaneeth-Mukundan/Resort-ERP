@@ -114,6 +114,16 @@ export function applyDrag(bar: Pick<CalendarBar, 'unitId' | 'arrival' | 'departu
   return departure > bar.arrival ? { unitId: bar.unitId, arrival: bar.arrival, departure } : null;
 }
 
+/** Can this bar be dragged? Not a stay that is over, nor the nights in a room the guest has moved out of. */
+export const isEditable = (bar: Pick<CalendarBar, 'status' | 'past'>): boolean => !bar.past && (bar.status === 'confirmed' || bar.status === 'checked_in');
+
+/** Dragging a guest who is in house to another unit moves the nights from today on; the nights behind them stay. Null when none are left. */
+export function roomMove(bar: Pick<CalendarBar, 'unitId' | 'arrival' | 'departure'>, targetUnitId: string, today: string): StayRange | null {
+  if (targetUnitId === bar.unitId) return { unitId: bar.unitId, arrival: bar.arrival, departure: bar.departure };
+  const arrival = bar.arrival > today ? bar.arrival : today;
+  return arrival < bar.departure ? { unitId: targetUnitId, arrival, departure: bar.departure } : null;
+}
+
 export const sameStay = (a: StayRange, b: StayRange): boolean => a.unitId === b.unitId && a.arrival === b.arrival && a.departure === b.departure;
 
 /** Nights picked by dragging over empty cells from one column to another, in either direction. */
