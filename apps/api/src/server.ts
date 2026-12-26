@@ -17,7 +17,7 @@ const shutdown = async (signal: string) => {
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
-app.listen({ port: env.API_PORT, host: '0.0.0.0' }).catch((err) => {
+app.listen({ port: env.API_PORT, host: env.API_HOST }).catch((err) => {
   app.log.error(err);
   process.exit(1);
 });
