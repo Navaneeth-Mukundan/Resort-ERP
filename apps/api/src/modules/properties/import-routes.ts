@@ -1,15 +1,14 @@
 import { Types } from 'mongoose';
 import type { FastifyInstance } from 'fastify';
-import ExcelJS from 'exceljs';
 import {
-  MAX_IMPORT_ROWS,
   UNIT_FEATURES,
   importUnitsSchema,
   suggestMapping,
 } from '@resort/shared';
 import type { ImportField, ImportResult, ImportRowResult, ParsedSheet, UnitCategory, UnitFeature } from '@resort/shared';
-import { AppError, invalid, notFound } from '../../core/errors';
+import { invalid, notFound } from '../../core/errors';
 import { ok } from '../../core/envelope';
+import { receiveSheet, templateBook } from '../../core/sheet';
 import { writeAudit } from '../audit/service';
 import { Property } from '../identity/models';
 import { ImportJob, Unit, UnitType } from './models';
@@ -20,18 +19,6 @@ const EXAMPLES = [
   ['201', 'Marina Suite', 1, 1.5, 3, 1, '1 king, 1 sofa bed', 'Floor 2', 58, 'sea_view, living_room, bathtub', 'Corner suite'],
   ['V1', 'Pool Villa 2BR', 2, 2.5, 4, 2, '2 king', 'Beach row', 180, 'private_pool, kitchen, bbq', ''],
 ];
-
-const cellText = (value: ExcelJS.CellValue): string => {
-  if (value == null) return '';
-  if (typeof value === 'object') {
-    if ('text' in value && typeof value.text === 'string') return value.text.trim();
-    if ('result' in value && value.result != null) return String(value.result).trim();
-    if ('richText' in value) return value.richText.map((r) => r.text).join('').trim();
-    if (value instanceof Date) return value.toISOString().slice(0, 10);
-    return '';
-  }
-  return String(value).trim();
-};
 
 const slug = (s: string): string => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 const FEATURE_KEYS = new Set<string>(UNIT_FEATURES);
@@ -70,59 +57,23 @@ export function importRoutes(app: FastifyInstance): void {
     return new Types.ObjectId(propertyId);
   }
 
-  // A small workbook with the columns we understand and three example rows. Returned as base64 JSON so
-  // the web app's single API client can fetch it like everything else.
   app.get<P>('/api/v1/properties/:propertyId/units/import/template', { config: { permission: 'units.manage' } }, async (request) => {
     await requireProperty(request.params.propertyId);
-    const book = new ExcelJS.Workbook();
-    const sheet = book.addWorksheet('Units');
-    sheet.addRow(HEADERS).font = { bold: true };
-    for (const row of EXAMPLES) sheet.addRow(row);
-    sheet.columns.forEach((c, i) => (c.width = Math.max(12, (HEADERS[i]?.length ?? 10) + 4)));
-    const help = book.addWorksheet('How to fill this in');
-    help.addRow(['Name and Type are required. Everything else is optional.']);
-    help.addRow(['Type must match a unit type of this property, or tick "Create missing unit types" when importing.']);
-    help.addRow([`Features (separate with commas): ${UNIT_FEATURES.join(', ')}`]);
-    help.addRow(['Delete the three example rows before you import.']);
-    help.getColumn(1).width = 110;
-    const buffer = Buffer.from(await book.xlsx.writeBuffer());
-    return ok({
-      filename: 'units-template.xlsx',
-      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      base64: buffer.toString('base64'),
-    });
+    return ok(
+      await templateBook('Units', HEADERS, EXAMPLES, [
+        'Name and Type are required. Everything else is optional.',
+        'Type must match a unit type of this property, or tick "Create missing unit types" when importing.',
+        `Features (separate with commas): ${UNIT_FEATURES.join(', ')}`,
+        'Delete the three example rows before you import.',
+      ]),
+    );
   });
 
   // Reads the first sheet and hands the rows back; nothing is stored. The web app then asks for the mapping.
   app.post<P>('/api/v1/properties/:propertyId/units/import/parse', { config: { permission: 'units.manage' } }, async (request) => {
     await requireProperty(request.params.propertyId);
-    const maxBytes = Math.floor(app.env.MAX_UPLOAD_MB * 1024 * 1024);
-    const part = await request.file({ limits: { fileSize: maxBytes, files: 1 } });
-    if (!part) throw invalid({ file: 'Choose a file to upload' });
-    const buffer = await part.toBuffer();
-    if (part.file.truncated) throw new AppError('payload_too_large', 'The upload is too large');
-    // .xlsx is a zip: it must start with "PK".
-    if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) throw new AppError('unsupported_media_type', 'Upload an .xlsx file');
-
-    const book = new ExcelJS.Workbook();
-    try {
-      await book.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-    } catch {
-      throw new AppError('unsupported_media_type', 'That file could not be read as an Excel workbook');
-    }
-    const sheet = book.worksheets[0];
-    if (!sheet) throw invalid({ file: 'The workbook has no sheets' });
-
-    const table: string[][] = [];
-    sheet.eachRow({ includeEmpty: false }, (row) => {
-      const cells: string[] = [];
-      for (let c = 1; c <= Math.min(sheet.columnCount, 60); c++) cells.push(cellText(row.getCell(c).value));
-      if (cells.some((v) => v !== '')) table.push(cells);
-    });
-    const headers = table.shift();
-    if (!headers) throw invalid({ file: 'The first sheet is empty' });
-    if (table.length > MAX_IMPORT_ROWS) throw invalid({ file: `Import at most ${MAX_IMPORT_ROWS} rows at a time` });
-    const body: ParsedSheet = { headers, rows: table, suggested: suggestMapping(headers) };
+    const { headers, rows } = await receiveSheet(app, request);
+    const body: ParsedSheet = { headers, rows, suggested: suggestMapping(headers) };
     return ok(body);
   });
 
