@@ -1,6 +1,5 @@
-import { SampleDashboard } from '@/components/sample/sample-dashboard';
+import { DashboardPage } from '@/components/dashboard/dashboard-page';
 
-// Placeholder until step 13: shows the design sample so the shell has real content.
-export default function DashboardPage() {
-  return <SampleDashboard />;
+export default function Page() {
+  return <DashboardPage />;
 }

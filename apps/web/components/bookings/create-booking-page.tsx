@@ -22,9 +22,10 @@ import { Switch } from '@/components/ui/switch';
 import { ErrorState } from '@/components/kit/error-state';
 import { bookingsApi, useAvailability, useBookingMutation, useQuote } from '@/lib/api/hooks/bookings';
 import { ApiError } from '@/lib/api/errors';
+import { useToday } from '@/lib/api/hooks/night-audit';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { useSession } from '@/lib/auth/session';
-import { formatDay, isDay, todayString } from '@/lib/dates';
+import { formatDay, isDay } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
 import { cn } from '@/lib/utils';
 import { parseAed, parsePercent } from './aed';
@@ -67,7 +68,7 @@ export function CreateBookingPage() {
   const property = useCurrentProperty();
   const propertyId = property?.id ?? '';
   const slug = property?.slug ?? '';
-  const today = todayString();
+  const today = useToday();
 
   // Dragging over empty nights on the reservations calendar arrives here with the stay and the unit filled in.
   const params = useSearchParams();

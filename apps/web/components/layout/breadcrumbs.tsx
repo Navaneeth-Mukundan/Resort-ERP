@@ -27,7 +27,8 @@ export function Breadcrumbs() {
     const property = findPropertyBySlug(all, parsed.propertyId);
     crumbs.push({ label: property?.name ?? parsed.propertyId, href: propertyPath(parsed.propertyId, 'dashboard') });
     const item = findNavItem(parsed.slug);
-    if (item) crumbs.push({ label: t(`nav.items.${item.slug}`) });
+    if (item) crumbs.push({ label: t(`nav.items.${item.slug}`), href: propertyPath(parsed.propertyId, item.slug) });
+    if (pathname.endsWith('/front-desk/night-audit')) crumbs.push({ label: t('breadcrumbs.nightAudit') });
   } else if (parsed.kind === 'properties') {
     crumbs.push({ label: t('breadcrumbs.properties') });
   } else if (parsed.kind === 'org') {

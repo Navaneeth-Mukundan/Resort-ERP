@@ -17,12 +17,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { useToday } from '@/lib/api/hooks/night-audit';
 import { usePropertyMutation, useUnitTypes } from '@/lib/api/hooks/properties';
 import { unitsApi, useUnit, useUnitBlocks } from '@/lib/api/hooks/units';
 import type { UnitFieldsInput } from '@/lib/api/hooks/units';
 import { ApiError } from '@/lib/api/errors';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
-import { dayToDate, todayString } from '@/lib/dates';
+import { dayToDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { UnitStatusBadge } from './unit-status-badge';
 import { useCurrentProperty } from './use-current-property';
@@ -315,7 +316,7 @@ function Blocks({ propertyId, unit, canManage }: { propertyId: string; unit: Uni
   const format = useFormatter();
   const message = useApiErrorMessage();
   const blocks = useUnitBlocks(propertyId, unit.id);
-  const today = todayString();
+  const today = useToday();
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [reason, setReason] = useState('');

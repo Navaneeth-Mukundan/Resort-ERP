@@ -17,8 +17,9 @@ import { Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { bookingsApi, useAvailability, useBookingMutation, useCancellationPreview, usePreviewChange } from '@/lib/api/hooks/bookings';
+import { useToday } from '@/lib/api/hooks/night-audit';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
-import { formatDay, todayString } from '@/lib/dates';
+import { formatDay } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
 
 interface DialogProps {
@@ -60,7 +61,7 @@ export function ModifyDialog({ booking, propertyId, open, onOpenChange }: Dialog
   const tp = useTranslations('bookings.price');
   const message = useApiErrorMessage();
   const locale = useLocale();
-  const today = todayString();
+  const today = useToday();
   const checkedIn = booking.status === 'checked_in';
   const original: LineRow[] = booking.units.map((l) => ({
     key: l.lineId,
@@ -363,7 +364,7 @@ export function DuplicateDialog({ booking, propertyId, slug, open, onOpenChange 
   const t = useTranslations('bookings.duplicate');
   const router = useRouter();
   const message = useApiErrorMessage();
-  const today = todayString();
+  const today = useToday();
   const [arrival, setArrival] = useState(booking.arrival >= today ? addDays(booking.departure, 7) : addDays(today, 7));
   const [departure, setDeparture] = useState(addDays(arrival, booking.nights));
   const [autoAssign, setAutoAssign] = useState(true);

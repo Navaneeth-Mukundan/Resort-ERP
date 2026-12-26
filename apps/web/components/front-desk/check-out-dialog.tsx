@@ -11,11 +11,12 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/input';
 import { bookingsApi, useBookingMutation, usePreviewChange, useStayMutation } from '@/lib/api/hooks/bookings';
+import { useToday } from '@/lib/api/hooks/night-audit';
 import { useProperty } from '@/lib/api/hooks/properties';
 import { useApiErrorMessage } from '@/lib/api/use-api-error-message';
 import { useSession } from '@/lib/auth/session';
 import { isLastInHouse, linesWith, suggestedFee } from '@/lib/bookings/stay';
-import { formatDay, todayString } from '@/lib/dates';
+import { formatDay } from '@/lib/dates';
 import { ChargeBox } from './charge-box';
 import { BalanceBox, Section } from './stay-parts';
 import type { StayDialogProps } from './stay-parts';
@@ -26,7 +27,7 @@ export function CheckOutDialog({ booking, line, propertyId, onClose }: StayDialo
   const message = useApiErrorMessage();
   const locale = useLocale();
   const { can } = useSession();
-  const today = todayString();
+  const today = useToday();
   const property = useProperty(propertyId);
   const [reason, setReason] = useState('');
   /** After the last unit leaves with money to give back: pay it out right away. */

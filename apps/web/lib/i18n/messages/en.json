@@ -121,7 +121,8 @@
   "breadcrumbs": {
     "label": "Breadcrumb",
     "properties": "Properties",
-    "organization": "Organization"
+    "organization": "Organization",
+    "nightAudit": "Night audit"
   },
   "pages": {
     "placeholderTitle": "{page} is coming soon",
@@ -1876,7 +1877,7 @@
   },
   "frontDesk": {
     "title": "Front desk",
-    "description": "Today's arrivals, the guests in house and who is leaving.",
+    "description": "Business day {day}. Today's arrivals, the guests in house and who is leaving.",
     "walkIn": "Walk-in",
     "tabsLabel": "Front desk lists",
     "tabs": {
@@ -2056,7 +2057,8 @@
       "reasonHint": "This is logged with your name.",
       "close": "Close",
       "openInvoice": "Open invoice"
-    }
+    },
+    "nightAudit": "Night audit"
   },
   "billing": {
     "title": "Billing",
@@ -2177,7 +2179,8 @@
       "trn": "TRN {trn}",
       "documents": "Invoices and credit notes",
       "noDocuments": "None issued yet.",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "posted": "Room charges posted by the night audit: {nights, plural, one {# night} other {# nights}}, {amount} before tax."
     },
     "entries": {
       "room": "{unit}",
@@ -2378,6 +2381,149 @@
       "net": "Net",
       "all": "Everyone",
       "cityLedger": "City ledger amounts were moved to a company account. No money was received for them."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "{property}, business day {day}",
+    "nightAudit": "Night audit",
+    "loadError": "The dashboard could not be loaded.",
+    "retry": "Try again",
+    "unitsShare": "{occupied, number} of {available, number} units",
+    "occupancy": "Occupancy today",
+    "arrivals": "Arrivals today",
+    "departures": "Departures today",
+    "stillToArrive": "Still to arrive",
+    "arrived": "Arrived",
+    "stillToLeave": "Still to leave",
+    "left": "Left",
+    "inHouse": "Guests in house",
+    "unitsInHouse": "Units in house",
+    "freeTonight": "Units free tonight",
+    "revenueMonth": "Revenue this month",
+    "vsLastMonth": "vs the same days last month",
+    "revenueToday": "Today",
+    "adr": "ADR this month",
+    "revpar": "RevPAR",
+    "outstanding": "Outstanding balances",
+    "openReport": "Open the report",
+    "outstandingText": "Guests in house, guests who left and open folios.",
+    "expenses": "Expenses this month",
+    "expensesNone": "Not tracked yet",
+    "expensesText": "Appears here once expenses are recorded.",
+    "revenueChart": "Revenue, last 6 months",
+    "revenuePill": "AED {value}",
+    "beforeTax": "Before tax. The last month runs up to today.",
+    "trend": "Occupancy, last 30 days",
+    "trendPoint": "{occupied, number} of {available, number} units",
+    "trendLabel": "Occupancy of the last 30 days, from {first} on {from} to {last} on {to}",
+    "sources": "Sources, last 30 days",
+    "sourcesCenter": "{count, plural, one {arrival} other {arrivals}}",
+    "noSources": "No arrivals in the last 30 days.",
+    "units": "Units now",
+    "lists": {
+      "arrivals": "Today's arrivals",
+      "departures": "Today's departures",
+      "noArrivals": "Nobody is waiting to check in.",
+      "noDepartures": "Nobody else is leaving today.",
+      "viewAll": "Front desk",
+      "more": "{count, plural, one {# more at the front desk} other {# more at the front desk}}",
+      "row": "{unit}, {nights, plural, one {# night} other {# nights}}",
+      "late": "Expected earlier",
+      "overdue": "Should have left",
+      "due": "{amount} due",
+      "checkIn": "Check in",
+      "checkOut": "Check out",
+      "checkInOf": "Check in {guest}",
+      "checkOutOf": "Check out {guest}"
+    },
+    "alerts": {
+      "title": "Needs attention",
+      "none": "Nothing needs attention.",
+      "dayOpen": "{day} has not been closed yet. Run the night audit.",
+      "unpaidDepartures": "{count, plural, one {# unit leaves today with a balance to pay} other {# units leave today with a balance to pay}}",
+      "lateArrivals": "{count, plural, one {# arrival from an earlier day has not checked in} other {# arrivals from an earlier day have not checked in}}",
+      "overstays": "{count, plural, one {# guest should have left on an earlier day} other {# guests should have left on an earlier day}}",
+      "overbooked": "{count, plural, one {{first} is overbooked: a booked unit is out of order} other {# days are overbooked, the first is {first}: booked units are out of order}}"
+    }
+  },
+  "nightAudit": {
+    "title": "Night audit",
+    "description": "Closes the business day: posts the room charges, settles who did not arrive, stores the totals and moves to the next day.",
+    "close": "Close {day}",
+    "openDay": "Open business day",
+    "loadError": "The night audit could not be loaded.",
+    "retry": "Try again",
+    "lastClosed": "Last closed: {day}, {at} by {by}",
+    "neverClosed": "No day has been closed yet. The first close starts the business date: from then on, today stays on this day until you close it.",
+    "ahead": "{day} has not begun yet. You can close it from midnight.",
+    "overdue": "This day should have been closed by now.",
+    "noPermission": "Only the front desk and managers can close the day.",
+    "stats": {
+      "occupancy": "Occupancy",
+      "arrivals": "Arrived",
+      "departures": "Left",
+      "revenue": "Revenue of the day",
+      "room": "Rooms",
+      "other": "Extras and folios",
+      "payments": "Payments received",
+      "refunded": "Refunded",
+      "outstanding": "Outstanding",
+      "inHouse": "Guests in house",
+      "inHouseUnits": "Units in house",
+      "toPost": "Nights to post"
+    },
+    "arrivals": {
+      "title": "Arrivals not checked in",
+      "text": "Ticked bookings become no-shows when you close the day: the fee is charged and their nights can be sold again. Untick a guest who is still coming.",
+      "none": "Everyone expected has arrived.",
+      "row": "{number}, {units}, {arrival} to {departure}",
+      "fee": "No-show fee {amount}",
+      "noFee": "No fee",
+      "fixed": "Part of the group is in house, or an invoice was issued",
+      "pick": "Mark {guest} as a no-show"
+    },
+    "unbalanced": {
+      "title": "Unbalanced folios",
+      "text": "Guests who have left or leave today, closed bookings and open folios with money owed or in credit. They do not stop the close.",
+      "none": "Every folio is settled.",
+      "row": "{number}, {date}",
+      "more": "{count, plural, one {# more in Billing} other {# more in Billing}}"
+    },
+    "overstays": {
+      "title": "Should have left",
+      "text": "Still in house past their departure day. No room charge is posted for tonight until the stay is extended.",
+      "row": "{number}, {unit}, was due to leave {departure}"
+    },
+    "charges": {
+      "title": "Room charges to post",
+      "text": "One night for each unit in house, at the agreed price before tax. Nights that no audit has posted yet are added.",
+      "none": "No room charges to post.",
+      "guest": "Guest",
+      "unit": "Unit",
+      "night": "Night",
+      "amount": "Amount",
+      "total": "Total",
+      "earlier": "Earlier night"
+    },
+    "confirm": {
+      "title": "Close {day}?",
+      "text": "{charges, plural, =0 {No room charges are posted} one {# room charge is posted} other {# room charges are posted}} and {noShows, plural, =0 {nobody is marked as a no-show} one {# booking becomes a no-show} other {# bookings become no-shows}}. The business date moves to {next}. This cannot be undone.",
+      "yes": "Close the day",
+      "done": "{day} is closed",
+      "changed": "Something changed while you were looking, or the day was already closed. The page has been refreshed: check it and try again."
+    },
+    "history": {
+      "title": "Closed days",
+      "day": "Day",
+      "closed": "Closed",
+      "closedBy": "{at} by {by}",
+      "occupancy": "Occupancy",
+      "posted": "Nights posted",
+      "noShows": "No-shows",
+      "unbalanced": "Unbalanced",
+      "revenue": "Revenue",
+      "received": "Payments"
     }
   }
 }

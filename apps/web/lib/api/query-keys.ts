@@ -44,6 +44,11 @@ export const queryKeys = {
     taxes: (propertyId: string) => ['bookings', propertyId, 'taxes'] as const,
     frontDesk: (propertyId: string) => ['bookings', propertyId, 'front-desk'] as const,
     calendar: (propertyId: string, from: string, days: number) => ['bookings', propertyId, 'calendar', from, days] as const,
+    // Worked out from the bookings, so every booking change refreshes them.
+    businessDay: (propertyId: string) => ['bookings', propertyId, 'business-day'] as const,
+    dashboard: (propertyId: string) => ['bookings', propertyId, 'dashboard'] as const,
+    nightAudit: (propertyId: string) => ['bookings', propertyId, 'night-audit'] as const,
+    nightAudits: (propertyId: string, page: number) => ['bookings', propertyId, 'night-audits', page] as const,
   },
   billing: {
     all: ['billing'] as const,

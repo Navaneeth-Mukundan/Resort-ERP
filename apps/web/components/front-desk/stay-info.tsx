@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowLeftRight, FileSignature, LogIn, LogOut, RotateCcw } from 'lucide-react';
-import { DEFAULT_TIMEZONE } from '@resort/shared';
 import type { BookingRecord, BookingUnitRecord } from '@resort/shared';
 import { useStamp } from '@/components/bookings/use-stamp';
 import { Button } from '@/components/ui/button';
+import { useToday } from '@/lib/api/hooks/night-audit';
 import { useSession } from '@/lib/auth/session';
-import { formatDay, todayString } from '@/lib/dates';
+import { formatDay } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
 import type { StayTarget } from './stay-dialogs';
 
@@ -18,14 +18,15 @@ export function StayInfo({ booking, line, slug, canEdit, onAction }: { booking: 
   const locale = useLocale();
   const stamp = useStamp();
   const { can } = useSession();
+  const today = useToday();
   const s = line.stay;
   const open = booking.status === 'confirmed' || booking.status === 'checked_in';
   if (!open && !s) return null;
   const act = (kind: StayTarget['kind']) => () => onAction({ kind, bookingId: booking.id, lineId: line.lineId });
   const edit = open && canEdit;
-  // A mistake can be taken back on the day it was made.
-  const last = s?.checkedOutAt ?? s?.checkedInAt;
-  const canUndo = Boolean(last) && can('bookings.undoStay') && todayString(DEFAULT_TIMEZONE, new Date(last!)) === todayString(DEFAULT_TIMEZONE) && (s!.checkedOutAt !== null || s!.moves.length === 0);
+  // A mistake can be taken back until the night audit closes the day it was made on.
+  const madeOn = s?.checkedOutAt ? s.leftOn : s?.checkedInOn;
+  const canUndo = can('bookings.undoStay') && madeOn === today && (s!.checkedOutAt !== null || s!.moves.length === 0);
   const lines = [
     ...(s?.checkedInAt ? [t('info.checkedIn', { at: stamp(s.checkedInAt), by: s.checkedInBy })] : []),
     ...(s?.keyNumber ? [t('info.key', { key: s.keyNumber })] : []),
@@ -47,7 +48,7 @@ export function StayInfo({ booking, line, slug, canEdit, onAction }: { booking: 
           <Link href={`${propertyPath(slug, `bookings/${booking.id}/registration`)}?unit=${line.lineId}`}><FileSignature className="size-4" aria-hidden />{t('actions.card')}</Link>
         </Button>
         {canUndo ? <Button variant="ghost" size="sm" onClick={act('undo')}><RotateCcw className="size-4 rtl:-scale-x-100" aria-hidden />{line.stayState === 'checked_out' ? t('actions.undoCheckOut') : t('actions.undoCheckIn')}</Button> : null}
-        {edit && line.stayState === 'expected' && line.arrival <= todayString() ? <Button size="sm" onClick={act('checkIn')}><LogIn className="size-4 rtl:rotate-180" aria-hidden />{t('actions.checkIn')}</Button> : null}
+        {edit && line.stayState === 'expected' && line.arrival <= today ? <Button size="sm" onClick={act('checkIn')}><LogIn className="size-4 rtl:rotate-180" aria-hidden />{t('actions.checkIn')}</Button> : null}
         {edit && line.stayState === 'in_house' ? (
           <>
             <Button variant="outline" size="sm" onClick={act('move')}><ArrowLeftRight className="size-4" aria-hidden />{t('actions.move')}</Button>

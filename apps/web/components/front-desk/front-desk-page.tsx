@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowLeftRight, ConciergeBell, FileSignature, LogIn, LogOut, Plus, ShieldAlert } from 'lucide-react';
+import { ArrowLeftRight, ConciergeBell, FileSignature, LogIn, LogOut, MoonStar, Plus, ShieldAlert } from 'lucide-react';
 import type { FrontDeskRow } from '@resort/shared';
 import { Avatar } from '@/components/kit/avatar';
 import { EmptyState } from '@/components/kit/empty-state';
@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFrontDesk } from '@/lib/api/hooks/bookings';
+import { useToday } from '@/lib/api/hooks/night-audit';
 import { useSession } from '@/lib/auth/session';
 import { formatDay } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
@@ -30,7 +31,9 @@ type Tab = (typeof TABS)[number];
 /** Front desk: who arrives, who is in house and who leaves today, one row per unit, with the action for each. */
 export function FrontDeskPage() {
   const t = useTranslations('frontDesk');
+  const locale = useLocale();
   const { can } = useSession();
+  const today = useToday();
   const property = useCurrentProperty();
   const propertyId = property?.id ?? '';
   const slug = property?.slug ?? '';
@@ -44,16 +47,26 @@ export function FrontDeskPage() {
     <>
       <PageHeader
         title={t('title')}
-        description={t('description')}
+        description={t('description', { day: formatDay(today, locale) })}
         actions={
-          can('bookings.create') ? (
-            <Button asChild>
-              <Link href={`${propertyPath(slug, 'bookings/new')}?source=walk_in`}>
-                <Plus className="size-4" aria-hidden />
-                {t('walkIn')}
-              </Link>
-            </Button>
-          ) : null
+          <>
+            {can('reports.operational.view') ? (
+              <Button variant="secondary" asChild>
+                <Link href={propertyPath(slug, 'front-desk/night-audit')}>
+                  <MoonStar className="size-4" aria-hidden />
+                  {t('nightAudit')}
+                </Link>
+              </Button>
+            ) : null}
+            {can('bookings.create') ? (
+              <Button asChild>
+                <Link href={`${propertyPath(slug, 'bookings/new')}?source=walk_in`}>
+                  <Plus className="size-4" aria-hidden />
+                  {t('walkIn')}
+                </Link>
+              </Button>
+            ) : null}
+          </>
         }
       />
       <SegmentedControl

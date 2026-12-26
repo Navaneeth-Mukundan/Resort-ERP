@@ -69,8 +69,9 @@ export interface DataTableProps<TData extends RowData> {
   getRowId: (row: TData) => string;
   loading?: boolean;
   /** Server-side search / sort / pagination: the table never sorts or pages locally. */
-  search: string;
-  onSearchChange: (value: string) => void;
+  search?: string;
+  /** Without it the table has no toolbar (search, filters, columns). */
+  onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   sorting: SortingState;
   onSortingChange: (sorting: SortingState) => void;
@@ -101,7 +102,7 @@ export function DataTable<TData extends RowData>({
   data,
   getRowId,
   loading,
-  search,
+  search = '',
   onSearchChange,
   searchPlaceholder,
   sorting,
@@ -164,46 +165,48 @@ export function DataTable<TData extends RowData>({
         </div>
       ) : null}
 
-      <FilterBar
-        search={search}
-        onSearchChange={onSearchChange}
-        searchPlaceholder={searchPlaceholder}
-        end={
-          <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm">
-                  <Columns3 className="size-4" aria-hidden />
-                  {t('columns')}
+      {onSearchChange ? (
+        <FilterBar
+          search={search}
+          onSearchChange={onSearchChange}
+          searchPlaceholder={searchPlaceholder}
+          end={
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" size="sm">
+                    <Columns3 className="size-4" aria-hidden />
+                    {t('columns')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>{t('showColumns')}</DropdownMenuLabel>
+                  {leafColumns
+                    .filter((c) => c.getCanHide())
+                    .map((c) => (
+                      <DropdownMenuCheckboxItem
+                        key={c.id}
+                        checked={c.getIsVisible()}
+                        onCheckedChange={(v) => c.toggleVisibility(Boolean(v))}
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        {typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {onExport ? (
+                <Button variant="secondary" size="sm" onClick={onExport}>
+                  <Download className="size-4" aria-hidden />
+                  {t('export')}
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t('showColumns')}</DropdownMenuLabel>
-                {leafColumns
-                  .filter((c) => c.getCanHide())
-                  .map((c) => (
-                    <DropdownMenuCheckboxItem
-                      key={c.id}
-                      checked={c.getIsVisible()}
-                      onCheckedChange={(v) => c.toggleVisibility(Boolean(v))}
-                      onSelect={(e) => e.preventDefault()}
-                    >
-                      {typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {onExport ? (
-              <Button variant="secondary" size="sm" onClick={onExport}>
-                <Download className="size-4" aria-hidden />
-                {t('export')}
-              </Button>
-            ) : null}
-          </>
-        }
-      >
-        {filters}
-      </FilterBar>
+              ) : null}
+            </>
+          }
+        >
+          {filters}
+        </FilterBar>
+      ) : null}
 
       {selectable && selectedIds.length > 0 && bulkActions ? (
         <div className="flex items-center gap-3 rounded-panel bg-surface-2 px-4 py-2 text-small animate-fade-in">

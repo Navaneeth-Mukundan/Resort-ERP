@@ -27,6 +27,7 @@ import { Card, CardEyebrow, CardTitle } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBooking, useBookingActivity } from '@/lib/api/hooks/bookings';
+import { useToday } from '@/lib/api/hooks/night-audit';
 import { useSession } from '@/lib/auth/session';
 import { formatDay, todayString } from '@/lib/dates';
 import { propertyPath } from '@/lib/shell/paths';
@@ -47,6 +48,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const propertyId = property?.id ?? '';
   const slug = property?.slug ?? '';
   const countries = useCountries();
+  const today = useToday();
   const booking = useBooking(propertyId, bookingId);
   const activity = useBookingActivity(propertyId, bookingId);
   const [dialog, setDialog] = useState<'modify' | 'cancel' | 'noShow' | 'duplicate' | 'payment' | 'refund' | 'writeOff' | null>(null);
@@ -76,7 +78,6 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const b: BookingRecord = booking.data;
   const open = b.status === 'confirmed' || b.status === 'checked_in';
   const closed = b.status === 'cancelled' || b.status === 'no_show';
-  const today = todayString(DEFAULT_TIMEZONE);
   const unitNames = Object.fromEntries(b.units.map((u) => [u.unitId, u.unitName]));
   const guests = b.units.reduce((s, u) => s + u.adults + u.children, 0);
 

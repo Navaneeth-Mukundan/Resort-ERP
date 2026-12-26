@@ -152,6 +152,7 @@ export function FolioPage({ folioId }: { folioId: string }) {
                 { label: t('paid'), value: <MoneyText fils={f.paid} className="text-success" /> },
               ]}
             />
+            {f.posted ? <p className="text-small text-muted">{t('posted', { nights: f.posted.nights, amount: formatAed(f.posted.amount) })}</p> : null}
             {f.kind === 'booking' ? <Button variant="secondary" asChild><Link href={propertyPath(slug, `bookings/${f.id}`)}>{t('openBooking')}</Link></Button> : null}
           </Card>
           <Card className="space-y-3">
