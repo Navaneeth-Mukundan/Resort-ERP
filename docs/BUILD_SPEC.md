@@ -310,6 +310,7 @@ All with date range, property filter (or all properties for owner), export to Ex
 - Profit & loss per property and combined.
 - Guest nationality and source mix.
 - Staff list and document expiry report.
+- As built (step 16): the tax report counts tax invoices and credit notes issued in the period and lists finished bills without one; have the accountant confirm this basis before the first filing. Payroll is "not tracked yet", and salaries entered as expenses are in the expenses. The guest registration export has one template (columns and order) for the organization, until the authority's format is confirmed. The PDF has the figures and tables, not the chart, and the files are in English until Phase 2.
 
 ### 7.13 Night audit
 - Daily close (manual button + scheduled reminder): posts room charges for in-house stays, flags no-shows, checks unbalanced folios, snapshots the day's totals, rolls the business date.

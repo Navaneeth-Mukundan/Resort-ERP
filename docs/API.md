@@ -241,3 +241,32 @@ Employees are listed over all the properties the caller has the permission at, s
 **Leave rules.** The starting values follow the UAE labour law: 30 days a year, 2 days a month between 6 and 12 months of service, 90 days of sick leave after 6 months (15 on full pay, 30 on half pay). `verified` is `null` until someone confirms them with HR, and again when the numbers change without a confirmation.
 
 **Expiry alerts.** From 08:00 property time, HR and the owner get one email per property with the documents that reached 60, 30 or 7 days before expiry. Each alert goes out once; when no email could be sent it is tried again.
+
+## Reports
+
+Every report takes `from` and `to` (required, at most 731 days) and `propertyId` (left out = all the properties the caller has the permission at, combined). A property you do not have the permission at answers 403.
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /reports/occupancy?by=day\|month` | `reports.operational.view` | Nights sold, occupancy, ADR and RevPAR. Without `reports.financial.view` there are no amounts |
+| `GET /reports/front-desk` | `reports.operational.view` | Arrivals, departures and in-house lists |
+| `GET /reports/guests` | `reports.operational.view` | Nationality and source mix |
+| `GET /reports/guest-registration` | `guests.idDocuments.view` | One line per guest who checked in, with the columns of the template |
+| `GET /reports/profit-loss` | `reports.financial.view` | A column per property, and combined. The payroll line is `#not_tracked` until Phase 2 |
+| `GET /reports/revenue` | `reports.financial.view` | By type, source, unit type and property |
+| `GET /reports/tax` | `reports.financial.view` | VAT by rate, each fee, recoverable VAT, every document, and finished bills without an invoice |
+| `GET /reports/payments` | `reports.financial.view` | By method and by user |
+| `GET /reports/outstanding` | `reports.financial.view` | What is owed now, for bills that arrive in the period |
+| `GET /reports/expenses` | `reports.financial.view` | By category and vendor, and budget next to actual |
+| `GET /reports/staff` | `employees.view` | Staff list. Documents that expire by `to` only with `employees.documents.view` |
+| `GET /reports/<id>/export?...&format=xlsx\|pdf` | as the report | The same report as a file. Audit-logged as `report.export` |
+| `GET /reports/guest-registration/template` | `guests.idDocuments.view` | `{ columns }`, in order |
+| `PUT /reports/guest-registration/template` | `settings.manage` | One template for the organization. Audit-logged as `report.template` |
+
+**Shape.** `{ id, from, to, properties, figures, chart, tables, notes }`, the same for every report, so the page and both files show the same numbers. Money is in fils, a percentage is 0 to 1, and a value that starts with `#` is a word from `REPORT_TEXT` in the shared package.
+
+**Profit and loss.** Revenue is the revenue of the dashboard: without taxes and fees, credit notes taken off on the day they were issued. Expenses are the approved ones without recoverable VAT, on the date of the bill. Days still to come count bookings as they stand.
+
+**Tax.** Counted from the tax invoices and credit notes issued in the period, not from the nights stayed. Invoice lines that are a fee carry its name in `tax`. Bills that ended without an invoice are listed, and their VAT is not in the figures.
+
+**Budget.** For part of a month the budget is taken by days. A category without a budget counts as a budget of zero in `Left`.
