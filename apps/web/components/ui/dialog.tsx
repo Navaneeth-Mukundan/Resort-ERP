@@ -51,7 +51,7 @@ export function DialogContent({
         <DialogPrimitive.Close
           data-dialog-close=""
           aria-label={t('close')}
-          className="absolute end-4 top-4 rounded-full p-2 text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
+          className="absolute end-4 top-4 z-sticky rounded-full p-2 text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-ink"
         >
           <X className="size-4" aria-hidden />
         </DialogPrimitive.Close>
